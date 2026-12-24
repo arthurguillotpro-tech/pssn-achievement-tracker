@@ -75,6 +75,9 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil })
   const fichierAmi = (id) => path.join(dossier, "amis", `${id}.json`);
   const noter = (id, jeux) => {
     const t = totaux(appliquer(id, jeux));
+    // Un ami qui passe devant toi au classement : petite alerte dans l'overlay (jamais au premier calcul de son score).
+    const avant = d.scores[id]?.points, moi = totauxMoi().points;
+    if (avant != null && avant <= moi && t.points > moi) envoyer("depasse", { sens: "ami", nom: nomDe(id), avatar: d.profils[id]?.avatar, points: t.points, moi });
     d.scores[id] = { points: t.points, rang: t.rang.nom, niveau: t.rang.niveau, finis: t.finis, rares: t.rares, succes: t.succes, suspects: t.suspects, date: Date.now() };
   };
   function basculerTriche(id, appid) {

@@ -383,3 +383,8 @@ body.en-accueil nav, body.en-accueil .rang-haut, body.en-accueil .etat { visibil
 .carte-accueil .reglage { border-top: 1px solid var(--bord); margin-top: 10px; }
 .etat .maj { margin-left: auto; padding: 5px 10px; }
 .etat .maj + .version { margin-left: 12px; }
+
+/* ---------- nouveautés de la version ---------- */
+.nouveautes { margin: 8px 0 14px; padding-left: 18px; color: var(--texte-doux); line-height: 1.55; }
+.nouveautes li + li { margin-top: 4px; }
+.nouveautes li::marker { color: var(--bleu); }

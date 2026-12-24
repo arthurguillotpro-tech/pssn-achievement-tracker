@@ -1,0 +1,8 @@
+{
+  "0.9.1": [
+    "Classement Passione : une alerte s'affiche dans l'overlay quand un ami te dépasse, ou quand tu passes devant lui.",
+    "Cette liste des nouveautés, affichée après chaque mise à jour.",
+    "L'overlay affiche tes propres raccourcis (et plus toujours F6, F9, F10), grandit avec la taille choisie et coupe proprement les noms trop longs.",
+    "Message d'erreur plus clair si la connexion ou la clé API pose problème."
+  ]
+}

@@ -72,11 +72,11 @@ function epingler() {
 }
 
 let minuteurBulle;
-function bulle(texte, ic = "ok") {
+function bulle(texte, ic = "ok", duree = 1900) {
   $("bulle").innerHTML = `${icone(ic, 15)}${esc(texte)}`;
   $("bulle").classList.add("vue");
   clearTimeout(minuteurBulle);
-  minuteurBulle = setTimeout(() => $("bulle").classList.remove("vue"), 1900);
+  minuteurBulle = setTimeout(() => $("bulle").classList.remove("vue"), duree);
 }
 
 function zoomer(z, annoncer = true) {

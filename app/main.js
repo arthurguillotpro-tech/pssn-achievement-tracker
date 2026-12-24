@@ -170,7 +170,7 @@ function envoyer(canal, donnee) {
 }
 
 const paquet = (j) => j && {
-  appid: j.id, nom: j.nom, succes: j.succes, reglages: R, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
+  appid: j.id, nom: j.nom, succes: j.succes, reglages: R, touches: { ...touches }, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
   ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
   de: j.de ? { steamid: j.de, nom: amis?.etat().profils[j.de]?.nom || "Ton ami" } : null, // succès d'un ami (aperçu)
 };
@@ -250,14 +250,16 @@ ipcMain.on("changer-touche", (_, { action, touche }) => {
     else erreur = "Un autre programme utilise déjà cette touche. Essaie une autre combinaison.";
   }
   for (const a of Object.keys(ACTIONS_TOUCHES)) if (!globalShortcut.isRegistered(touches[a])) lierTouche(a, touches[a]);
-  if (!erreur) { cfg.raccourcis = { ...touches }; ecrireConfig({ raccourcis: cfg.raccourcis }); menuTray(); }
+  if (!erreur) { cfg.raccourcis = { ...touches }; ecrireConfig({ raccourcis: cfg.raccourcis }); menuTray(); if (jeu) envoyerJeu(); } // le pied de l'overlay suit
   details?.webContents.send("touche-changee", { action, erreur });
   envoyer("reglages", reglagesPublics());
 });
 
+const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
+let nouvelleVersion = null;
 function reglagesPublics() {
   return {
-    ...R, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
 }
@@ -284,7 +286,7 @@ const totauxMoi = () => totaux(biblio || []);
 // Le jeu en cours vient de changer : on met à jour sa ligne de la bibliothèque (points, trophées, dates) et on annonce un nouveau rang.
 function majBiblioJeu(j) {
   if (!biblio) biblio = [];
-  const avant = totauxMoi().rang;
+  const avant = totauxMoi().rang, ptsAvant = totauxMoi().points;
   let g = biblio.find((x) => x.appid === j.id);
   if (!g) biblio.push((g = { appid: j.id, nom: j.nom, heures: 0 }));
   const faits = j.succes.filter((s) => s.fait).length;
@@ -299,8 +301,14 @@ function majBiblioJeu(j) {
   sauverBiblio();
   envoyer("biblio", lireBiblio());
   amis?.publier();
-  const apres = totauxMoi().rang;
+  const apres = totauxMoi().rang, ptsApres = totauxMoi().points;
   if (apres.niveau > avant.niveau) envoyer("rang", apres);
+  // Tu passes devant un ami au classement.
+  const e = amis?.etat();
+  for (const id of e?.membres || []) {
+    const s = e.scores[id];
+    if (s?.points != null && ptsAvant <= s.points && ptsApres > s.points) envoyer("depasse", { sens: "moi", nom: e.profils[id]?.nom || "un ami", avatar: e.profils[id]?.avatar, points: s.points, moi: ptsApres });
+  }
 }
 
 // Écran de l'overlay : celui choisi dans les Réglages ; pendant un jeu en plein écran exclusif, le 2e écran s'il y en a un
@@ -316,10 +324,12 @@ function ecranOverlay() {
 function placerOverlay() {
   const z = ecranOverlay().workArea;
   const [v, h] = R.position.split("-");
+  // la fenêtre grandit avec la taille choisie : le contenu zoomé garde la même place (elle laisse passer les clics)
+  const f = { compact: 0.85, normal: 1, grand: 1.18 }[R.taille] || 1, l = Math.round(LARGEUR_OVERLAY * f), H = Math.min(Math.round(HAUTEUR_OVERLAY * f), z.height - 20);
   win.setBounds({
-    x: h === "gauche" ? z.x + 10 : z.x + z.width - LARGEUR_OVERLAY - 10,
-    y: v === "haut" ? z.y + 10 : z.y + z.height - HAUTEUR_OVERLAY - 10,
-    width: LARGEUR_OVERLAY, height: HAUTEUR_OVERLAY,
+    x: h === "gauche" ? z.x + 10 : z.x + z.width - l - 10,
+    y: v === "haut" ? z.y + 10 : z.y + z.height - H - 10,
+    width: l, height: H,
   });
 }
 
@@ -951,6 +961,8 @@ app.on("second-instance", () => ouvrirPage()); // double-clic sur le raccourci a
 if (process.platform === "win32") app.setAppUserModelId("Passione.PSSNAchievementTracker");
 
 app.whenReady().then(async () => {
+  // Première ouverture après une mise à jour : F6 annonce les nouveautés de cette version.
+  if (pret() && cfg.versionVue !== app.getVersion()) { if (cfg.versionVue) nouvelleVersion = app.getVersion(); ecrireConfig({ versionVue: (cfg.versionVue = app.getVersion()) }); }
   const steam = process.env.PSSN_STEAM || /SteamPath\s+REG_SZ\s+(.+)/.exec(await reg("SteamPath"))?.[1]?.trim() || "C:\\Program Files (x86)\\Steam";
   dossierSteam = steam;
   dossierStats = path.join(steam, "appcache", "stats");

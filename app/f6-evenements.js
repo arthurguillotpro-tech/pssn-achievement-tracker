@@ -172,7 +172,8 @@ ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (etat.page ===
 ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
   etat.reglages = { ...etat.reglages, ...r };
-  $("touche-f6").textContent = etat.reglages.touches?.details || "F6"; // l'en-tête suit tout de suite un raccourci changé
+  $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
+  if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont en bas des Réglages`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé
   // assistant à ouvrir ou à fermer, mise à jour prête : ça se voit sur toutes les pages
   if (avant.pret !== etat.reglages.pret || avant.majPrete !== etat.reglages.majPrete) return rendre();
   if (etat.page === "reglages" && document.activeElement?.id !== "opacite") rendre();

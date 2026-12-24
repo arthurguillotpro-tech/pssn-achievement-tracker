@@ -18,7 +18,7 @@
   .hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--degrade); box-shadow: 0 0 12px var(--lueur); }
   .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 40px; }
   .tete .logo { max-width: 190px; max-height: 52px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
-  .tete .nom { font-size: 17px; }
+  .tete .nom { font-size: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tete .compte { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
   .tete .compte b { color: var(--texte); font-size: 15px; }
   .jauge.progres { margin: 9px 0 2px; }
@@ -38,7 +38,8 @@
   h2.ratables { color: #ffa45c; justify-content: flex-start; gap: 6px; }
   .flou b, .flou small, .flou img { filter: blur(5px); }
   .pied { display: flex; gap: 12px; margin-top: 9px; color: var(--texte-pale); font-size: 10.5px; text-shadow: none; }
-  .pied span { display: inline-flex; align-items: center; gap: 5px; }
+  .pied { flex-wrap: wrap; row-gap: 5px; }
+  .pied span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .vide { color: var(--texte-doux); }
   .err { color: #ff9b9b; }
 
@@ -59,7 +60,9 @@
   .toast.joue .corps > .gemme img { animation: pop-gemme .55s .25s cubic-bezier(.2, 1.6, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
   @keyframes pop-gemme { from { transform: translateY(-60%) scale(.4); opacity: 0; } }
   .toast .quoi { font-size: 11.5px; color: var(--p); font-weight: 600; display: flex; align-items: center; gap: 5px; }
-  .toast .titre { font-size: 16px; margin: 2px 0 3px; }
+  .toast .titre { font-size: 16px; margin: 2px 0 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .toast .quoi .pseudo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .toast .quoi > svg, .toast .quoi > .ic { flex: none; }
   .toast small { color: var(--texte-doux); font-size: 11px; }
   .toast .prog { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 11px; color: var(--texte-doux); }
   .toast .prog .jauge { flex: 1; }
@@ -103,7 +106,7 @@ function ligne(s) {
 function rendu() {
   const hud = document.getElementById("hud");
   if (!jeu) return (hud.innerHTML = `<div class="vide">En attente d'un jeu Steam…</div>`);
-  const tous = jeu.succes;
+  const tous = jeu.succes, t = jeu.touches || {}; // raccourcis choisis dans les Réglages
   const restants = tous.filter((s) => !s.fait).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
   const faits = tous.length - restants.length;
   const epingles = new Set(jeu.epingles || []);
@@ -127,7 +130,7 @@ function rendu() {
     ${prochains.length ? `<h2>Prochains objectifs<span>les plus faciles d'abord</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2>Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
     <div class="pied">${autres > 0 ? `<span>${autres} autres restants</span>` : ""}
-      <span><span class="touche">F6</span>détails</span><span><span class="touche">F9</span>masquer</span><span><span class="touche">F10</span>${revele ? "flouter" : "succès cachés"}</span></div>`;
+      <span><span class="touche">${esc(t.details || "F6")}</span>détails</span><span><span class="touche">${esc(t.overlay || "F9")}</span>masquer</span><span><span class="touche">${esc(t.reveler || "F10")}</span>${revele ? "flouter" : "succès cachés"}</span></div>`;
 }
 
 // ---------- Déblocages : joués un par un ----------
@@ -140,8 +143,16 @@ function contenu(n) {
     const p = PALIERS[n.palier];
     return { couleur: p.couleur, son: "ami", duree: 7000, html: `
       <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : ""}
-        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} ${esc(n.nom)} a eu un trophée ${p.article}</div>
+        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a eu un trophée ${p.article}</span></div>
           <div class="titre large">${esc(n.succes)}</div><small>${esc(n.jeu)} · ${esc(pctTxt(n.pct))} des joueurs</small></div></div>` };
+  }
+  if (n.type === "depasse") {
+    const moi = n.sens === "moi";
+    return { couleur: moi ? "var(--bleu)" : "#ff8a5c", son: moi ? "rang" : "ami", duree: 7000, html: `
+      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("amis", 36)}</span>`}
+        <div style="min-width:0"><div class="quoi">${icone("trophee", 13)} Classement Passione</div>
+          <div class="titre large">${moi ? `Tu passes devant ${esc(n.nom)}` : `${esc(n.nom)} te dépasse`}</div>
+          <small class="chiffres">${moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`}</small></div></div>` };
   }
   if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
       <div class="corps"><span class="rang">${icone("trophee", 40)}</span>
@@ -193,11 +204,12 @@ ipcRenderer.on("jeu", (_, j) => {
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
 ipcRenderer.on("erreur", (_, m) => {
-  document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion et ta clé dans config.json.</div>`;
+  document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages (F6).</div>`;
 });
 ipcRenderer.on("debloque", (_, s) => notifier(s));
 ipcRenderer.on("ami-rare", (_, e) => notifier({ ...e, type: "ami" }));
 ipcRenderer.on("rang", (_, r) => notifier({ ...r, type: "rang" }));
+ipcRenderer.on("depasse", (_, r) => notifier({ ...r, type: "depasse" }));
 </script>
 </body>
 </html>

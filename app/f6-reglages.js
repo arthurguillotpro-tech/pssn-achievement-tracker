@@ -72,7 +72,8 @@ function pageReglages() {
     ${ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`)}
     ${ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `${icone("dossier", 14)} ${esc(r.dossierStats || "")}`)}
     ${ligne("Gemmes des trophées", "Pixel art « Gems & Ores Vol 1 » de Torchlit Pixels, recoloré pour les paliers diamant, or, argent et bronze.", `${["diamant", "saphir", "or", "argent", "bronze"].map((p) => gemme(p)).join("")}`)}
-  </section></div></div>`;
+  </section>${r.nouveautes?.length ? `<section class="groupe"><h2>Nouveautés de la version ${esc(r.version || "")}</h2>
+    <ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}</div></div>`;
 }
 
 // Ratables : on dit clairement si le jeu a été vérifié dans les guides, au lieu d'une liste vide muette.
