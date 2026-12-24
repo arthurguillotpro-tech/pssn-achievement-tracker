@@ -347,7 +347,8 @@ button.capsule { font: inherit; }
 
 /* ---------- fenêtre étroite ---------- */
 @media (max-width: 1320px) { .rang-haut small, .rang-haut .jauge { display: none; } }
-@media (max-width: 1100px) { .marque .large { display: none; } .barre { gap: 14px; } .barre .touche { display: none !important; } }
+@media (max-width: 1260px) { .marque .large { display: none; } .barre { gap: 14px; } } /* place pour Retour / Suivant */
+@media (max-width: 1100px) { .barre .touche { display: none !important; } }
 @media (max-width: 1000px) { .rang-haut span { display: none; } .rang-haut { padding: 8px; } nav button { padding: 7px 9px; font-size: 13px; } }
 @media (max-width: 960px) { .colonnes { grid-template-columns: minmax(0, 1fr) 300px; } .ligne { grid-template-columns: 42px 1fr 88px; } nav button { padding: 7px 11px; } }
 
@@ -388,3 +389,8 @@ body.en-accueil nav, body.en-accueil .rang-haut, body.en-accueil .etat { visibil
 .nouveautes { margin: 8px 0 14px; padding-left: 18px; color: var(--texte-doux); line-height: 1.55; }
 .nouveautes li + li { margin-top: 4px; }
 .nouveautes li::marker { color: var(--bleu); }
+
+/* ---------- retour / suivant ---------- */
+.historique { display: flex; gap: 2px; margin-right: -12px; -webkit-app-region: no-drag; }
+.historique .ctrl { width: 34px; }
+.historique .ctrl:disabled { opacity: .3; cursor: default; background: none; }

@@ -629,6 +629,8 @@ function creerDetails(montrer) {
   });
   details.on("blur", () => { if (enJeu() && !details.isMinimized()) details.hide(); }); // seulement en jeu : clic dans le jeu ou Alt+Tab
   for (const ev of ["resize", "move"]) details.on(ev, memoriserFenetre);
+  // boutons arrière / avant de la souris, tels que Windows les annonce
+  details.on("app-command", (_, cmd) => { if (cmd === "browser-backward" || cmd === "browser-forward") details.webContents.send("naviguer", cmd === "browser-backward" ? -1 : 1); });
   for (const ev of ["maximize", "unmaximize"]) details.on(ev, () => { memoriserFenetre(); details.webContents.send("agrandie", details.isMaximized()); });
   details.on("close", (e) => { if (!quitte) { e.preventDefault(); details.hide(); } }); // la croix range l'app près de l'horloge
   details.loadFile(path.join(__dirname, "details.html"));
@@ -993,7 +995,12 @@ app.whenReady().then(async () => {
   tray.setToolTip("PSSN Achievement Tracker");
   tray.on("click", basculerDetails);
   menuTray();
-  amis = creerAmis({ cfg, dossier: DONNEES, envoyer, totauxMoi, seuil: () => R.seuil });
+  // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
+  const envoyerAmis = (canal, donnee) => {
+    envoyer(canal, donnee);
+    if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now() + 9000); majVisibilite(); }
+  };
+  amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();
 
   surveillerPremierPlan();

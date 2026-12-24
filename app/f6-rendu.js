@@ -31,6 +31,7 @@ function rendre() {
   const focus = document.activeElement?.id === "recherche" ? document.activeElement.selectionStart : null;
   const vue = [etat.page, etat.filtreSucces, etat.filtreBiblio, j?.appid, etat.recherche, etat.profilId].join("|"), choix = `${etat.choix}|${etat.choixJeu}`;
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
+  noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
   if (etat.page === "amis" && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
   $("page").innerHTML = { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
@@ -126,3 +127,51 @@ function sauver(cle, valeur) {
   ipcRenderer.send("reglages", { [cle]: valeur });
 }
 
+
+
+// ---------- historique : bouton retour, boutons latéraux de la souris, Alt+← et Alt+→ ----------
+// Une position = page + profil ouvert + jeu affiché. Changer de filtre ou de succès sélectionné ne compte pas.
+const hist = { avant: [], apres: [], pos: null, attendu: null };
+const positionActuelle = () => ({ page: etat.page, profilId: etat.profilId, vu: etat.vu ? { appid: etat.vu.appid, de: etat.vu.de?.steamid || null, nom: etat.vu.nom } : null });
+const clePos = (p) => JSON.stringify([p.page, p.profilId, p.vu?.appid, p.vu?.de]);
+function noterPosition() {
+  if (etat.page === "accueil") return;
+  const p = positionActuelle(), k = clePos(p);
+  // retour vers un jeu : on attend qu'il soit chargé sans enregistrer les étapes intermédiaires (5 s au plus)
+  if (hist.attendu) { if (k === hist.attendu.k || Date.now() - hist.attendu.t > 5000) hist.attendu = null; else return majBoutonsHist(); }
+  if (hist.pos && k !== clePos(hist.pos)) {
+    hist.pos.defil = [...$("page").querySelectorAll(DEFILABLES)].map((e) => e.scrollTop); // la page affichée est encore l'ancienne
+    hist.avant.push(hist.pos); if (hist.avant.length > 50) hist.avant.shift();
+    hist.apres = [];
+  }
+  if (!hist.pos || k !== clePos(hist.pos)) hist.pos = p;
+  majBoutonsHist();
+}
+let dernierSaut = 0;
+function naviguer(sens) {
+  if (Date.now() - dernierSaut < 150) return; // un même clic peut arriver deux fois (souris + Windows)
+  dernierSaut = Date.now();
+  const pile = sens < 0 ? hist.avant : hist.apres, autre = sens < 0 ? hist.apres : hist.avant;
+  const cible = pile.pop();
+  if (!cible) return;
+  hist.pos.defil = [...$("page").querySelectorAll(DEFILABLES)].map((e) => e.scrollTop);
+  autre.push(hist.pos);
+  hist.pos = cible;
+  arreterCapture();
+  Object.assign(etat, { page: cible.page, profilId: cible.profilId, recherche: "", choix: null });
+  if (cible.vu) {
+    hist.attendu = { k: clePos(cible), t: Date.now() };
+    etat.chargement = cible.vu.appid;
+    ipcRenderer.send("voir-jeu", { appid: cible.vu.appid, steamid: cible.vu.de || undefined });
+  } else etat.vu = null;
+  rendre();
+  if (cible.defil) requestAnimationFrame(() => [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (cible.defil[i]) e.scrollTop = cible.defil[i]; }));
+}
+const nomPos = (p) => !p ? "" : p.vu ? `les succès de ${p.vu.nom || "ce jeu"}` : p.page === "profil" && p.profilId && p.profilId !== moiId()
+  ? `le profil de ${etat.amis?.profils?.[p.profilId]?.nom || "ton ami"}` : PAGES[p.page] || "";
+function majBoutonsHist() {
+  const r = hist.avant.at(-1), s = hist.apres.at(-1);
+  $("precedent").disabled = !r; $("suivant").disabled = !s;
+  $("precedent").title = r ? `Revenir à ${nomPos(r)} (bouton arrière de la souris, Alt+←)` : "Rien avant";
+  $("suivant").title = s ? `Aller à ${nomPos(s)} (bouton avant de la souris, Alt+→)` : "Rien après";
+}

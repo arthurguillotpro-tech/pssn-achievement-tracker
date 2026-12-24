@@ -9,7 +9,7 @@ const { pointsDe, palierDe, totaux } = require("./trophees");
 const API = process.env.PSSN_API || "https://api.steampowered.com";
 const SURVEILLANCE_MS = 5 * 60000;
 
-module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil }) {
+module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, jeuEnCours = () => 0 }) {
   const FICHIER = path.join(dossier, "amis.json");
   let d = { membres: [], profils: {}, scores: {}, fil: [], vus: {}, triche: {} }; // triche : jeux d'amis que tu as signalés
   try { d = { ...d, ...JSON.parse(fs.readFileSync(FICHIER, "utf8")) }; } catch {}
@@ -118,8 +118,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil })
     return { jeu: a.playerstats?.gameName, succes: a.playerstats?.achievements || [] };
   }
 
-  // Toutes les 5 minutes : nouveaux succès de tes amis sur leurs jeux récents. Alerte si c'est un succès rare.
-  // Nouveaux succès d'un ami sur un jeu : ajoutés au fil, et alerte dans l'overlay si c'est un succès rare.
+  // Nouveaux succès d'un ami sur un jeu : ajoutés au fil ; alerte dans l'overlay si rare, si vous jouez au même jeu, ou s'il finit le jeu.
   async function verifierJeu(id, appid, nomJeu) {
     const { jeu, succes } = await succesDe(id, appid);
     const vus = (d.vus[id] ||= {});
@@ -138,8 +137,12 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil })
       d.fil.unshift(evt);
       if (premiereFois) continue;
       if (d.scores[id] && !d.scores[id].erreur) d.scores[id].points += pointsDe(evt.pct);
-      if (evt.pct != null && evt.pct < seuil()) envoyer("ami-rare", evt);
+      // alerte : succès rare, ou ami sur le même jeu que toi (vous jouez ensemble)
+      if ((evt.pct != null && evt.pct < seuil()) || appid === jeuEnCours()) envoyer("ami-rare", { ...evt, ensemble: appid === jeuEnCours() });
     }
+    // platine : l'ami vient de finir le jeu à 100 %
+    if (!premiereFois && succes.length && succes.every((s) => s.achieved) && neufs.length)
+      envoyer("ami-rare", { steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, appid, jeu: jeu || nomJeu, platine: true, total: succes.length, palier: "diamant" });
     d.fil = d.fil.sort((x, y) => y.quand - x.quand).slice(0, 40);
     return true;
   }

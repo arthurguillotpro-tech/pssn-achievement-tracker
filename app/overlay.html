@@ -139,12 +139,16 @@ let enCours = false;
 
 // Trois sortes de notifications : ton déblocage (type absent), un ami qui a eu un succès rare, ton nouveau rang.
 function contenu(n) {
+  if (n.type === "ami" && n.platine) return { couleur: "var(--bleu)", son: "diamant", duree: 8000, html: `
+      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("amis", 36)}</span>`}
+        <div style="min-width:0;flex:1"><div class="quoi">${icone("ruban", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a fini un jeu à 100 %</span></div>
+          <div class="titre large">${esc(n.jeu)}</div><small>${n.total} succès sur ${n.total}</small></div>${gemme("diamant", "moyen", true)}</div>` };
   if (n.type === "ami") {
-    const p = PALIERS[n.palier];
+    const p = PALIERS[n.palier] || PALIERS.bronze;
     return { couleur: p.couleur, son: "ami", duree: 7000, html: `
       <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : ""}
         <div style="min-width:0"><div class="quoi">${icone("amis", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a eu un trophée ${p.article}</span></div>
-          <div class="titre large">${esc(n.succes)}</div><small>${esc(n.jeu)} · ${esc(pctTxt(n.pct))} des joueurs</small></div></div>` };
+          <div class="titre large">${esc(n.succes)}</div><small>${n.ensemble ? "Sur ta partie en ce moment" : esc(n.jeu)}${n.pct != null ? ` · ${esc(pctTxt(n.pct))} des joueurs` : ""}</small></div></div>` };
   }
   if (n.type === "depasse") {
     const moi = n.sens === "moi";

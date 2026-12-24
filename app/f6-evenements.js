@@ -6,6 +6,8 @@ document.addEventListener("click", async (e) => {
   let el;
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
   if (t("[data-maj]")) return ipcRenderer.send("maj-installer");
+  if (t("#precedent")) return naviguer(-1);
+  if (t("#suivant")) return naviguer(1);
   if (t("#reduire")) return ipcRenderer.send("fenetre", "reduire");
   if (t("#agrandir")) return ipcRenderer.send("fenetre", "agrandir");
   if ((el = t("[data-capturer]"))) {
@@ -119,6 +121,8 @@ document.addEventListener("keydown", (e) => {
     return ipcRenderer.send("changer-touche", { action, touche }); // le moteur réactive ensuite tous les raccourcis
   }
   const enSaisie = e.target.id === "recherche";
+  if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return naviguer(e.key === "ArrowLeft" ? -1 : 1); }
+  if (e.key === "Backspace" && !enSaisie && !e.target.matches?.("input, textarea")) { e.preventDefault(); return naviguer(-1); }
   if (e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); etat.page = Object.keys(PAGES)[Number(e.key) - 1]; etat.recherche = ""; return rendre(); }
   if (e.ctrlKey && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return zoomer(e.key === "0" ? 1 : etat.zoom + (e.key === "-" ? -0.1 : 0.1)); }
   if (e.key === "Escape") {
@@ -204,6 +208,11 @@ ipcRenderer.on("amis-liste", (_, l) => { etat.amisListe = l; if (Array.isArray(l
 ipcRenderer.on("amis-progres", (_, p) => { etat.amisProgres = p; if (etat.page === "amis") rendre(); });
 
 $("fermer").innerHTML = icone("fermer", 16);
+$("precedent").innerHTML = icone("retour", 16);
+$("suivant").innerHTML = `<span style="display:inline-flex;transform:scaleX(-1)">${icone("retour", 16)}</span>`;
+// boutons latéraux de la souris (arrière / avant)
+document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); naviguer(e.button === 3 ? -1 : 1); } });
+ipcRenderer.on("naviguer", (_, sens) => naviguer(sens)); // la même chose envoyée par Windows
 $("reduire").innerHTML = icone("reduire", 16);
 $("agrandir").innerHTML = icone("agrandir", 14);
 if (etat.zoom !== 1) zoomer(etat.zoom, false);
