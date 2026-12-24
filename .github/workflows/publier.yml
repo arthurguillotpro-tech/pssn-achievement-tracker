@@ -1,9 +1,8 @@
-# Publie une version : quand une étiquette vX.Y.Z est envoyée, GitHub construit
-# l'installateur et crée la release (installateur + latest.yml pour les mises à jour auto).
+# Publie la version de package.json : onglet Actions > « Publier une version » > Run workflow.
+# GitHub construit l'installateur et crée la release (installateur + latest.yml pour les mises à jour auto).
 name: Publier une version
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -18,7 +17,9 @@ jobs:
       - name: Construire l'installateur
         shell: pwsh
         run: |
-          node outils/notes.js $env:GITHUB_REF_NAME
+          $v = "v" + (node -p "require('./package.json').version")
+          "VERSION=$v" >> $env:GITHUB_ENV
+          node outils/notes.js $v
           Copy-Item donnees/aides.json app/aides.json
           if (-not (Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
           node outils/construire.js
@@ -26,8 +27,6 @@ jobs:
           MAKENSIS: C:\Program Files (x86)\NSIS\makensis.exe
       - name: Créer la release
         shell: pwsh
-        run: |
-          $v = $env:GITHUB_REF_NAME
-          gh release create $v (Get-Item dist/*.exe).FullName dist/latest.yml --title "PSSN Achievement Tracker $($v.TrimStart('v'))" --notes-file notes.md
+        run: gh release create $env:VERSION (Get-Item dist/*.exe).FullName dist/latest.yml --target $env:GITHUB_SHA --title "PSSN Achievement Tracker $($env:VERSION.TrimStart('v'))" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
