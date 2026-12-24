@@ -12,19 +12,20 @@ const dist = path.join(racine, "dist"), source = path.join(dist, "win-unpacked")
 const nomInstallateur = `PSSN-Achievement-Tracker-Setup-${pkg.version}.exe`;
 
 console.log("1/3  Emballage de l'app…");
-execFileSync("npx", ["electron-builder", "--win", "--x64", "--dir", "--publish", "never"], { cwd: racine, stdio: "inherit" });
+execFileSync("npx", ["electron-builder", "--win", "--x64", "--dir", "--publish", "never"], { cwd: racine, stdio: "inherit", shell: process.platform === "win32" }); // npx est un .cmd sous Windows
 // où l'app cherche ses mises à jour (lu par electron-updater)
 fs.writeFileSync(path.join(source, "resources", "app-update.yml"),
   `owner: ${proprietaire}\nrepo: ${pkg.build.publish[0].repo}\nprovider: github\nupdaterCacheDirName: pssn-achievement-tracker-updater\n`);
 
 console.log("2/3  Compilation de l'installateur…");
 // NSIS est téléchargé par electron-builder à l'étape 1, dans son cache
+// (ou NSIS installé sur la machine, indiqué par la variable MAKENSIS : c'est le cas sur GitHub)
 const cache = path.join(process.env.ELECTRON_BUILDER_CACHE || (process.platform === "win32" ? path.join(process.env.LOCALAPPDATA, "electron-builder", "Cache") : path.join(os.homedir(), ".cache", "electron-builder")), "nsis-3.0.4.1");
-const nsis = fs.readdirSync(cache).find((d) => fs.statSync(path.join(cache, d)).isDirectory());
-const makensis = path.join(cache, nsis, process.platform === "win32" ? "makensis.exe" : process.platform === "darwin" ? "mac/makensis" : "linux/makensis");
+const nsis = process.env.MAKENSIS ? null : fs.readdirSync(cache).find((d) => fs.statSync(path.join(cache, d)).isDirectory());
+const makensis = process.env.MAKENSIS || path.join(cache, nsis, process.platform === "win32" ? "makensis.exe" : process.platform === "darwin" ? "mac/makensis" : "linux/makensis");
 const sortie = path.join(dist, nomInstallateur);
 execFileSync(makensis, ["-V2", `-DVERSION=${pkg.version}`, `-DSOURCE=${source}`, `-DSORTIE=${sortie}`, `-DICONE=${path.join(racine, "app", "icone.ico")}`,
-  path.join(__dirname, "installateur.nsi")], { stdio: "inherit", env: { ...process.env, NSISDIR: path.join(cache, nsis) } });
+  path.join(__dirname, "installateur.nsi")], { stdio: "inherit", env: nsis ? { ...process.env, NSISDIR: path.join(cache, nsis) } : process.env });
 
 console.log("3/3  Fiche de mise à jour…");
 const contenu = fs.readFileSync(sortie);
