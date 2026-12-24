@@ -54,6 +54,8 @@
   @keyframes entree { from { transform: translateX(24px); opacity: 0; } }
   @keyframes sortie { to { transform: translateX(24px); opacity: 0; } }
   .toast .corps { display: flex; gap: 12px; align-items: center; }
+  .toast.joue .corps > .gemme img { animation: pop-gemme .55s .25s cubic-bezier(.2, 1.6, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
+  @keyframes pop-gemme { from { transform: translateY(-60%) scale(.4); opacity: 0; } }
   .toast .icone-succes { width: 60px; height: 60px; }
   .toast.joue .icone-succes { animation: apparait .45s .12s cubic-bezier(.2, 1.4, .4, 1) both; }
   @keyframes apparait { from { transform: scale(.6); opacity: 0; } }

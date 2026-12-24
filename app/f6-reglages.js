@@ -86,6 +86,7 @@ function pageReglages() {
       r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`)}
     ${ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`)}
     ${ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `${icone("dossier", 14)} ${esc(r.dossierStats || "")}`)}
+    ${ligne("Gemmes des paliers", "Pixel art, une gemme par palier : bronze, argent, or, saphir, diamant.", `${["bronze", "argent", "or", "saphir", "diamant"].map((p) => gemme(p)).join("")}`)}
     ${ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", `${[0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")}`)}
   </section>${r.nouveautes?.length ? `<section class="groupe"><h2>Nouveautés de la version ${esc(r.version || "")}</h2>
     <ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}</div></div>`;

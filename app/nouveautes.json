@@ -1,4 +1,7 @@
 {
+  "0.9.4": [
+    "Nouvelles gemmes de palier en pixel art : bronze, argent, or, saphir et diamant, partout où un trophée est affiché (et elles brillent dans les notifications)."
+  ],
   "0.9.3": [
     "Profil : ton profil et celui de tes amis reprennent leur apparence Steam : arrière-plan (animé s'il l'est sur Steam), cadre d'avatar et avatar animé.",
     "Profil : l'anneau du niveau Steam montre l'XP gagnée vers le niveau suivant (le détail apparaît au survol), avec le nombre de badges.",

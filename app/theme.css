@@ -64,3 +64,13 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 
 /* badges de rang : pixel art, gardé net même agrandi */
 .badge-rang { display: inline-block; flex: none; vertical-align: middle; object-fit: contain; image-rendering: pixelated; }
+
+/* gemmes des paliers : pixel art net ; celles mises en avant flottent doucement et brillent à leur couleur */
+.gemme { display: inline-flex; flex: none; vertical-align: middle; }
+.gemme img { display: block; image-rendering: pixelated; }
+.gemme.anime { animation: flotte 2.8s ease-in-out infinite; }
+@keyframes flotte { 50% { transform: translateY(-6%); } }
+.gemme.g-diamant.anime { filter: drop-shadow(0 0 8px rgba(220, 245, 255, .6)); }
+.gemme.g-saphir.anime { filter: drop-shadow(0 0 7px rgba(79, 141, 255, .55)); }
+.gemme.g-or.anime { filter: drop-shadow(0 0 6px rgba(255, 220, 60, .45)); }
+@media (prefers-reduced-motion: reduce) { .gemme.anime { animation: none; } }

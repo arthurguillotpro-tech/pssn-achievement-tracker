@@ -36,7 +36,7 @@ function pageProfil() {
   const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier], cache = spoil(x);
     return `<button class="ligne-profil cliquable ${cache ? "spoil" : ""}" style="--p:${p.couleur}" title="${cache ? "Succès caché : clique pour le voir (avec avertissement)" : esc(x.desc || "Voir ce succès")}"
       data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${id}" data-nom="${esc(x.nom || "")}">
-      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${icone("trophee", 18)}</span>`}
+      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
       <span class="qui"><b>${cache ? "Succès caché" : esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
       <span class="pct chiffres">${pctTxt(x.pct)}</span></button>`; };
   return `<div class="profil">
