@@ -1,0 +1,98 @@
+// Page Profil : le tien ou celui d'un ami.
+// Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
+// ---------- Profil (le tien ou celui d'un ami) ----------
+const moiId = () => etat.amis?.moi?.steamid || etat.reglages.steamId;
+const idProfil = () => etat.profilId || moiId();
+function demanderProfil(id) {
+  const p = etat.profils[id];
+  if (!id || etat.profilCharge === id || (p && Date.now() - p.date < 120000)) return; // gardé 2 min : le statut Steam bouge peu
+  etat.profilCharge = id;
+  ipcRenderer.send("profil", id);
+}
+function ouvrirProfil(id) { arreterCapture(); etat.page = "profil"; etat.profilId = id; etat.recherche = ""; rendre(); }
+
+const STATUTS = { 0: "Hors ligne", 1: "En ligne", 2: "Occupé", 3: "Absent", 4: "En veille", 5: "Cherche un échange", 6: "Cherche à jouer" };
+function statutProfil(i) {
+  if (i.enJeu) return ["jeu", `En jeu : ${esc(i.enJeu)}`];
+  if (i.statut > 0) return ["ligne", STATUTS[i.statut] || "En ligne"];
+  return ["hors", i.vuLe ? `Hors ligne · vu ${ilYa(i.vuLe)}` : "Hors ligne"];
+}
+
+function pageProfil() {
+  const id = idProfil(), moi = id === moiId(), pr = etat.amis?.profils || {};
+  const membres = [moiId(), ...(etat.amis?.membres || [])].filter(Boolean);
+  const bande = membres.length > 1 ? `<div class="bande-profils">${membres.map((m) => `<button class="choix-profil ${m === id ? "actif" : ""}" data-profil="${m}">
+      <img src="${esc(pr[m]?.avatar || "")}" alt="">${m === moiId() ? "Moi" : esc(pr[m]?.nom || "Ami")}</button>`).join("")}</div>` : "";
+  const d = etat.profils[id];
+  if (!d) return `<div class="profil">${bande}<div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
+  const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [];
+  const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";
+  const [cs, txtStatut] = i.erreur ? ["hors", esc(i.erreur)] : statutProfil(i);
+  const moiTotaux = etat.amis?.moi;
+  const ecart = !moi && t && moiTotaux ? t.points - moiTotaux.points : null;
+  const rares = d.rares || [], tous = d.derniers || []; // préparés par le moteur, avec le vrai nom et l'icône du succès
+  const vitrine = jeux.filter((g) => g.total && g.restants === 0).sort((a, b) => finiLe(b) - finiLe(a));
+  const commences = jeux.filter((g) => g.faits > 0);
+  const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier];
+    return `<div class="ligne-profil" style="--p:${p.couleur}" title="${esc(x.desc || "")}">
+      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
+      <span class="qui"><b>${esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
+      <span class="pct chiffres">${pctTxt(x.pct)}</span></div>`; };
+  return `<div class="profil">
+    ${bande}
+    <section class="profil-hero" style="--avatar:url('${esc(pr[id]?.avatar || i.avatar || "")}')">
+      <img class="avatar-grand" src="${esc(i.avatar || pr[id]?.avatarGrand || pr[id]?.avatar || "")}" alt="">
+      <div class="identite">
+        <h1 class="large">${esc(nom)}</h1>
+        <div class="statut-profil s-${cs}"><span class="pastille"></span>${d.complet === false && !i.statut && !i.enJeu ? "Mise à jour depuis Steam…" : txtStatut}</div>
+        <div class="infos-profil">${i.niveau != null ? `<span class="niveau-steam" style="--n:${(i.niveau % 100) * 3.6}deg">${i.niveau}</span>Niveau Steam` : ""}
+          ${i.cree ? `<span>Sur Steam depuis ${new Date(i.cree * 1000).getFullYear()}</span>` : ""}</div>
+        <div class="boutons">${i.url ? `<button class="bouton second" data-ouvrir="${esc(i.url)}"><img class="steam" src="steam.svg" alt=""> Voir sur Steam</button>` : ""}
+          <button class="bouton second petit" data-profil-maj="${id}" title="Recharger le profil">${icone("actualiser", 14)}</button></div>
+      </div>
+      ${t ? `<div class="rang-profil">
+        <span class="trophee-geant">${icone("trophee", 30)}</span>
+        <b class="large">${esc(t.rang.nom)}</b>
+        <span class="points chiffres">${nombre(t.points)} points</span>
+        ${t.rang.suivant ? `<span class="jauge progres"><i style="width:${((t.points - t.rang.min) / (t.rang.suivant - t.rang.min)) * 100}%"></i></span>
+          <small>${esc(t.rang.nomSuivant)} à ${nombre(t.rang.suivant)}</small>` : "<small>Rang maximum</small>"}
+        ${ecart !== null ? `<small class="${ecart > 0 ? "ko" : "ok"}">${ecart > 0 ? `${nombre(ecart)} points d'avance sur toi` : ecart < 0 ? `${nombre(-ecart)} points de retard sur toi` : "À égalité avec toi"}</small>` : ""}
+      </div>` : ""}
+    </section>
+    ${!t ? `<div class="vide">${moi ? "<strong>Pas encore de points</strong>Va dans Bibliothèque et clique sur « Mettre à jour »."
+        : d.infos?.prive || etat.amis?.scores?.[id]?.erreur ? `<strong>Profil privé</strong>${esc(nom)} doit mettre « Détails des jeux » en public dans sa confidentialité Steam pour que ses succès apparaissent.`
+        : `<strong>Scores pas encore calculés</strong>Va dans Amis et clique sur « Mettre à jour les scores ».`}</div>` : `
+    <div class="stats">
+      ${Object.entries(PALIERS).map(([pid, p]) => `<div class="palier" style="--p:${p.couleur}"><b>${gemme(pid)}${nombre(t.paliers[pid] || 0)}</b><span>${p.nom.toLowerCase()}</span></div>`).join("")}
+      <div><b>${nombre(t.succes)}</b><span>succès</span></div>
+      <div class="or"><b>${t.finis}</b><span>jeux à 100 %</span></div>
+      <div><b>${Math.round(commences.length ? commences.reduce((n, g) => n + g.pct, 0) / commences.length : 0)} %</b><span>complétion moyenne</span></div>
+    </div>
+    <div class="profil-colonnes">
+      <div class="carte-profil"><h3>${icone("trophee", 15)} ${pron} succès les plus rares</h3>${rares.map(ligneSuc).join("") || `<p class="desc">Aucun trophée or, saphir ou diamant pour l'instant.</p>`}</div>
+      <div class="carte-profil"><h3>${icone("graphique", 15)} ${pron} derniers succès</h3>${tous.map(ligneSuc).join("") || `<p class="desc">Aucun succès récent.</p>`}</div>
+      <div class="carte-profil"><h3>${icone("lecture", 15)} ${moi ? "Tu joues" : "Joue"} en ce moment</h3>${(i.recents || []).map((g) => `<div class="ligne-profil">
+          <img class="capsule-mini" src="${esc(g.image || art(g.appid, "header.jpg"))}" onerror="this.style.visibility='hidden'">
+          <span class="qui"><b>${esc(g.nom)}</b><small>${String(g.heures2sem).replace(".", ",")} h ces 2 dernières semaines · ${nombre(g.heures)} h en tout</small></span></div>`).join("")
+          || `<p class="desc">${i.erreur || i.prive ? "Jeux récents non visibles (profil privé)." : "Aucun jeu lancé ces 2 dernières semaines."}</p>`}</div>
+    </div>
+    <h3 class="section">${icone("ruban", 15)} Vitrine des jeux à 100 % <span class="n chiffres">${vitrine.length}</span></h3>
+    ${vitrine.length ? `<div class="grille vitrine profil-vitrine">${vitrine.map((g) => `<button class="capsule fini" data-voir-jeu="${g.appid}" data-de="${id}" title="Voir ${moi ? "tes" : "ses"} succès de ${esc(g.nom)}">
+        <span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(art(g.appid, "library_600x900.jpg"))}" loading="lazy" onerror="this.remove()">
+          ${g.suspect ? `<span class="suspect" title="${esc(raisonTriche(g))}">${icone("alerte", 14)}</span>` : ""}</span>
+        <span class="socle">${etat.chargement === g.appid ? "Chargement…" : finiLe(g) ? new Date(finiLe(g) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "100 %"}</span></button>`).join("")}</div>`
+      : `<div class="vide petit">Pas encore de jeu à 100 %.</div>`}
+    ${(() => {
+      const ecartes = jeux.filter((g) => g.suspect).sort((a, b) => (b.faits || 0) - (a.faits || 0));
+      if (!ecartes.length) return "";
+      return `<h3 class="section">${icone("alerte", 15)} Jeux écartés par l'anti-triche <span class="n chiffres">${ecartes.length}</span></h3>
+      <div class="carte-profil ecartes">${ecartes.map((g) => `<div class="ligne-profil">
+        <img class="capsule-mini" src="${esc(art(g.appid, "header.jpg"))}" onerror="this.style.visibility='hidden'">
+        <span class="qui"><b>${esc(g.nom)}</b><small>${esc(raisonTriche(g))} · ${nombre(g.faits || 0)} succès ne comptent pas</small></span>
+        ${moi ? `<button class="bouton second petit" data-compter="${g.appid}">Compter quand même</button>`
+          : g.raison === "manuel" ? `<button class="bouton second petit" data-triche="${g.appid}" data-de="${id}">Retirer le signalement</button>` : ""}
+        <button class="bouton second petit" data-voir-jeu="${g.appid}" data-de="${id}" title="Voir les succès et leurs dates">${icone("oeil", 14)}</button></div>`).join("")}</div>`;
+    })()}`}
+  </div>`;
+}
+

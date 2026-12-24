@@ -1,0 +1,214 @@
+{
+  "_comment": "Astuces par jeu (appid) puis par succès (id). « _ratables » dit si le jeu a été vérifié dans un guide de trophées : aucun = rien ne peut se rater. Un succès ratable s'écrit { \"texte\": \"…\", \"ratable\": true }. Demande à Claude de compléter ce fichier pour un jeu.",
+  "2138720": {
+    "Prologue": "C'est le tutoriel du tout début du jeu. Si tu l'as passé, relance-le depuis le menu (partie entraînement / tutoriel) et va jusqu'au bout sans quitter.",
+    "Assist_NoLook": "Fais une passe décisive sans regarder ton coéquipier (passe aveugle, type talonnade), et il doit marquer derrière. Le plus simple : en partie avec un pote qui se place devant le but pendant que tu fais la passe en regardant ailleurs.",
+    "Workshops_Bronze": "Les ateliers sont les exercices d'entraînement solo. Il faut au moins une médaille de bronze sur 5 ateliers différents.",
+    "Workshops_Gold": "Même chose que « Soigner les fondamentaux », mais en or sur 5 ateliers. Vise directement l'or : ça devrait débloquer les deux succès d'un coup. Recommence chaque atelier autant que nécessaire, il n'y a pas de limite.",
+    "Rematch_AllTrophies": "C'est le « platine » : il tombe automatiquement quand tu as tous les autres succès du jeu. Rien de spécial à faire."
+  },
+  "2909400": {
+    "_ratables": {
+      "aucun": true,
+      "source": "PowerPyx",
+      "note": "tout se rattrape après la fin, avec la sélection de chapitre"
+    }
+  },
+  "2246340": {
+    "_ratables": {
+      "aucun": true,
+      "source": "Game8 et Prima Games",
+      "note": "tout s'obtient dans la même partie"
+    }
+  },
+  "1030840": {
+    "_ratables": {
+      "aucun": true,
+      "source": "PowerPyx",
+      "note": "tout se rattrape avec la sélection de chapitre et le mode balade libre"
+    }
+  },
+  "881020": {
+    "_ratables": {
+      "aucun": true,
+      "source": "PowerPyx",
+      "note": "la sélection de chapitre s'ouvre après l'histoire principale"
+    }
+  },
+  "4126040": {
+    "_ratables": {
+      "aucun": true,
+      "source": "AllThings.How",
+      "note": "mais 6 succès demandent un ami dans ta liste d'amis, donc impossible à 100 % en solo"
+    },
+    "NEW_ACHIEVEMENT_45": "En mode Équipe de l'Opération Egg Heist, en difficulté Cauchemar. Il faut un deuxième joueur : un ami de ta liste d'amis du jeu. Impossible en solo, prévois-le avec un pote de Passione.",
+    "NEW_ACHIEVEMENT_59": "Il faut un deuxième joueur : un ami de ta liste d'amis du jeu. Impossible en solo, prévois-le avec un pote de Passione.",
+    "NEW_ACHIEVEMENT_60": "Il faut un deuxième joueur : un ami de ta liste d'amis du jeu. Impossible en solo, prévois-le avec un pote de Passione.",
+    "NEW_ACHIEVEMENT_61": "Il faut un deuxième joueur : un ami de ta liste d'amis du jeu. Impossible en solo, prévois-le avec un pote de Passione.",
+    "NEW_ACHIEVEMENT_62": "Il faut un deuxième joueur : un ami de ta liste d'amis du jeu. Impossible en solo, prévois-le avec un pote de Passione."
+  },
+  "1245620": {
+    "_ratables": {
+      "aucun": false,
+      "source": "PowerPyx",
+      "note": "5 succès à surveiller : les 3 fins, les armes légendaires et Fortissax"
+    },
+    "en:Elden Lord": {
+      "texte": "Une seule fin par partie. Sauvegarde ta partie (copie du dossier de sauvegarde) juste avant le choix final pour faire les 3 fins sans tout refaire.",
+      "ratable": true
+    },
+    "en:Age of the Stars": {
+      "texte": "Une seule fin par partie. Sauvegarde ta partie (copie du dossier de sauvegarde) juste avant le choix final pour faire les 3 fins sans tout refaire.",
+      "ratable": true
+    },
+    "en:Lord of Frenzied Flame": {
+      "texte": "Une seule fin par partie. Sauvegarde ta partie (copie du dossier de sauvegarde) juste avant le choix final pour faire les 3 fins sans tout refaire.",
+      "ratable": true
+    },
+    "en:Legendary Armaments": {
+      "texte": "L'arme Boulon de Gransax se trouve dans la capitale royale, qui change en avançant dans l'histoire : récupère-la avant. Un autre joueur peut aussi te la donner.",
+      "ratable": true
+    },
+    "en:Lichdragon Fortissax": {
+      "texte": "Ne tue pas Fia (la compagne de lit de mort) avant d'avoir affronté ce boss : sa quête y mène.",
+      "ratable": true
+    }
+  },
+  "2680010": {
+    "_ratables": {
+      "aucun": false,
+      "source": "PowerPyx",
+      "note": "4 succès à surveiller ; tous les objets à collecter se rattrapent en rejouant les missions, tant que tu ne lances pas la Nouvelle Partie+"
+    },
+    "en:The Challenger's Journey": {
+      "texte": "Ne se débloque qu'en difficulté Facile.",
+      "ratable": true
+    },
+    "en:The Expert's Journey": {
+      "texte": "Ne se débloque qu'en difficulté Normale.",
+      "ratable": true
+    },
+    "en:The First Berserker": {
+      "texte": "Signalé comme ratable par PowerPyx : lis sa condition dans le guide avant d'avancer.",
+      "ratable": true
+    },
+    "en:Standing Alone": {
+      "texte": "Signalé comme ratable par PowerPyx (le plus dur du jeu) : lis sa condition dans le guide avant d'avancer.",
+      "ratable": true
+    }
+  },
+  "1501750": {
+    "_ratables": {
+      "aucun": false,
+      "source": "PowerPyx",
+      "note": "beaucoup de succès liés aux fins et aux quêtes : suis le guide des fins et des quêtes annexes"
+    },
+    "en:Weapon Collector": {
+      "texte": "Toutes les armes et tous les boucliers sur le même personnage, sur plusieurs parties.",
+      "ratable": true
+    },
+    "en:Ironclad": {
+      "texte": "Toutes les pièces d'armure sur le même personnage, sur plusieurs parties.",
+      "ratable": true
+    },
+    "en:Lord of the Risen": {
+      "texte": "Fin d'Adyr : une seule fin par partie.",
+      "ratable": true
+    },
+    "en:In Light we Walk": {
+      "texte": "Fin Radiance : une seule fin par partie.",
+      "ratable": true
+    },
+    "en:Back to the Void": {
+      "texte": "Fin Umbral : une seule fin par partie.",
+      "ratable": true
+    },
+    "en:Trinket Collector": {
+      "texte": "Tous les anneaux et pendentifs ; certains viennent de quêtes de personnages.",
+      "ratable": true
+    },
+    "en:Inferno Adept": {
+      "texte": "Tous les sorts d'Inferno ; certains viennent de quêtes de personnages.",
+      "ratable": true
+    },
+    "en:Radiant Adept": {
+      "texte": "Tous les sorts de Radiance ; certains viennent de quêtes de personnages.",
+      "ratable": true
+    },
+    "en:Umbral Adept": {
+      "texte": "Tous les sorts d'Umbral ; certains viennent de quêtes de personnages.",
+      "ratable": true
+    },
+    "en:Gesture Collector": {
+      "texte": "Certaines gestuelles viennent de quêtes de personnages.",
+      "ratable": true
+    },
+    "en:A Hunger Sated": {
+      "texte": "Vaincre Elianne, présente seulement dans la fin Umbral.",
+      "ratable": true
+    },
+    "en:Fallen": {
+      "texte": "Vaincre Adyr, présent seulement dans la fin Radiance.",
+      "ratable": true
+    },
+    "en:None Shall be Spared": {
+      "texte": "Tous les boss avec le même personnage.",
+      "ratable": true
+    },
+    "en:Part of the Divine": {
+      "texte": "Seulement dans la fin d'Adyr, et échoue si l'histoire avance trop.",
+      "ratable": true
+    },
+    "en:Travels Resumed": {
+      "texte": "Libérer Sparky avec la dernière tablette runique ; échoue si l'histoire avance trop.",
+      "ratable": true
+    },
+    "en:Moving On": {
+      "texte": "Quête de Byron : échoue si tu prends l'ascenseur de la Citerne vers Haute-Calrath ou si l'histoire avance trop.",
+      "ratable": true
+    },
+    "en:Hero Worship": {
+      "texte": "Quête de Drustan : parle-lui à chaque étape et allume le feu de camp du Fief de la Malédiction glacée.",
+      "ratable": true
+    },
+    "en:Faithful": {
+      "texte": "Quête de Stomund : rends-lui les deux morceaux de bannière ; échoue si l'histoire avance trop.",
+      "ratable": true
+    },
+    "en:Without Purpose": {
+      "texte": "Quête de Thehk-Ihir : parle-lui à chaque étape.",
+      "ratable": true
+    },
+    "en:A Queen's Rest": {
+      "texte": "Quête de Sophesia : remets les objets à temps ; échoue si l'histoire avance trop.",
+      "ratable": true
+    },
+    "en:The Last Step": {
+      "texte": "Quête du Voyageur de fer : seulement dans la fin Umbral, parle-lui à chaque étape.",
+      "ratable": true
+    },
+    "en:Vengeful Reflection": {
+      "texte": "Vaincre le Faucheur de lumière avec le Paladin Isaac : le tuer seul plus tôt fait perdre ce succès.",
+      "ratable": true
+    },
+    "en:Lingering Moments": {
+      "texte": "Voir les 60 stigmates Umbral : demande au moins deux parties.",
+      "ratable": true
+    },
+    "en:A Trace of Venom": {
+      "texte": "Quête de Kukajin : paie-la après chaque combat de boss.",
+      "ratable": true
+    },
+    "en:Hunt's End": {
+      "texte": "Le Faucheur de lumière ne se tue qu'à trois endroits ; si tu meurs là-bas, il n'y réapparaît pas.",
+      "ratable": true
+    }
+  },
+  "851850": {
+    "_ratables": {
+      "aucun": true,
+      "source": "PowerPyx",
+      "note": "tout reste faisable après l'histoire"
+    }
+  }
+}

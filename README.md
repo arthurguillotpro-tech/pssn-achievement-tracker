@@ -1,0 +1,35 @@
+# PSSN Achievement Tracker
+
+Tes succès Steam en direct pendant que tu joues, tes trophées et le classement des amis de **Passione**.
+
+## Installer
+
+1. Télécharge `PSSN-Achievement-Tracker-Setup-x.y.z.exe` dans la dernière version (onglet **Releases**, à droite).
+2. Lance-le. L'installation prend quelques secondes et ne demande pas de droits administrateur.
+3. Au premier lancement, l'assistant détecte ton compte Steam et t'aide à créer ta clé API Steam (gratuite, elle reste sur ton PC).
+
+Windows peut afficher « Windows a protégé votre ordinateur » : l'installateur n'est pas signé (un certificat coûte cher). Clique sur **Informations complémentaires** puis **Exécuter quand même**.
+
+Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » apparaît quand une nouvelle version est prête.
+
+## Ce que fait l'app
+
+- **Overlay en jeu** (en haut à droite) : prochains succès, succès rares, ceux à ne pas rater, tes objectifs épinglés. Chaque déblocage s'affiche à la seconde, avec son trophée (bronze, argent, or, saphir, diamant) et ses points.
+- **F6** : la grande fenêtre (succès, bibliothèque, profil, amis, bilan, réglages). **F9** masque l'overlay, **F10** révèle les succès cachés. Touches modifiables.
+- **Amis Passione** : classement, activité, profils, anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
+- **Bilan de l'année**, vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
+
+## Tes données
+
+Ta clé API et tes données restent sur ton PC, dans `%APPDATA%\PSSN Achievement Tracker`. Ne partage jamais `config.json`.
+Désinstaller l'app garde ce dossier : une réinstallation retrouve tout.
+
+## Construire l'installateur (développement)
+
+```
+npm install
+npm run installateur        # dist/PSSN-Achievement-Tracker-Setup-x.y.z.exe + latest.yml
+```
+
+Crédits : police Mona Sans (licence OFL), icônes Lucide (licence ISC), gemmes des trophées d'après « Gems & Ores Vol 1 » de Torchlit Pixels.
+Données de jeu fournies par l'API Web de Steam. Projet non affilié à Valve.

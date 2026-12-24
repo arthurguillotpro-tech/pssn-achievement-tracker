@@ -1,0 +1,147 @@
+// Outils partagés par overlay.html et details.html (chargé avec <script src>).
+// Icônes : Lucide (licence ISC), https://lucide.dev
+const ICONES = {"reduire":"<path d=\"M5 12h14\" />","agrandir":"<rect width=\"16\" height=\"16\" x=\"4\" y=\"4\" rx=\"3\" />","restaurer":"<rect width=\"13\" height=\"13\" x=\"3\" y=\"8\" rx=\"3\" /><path d=\"M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2\" />","copier":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","clavier":"<path d=\"M10 8h.01\" /><path d=\"M12 12h.01\" /><path d=\"M14 8h.01\" /><path d=\"M16 12h.01\" /><path d=\"M18 8h.01\" /><path d=\"M6 8h.01\" /><path d=\"M7 16h10\" /><path d=\"M8 12h.01\" /><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />","alerte":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /><path d=\"M12 9v4\" /><path d=\"M12 17h.01\" />","amis":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /><path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /><circle cx=\"9\" cy=\"7\" r=\"4\" />","trophee":"<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\" /><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\" /><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\" /><path d=\"M4 22h16\" /><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\" /><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\" />","duel":"<path d=\"m13 19 6-6\" /><path d=\"M14.5 17.5 3.586 6.586A2 2 0 0 1 3 5.172V3h2.172a2 2 0 0 1 1.414.586L17.5 14.5\" /><path d=\"m14.828 6.172 2.586-2.586A2 2 0 0 1 18.828 3H21v2.172a2 2 0 0 1-.586 1.414l-2.586 2.586\" /><path d=\"m16 16 4 4\" /><path d=\"m19 21 2-2\" /><path d=\"m5 14 4 4\" /><path d=\"m5 21-2-2\" /><path d=\"M7.5 16.5 4 20\" />","graphique":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /><path d=\"M18 17V9\" /><path d=\"M13 17V5\" /><path d=\"M8 17v-3\" />","epingle":"<path d=\"M12 17v5\" /><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\" />","fermer":"<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />","chercher":"<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />","lecture":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />","lien":"<path d=\"M15 3h6v6\" /><path d=\"M10 14 21 3\" /><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />","cadenas":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /><path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />","ok":"<path d=\"M20 6 9 17l-5-5\" />","oeil":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />","retour":"<path d=\"m12 19-7-7 7-7\" /><path d=\"M19 12H5\" />","dossier":"<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />","ruban":"<path d=\"m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526\" /><circle cx=\"12\" cy=\"8\" r=\"6\" />","fleche":"<path d=\"m9 18 6-6-6-6\" />","actualiser":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" /><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /><path d=\"M8 16H3v5\" />"};
+
+function icone(nom, taille = 16) {
+  return `<svg class="ic" width="${taille}" height="${taille}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nom] || ""}</svg>`;
+}
+
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
+const pctTxt = (p) => (p == null ? "?" : p.toFixed(1).replace(".", ",") + " %");
+const estRare = (s, seuil = 5) => s.pct != null && s.pct < seuil;
+
+// Assets officiels Steam du jeu (CDN public de Steam).
+const ART = "https://cdn.akamai.steamstatic.com/steam/apps/";
+const art = (appid, fichier) => `${ART}${appid}/${fichier}`;
+
+// Phrase de rareté lisible, sans jargon.
+function phraseRarete(s, seuil = 5) {
+  if (s.pct == null) return "Rareté inconnue";
+  const base = `Obtenu par ${pctTxt(s.pct)} des joueurs`;
+  if (s.pct < 1) return base + ", l'un des plus rares du jeu";
+  return estRare(s, seuil) ? base + ", c'est un succès rare" : base;
+}
+
+// Logo de l'app : un anneau de progression presque complet, la coche dorée du 100 %. Couleurs du thème.
+const LOGO = `<img class="logo-app" src="icone.png" alt="">`;
+
+// Paliers de trophées (mêmes seuils que trophees.js) : nom, couleur, points.
+const PALIERS = {
+  diamant: { nom: "Diamant", article: "de diamant", couleur: "#a8f3ff", points: 250 },
+  saphir: { nom: "Saphir", article: "de saphir", couleur: "#4f8dff", points: 100 },
+  or: { nom: "Or", article: "d'or", couleur: "#ffcc33", points: 50 },
+  argent: { nom: "Argent", article: "d'argent", couleur: "#c9d3de", points: 25 },
+  bronze: { nom: "Bronze", article: "de bronze", couleur: "#d08a4f", points: 10 },
+};
+// Icône de palier : gemmes pixel art (Torchlit Pixels, recolorées), toile 52×52. Tailles entières seulement pour rester nettes.
+const TAILLES_GEMME = { mini: 26, moyen: 52, grand: 104 };
+const gemme = (palier, taille = "mini", anime = false) => {
+  const p = PALIERS[palier] ? palier : "bronze", t = TAILLES_GEMME[taille];
+  return `<span class="gemme g-${p} ${anime ? "anime" : ""}" style="width:${t}px;height:${t}px;--g:url(gemmes/${p}.png)" title="Trophée ${PALIERS[p].article}"><img src="gemmes/${p}.png" alt="${PALIERS[p].nom}"></span>`;
+};
+const palierDuPct = (pct) => (pct == null ? "bronze" : pct < 1 ? "diamant" : pct < 5 ? "saphir" : pct < 15 ? "or" : pct < 40 ? "argent" : "bronze");
+const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
+
+// Sons synthétisés (aucun fichier) : plus le trophée est rare, plus la mélodie est longue et brillante.
+const SONS = {
+  bronze: { notes: [523.25, 659.25], forme: "triangle", ecart: 0.09 },
+  argent: { notes: [587.33, 739.99, 880], forme: "triangle", ecart: 0.08 },
+  or: { notes: [659.25, 830.61, 987.77, 1318.51], forme: "triangle", ecart: 0.08 },
+  saphir: { notes: [698.46, 880, 1046.5, 1396.91, 1760], forme: "sine", ecart: 0.07, scintille: true },
+  diamant: { notes: [783.99, 987.77, 1174.66, 1567.98, 1975.53, 2349.32], forme: "sine", ecart: 0.06, scintille: true, accord: true },
+  rang: { notes: [523.25, 659.25, 783.99, 1046.5, 1318.51], forme: "square", ecart: 0.12, volume: 0.07 },
+  ami: { notes: [880, 659.25], forme: "sine", ecart: 0.12 },
+};
+let contexteAudio;
+function jouerSon(type) {
+  try {
+    const son = SONS[type] || SONS.bronze;
+    contexteAudio ||= new AudioContext();
+    const c = contexteAudio, t0 = c.currentTime;
+    son.notes.forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain(), t = t0 + i * son.ecart;
+      o.type = son.forme; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(son.volume || 0.15, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.65);
+    });
+    if (son.accord) son.notes.slice(0, 3).forEach((f) => { // accord tenu sous l'arpège du diamant
+      const o = c.createOscillator(), g = c.createGain(), t = t0 + son.notes.length * son.ecart;
+      o.type = "sine"; o.frequency.value = f / 2;
+      g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.7);
+    });
+    if (son.scintille) { // petit scintillement de bruit filtré
+      const n = c.createBufferSource(), buf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const filtre = c.createBiquadFilter(), g = c.createGain();
+      filtre.type = "highpass"; filtre.frequency.value = 6000; g.gain.value = 0.05;
+      n.buffer = buf; n.connect(filtre).connect(g).connect(c.destination); n.start(t0 + 0.1);
+    }
+  } catch {}
+}
+
+// Thèmes : [id, nom, couleur principale, couleur secondaire, fond]. Toutes les autres nuances sont calculées (paletteTheme).
+// « auto » suit les couleurs du logo du jeu en cours ; sans jeu, il prend sa propre teinte neutre.
+const THEMES = [
+  ["auto", "Auto", "#8ab4ff", "#c792ff", "#0c0d12"],
+  ["neon", "Néon", "#ff2bd6", "#00e5ff", "#0b0712"],
+  ["volt", "Volt", "#f5ff00", "#ffb800", "#0c0c0a"],
+  ["sang", "Sang", "#ff2442", "#ff7a00", "#0e0506"],
+  ["acide", "Acide", "#39ff14", "#00ffa3", "#050b06"],
+  ["glace", "Glace", "#00c8ff", "#7df9ff", "#050b12"],
+  ["synthwave", "Synthwave", "#ff6ad5", "#8c1eff", "#12061f"],
+  ["ocean", "Océan", "#00d2a8", "#0096ff", "#031218"],
+  ["lave", "Lave", "#ffd000", "#ff3c00", "#120704"],
+  ["amethyste", "Améthyste", "#b17dff", "#6a3cff", "#0d0816"],
+  ["menthe", "Menthe", "#7fffd4", "#00c389", "#04100c"],
+  ["corail", "Corail", "#ff7f6a", "#ffb36b", "#140a09"],
+  ["cerise", "Cerise", "#ff3d7f", "#ff9ab8", "#13060b"],
+  ["or", "Or", "#ffd76a", "#c9962a", "#0e0b04"],
+  ["arctique", "Arctique", "#e8f4ff", "#8ab4ff", "#0a0e14"],
+  ["matrice", "Matrice", "#00ff66", "#00b347", "#020803"],
+  ["retro", "Rétro", "#ff9e00", "#00b4d8", "#0b0b14"],
+  ["monochrome", "Monochrome", "#ffffff", "#9a9a9a", "#0b0b0b"],
+  ["steam", "Steam", "#66c0f4", "#2d73ff", "#131a22"],
+];
+
+const enRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function enHsl(hex) {
+  const [r, g, b] = enRgb(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(Math.min(s, 1) * 100)}% ${Math.round(l * 100)}%)`;
+const luminance = (hex) => { const [r, g, b] = enRgb(hex).map((v) => v / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+
+// Toutes les variables d'un thème à partir de ses 3 couleurs.
+function paletteTheme(a, b, fond) {
+  const [ha, sa] = enHsl(a), [hf, sf, lf] = enHsl(fond), sat = Math.min(sa, 0.5);
+  return {
+    "--ardoise": fond, "--nuit": hsl(hf, sf, lf * 0.6), "--marine": hsl(ha, sat * 0.55, lf + 0.075), "--trait": hsl(ha, sat * 0.55, lf + 0.14),
+    "--texte": hsl(ha, sat * 0.5, 0.97), "--texte-doux": hsl(ha, sat * 0.45, 0.74), "--texte-pale": hsl(ha, sat * 0.3, 0.48),
+    "--bleu": a, "--accent2": b, "--degrade": `linear-gradient(90deg, ${a}, ${b})`, "--lueur": a + "80",
+    "--fond-rgb": enRgb(fond).join(", "), "--texte-bouton": luminance(a) > 0.55 ? "#111" : "#fff",
+    "--or": ha > 35 && ha < 75 && sa > 0.4 ? "#ff8c00" : "#ffcf3d", // l'or des succès rares reste visible même sur un thème jaune
+  };
+}
+
+// Applique le thème choisi ; en Auto, les couleurs du jeu (tirées de son logo) et un fond teinté de la même couleur.
+function appliquerTheme(id, couleursJeu) {
+  let [, , a, b, fond] = THEMES.find((t) => t[0] === id) || THEMES[0];
+  if (id === "auto" && couleursJeu) {
+    const [h, s] = enHsl(couleursJeu.a);
+    a = couleursJeu.a; b = couleursJeu.b;
+    const [r, g, bl] = enRgb(enHex(h, couleursJeu.sobre ? 0.05 : Math.min(s, 0.45), 0.055));
+    fond = "#" + [r, g, bl].map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
+  const racine = document.documentElement.style;
+  for (const [k, v] of Object.entries(paletteTheme(a, b, fond))) racine.setProperty(k, v);
+}
+function enHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}

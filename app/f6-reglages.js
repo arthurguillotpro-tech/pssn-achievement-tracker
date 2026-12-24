@@ -1,0 +1,88 @@
+// Page Réglages, dont les raccourcis personnalisables.
+// Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
+// ---------- Réglages ----------
+function pageReglages() {
+  const r = etat.reglages;
+  const choix = (cle, options) => `<div class="choix">${options.map(([v, lib]) => `<button data-reglage="${cle}" data-valeur="${v}" class="${r[cle] == v ? "actif" : ""}">${lib}</button>`).join("")}</div>`;
+  const actif = (cle) => (cle === "compagnon" ? r[cle] === true : r[cle] !== false); // l'écran compagnon est désactivé par défaut
+  const bascule = (cle) => `<button class="interrupteur ${actif(cle) ? "on" : ""}" data-bascule="${cle}" role="switch" aria-checked="${actif(cle)}"></button>`;
+  const v = Math.round(r.opacite * 100);
+  const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide}</small></div><div class="val">${controle}</div></div>`;
+  const touches = (liste) => liste.map((t) => `<span class="touche">${t}</span>`).join(" ");
+  const ligneTouche = (action, titre, aide) => {
+    const t = r.touches?.[action] || { details: "F6", overlay: "F9", reveler: "F10" }[action];
+    const enCapture = etat.capture === action;
+    const note = etat.erreurTouche?.action === action ? `<span class="ko">${esc(etat.erreurTouche.erreur)}</span>`
+      : enCapture ? `<b class="capture">Appuie sur la nouvelle touche ou combinaison… Échap pour annuler.</b>`
+      : r.touchesPrises?.[action] ? `<span class="ko">Un autre programme utilise déjà ${esc(t)} : choisis-en une autre.</span>` : aide;
+    return ligne(titre, note, `${enCapture ? `<span class="touche attente">…</span>` : touches(t.split("+"))}
+      <button class="bouton second petit" data-capturer="${action}">${enCapture ? "Annuler" : `${icone("clavier", 14)} Changer`}</button>
+      ${t !== { details: "F6", overlay: "F9", reveler: "F10" }[action] && !enCapture ? `<button class="bouton second petit" data-touche-defaut="${action}" title="Revenir à la touche d'origine">${icone("actualiser", 13)}</button>` : ""}`);
+  };
+  return `<div class="reglages"><div>
+    <h1 class="large">Réglages</h1>
+    <section class="groupe"><h2>Apparence</h2>
+    ${(() => {
+      const actuel = THEMES.find((t) => t[0] === (r.palette || "auto")) || THEMES[0];
+      const carte = ([id, nom, a, b, fond]) => `
+        <button class="theme ${actuel[0] === id ? "actif" : ""} ${id === "auto" ? "auto" : ""}" data-reglage="palette" data-valeur="${id}" style="--a:${a};--b:${b};--f:${fond}">
+          <span class="apercu"><i></i></span><span class="nom">${nom}</span></button>`;
+      return `<div class="reglage">
+        <div class="lib"><b>Couleurs</b><small>${actuel[0] === "auto"
+          ? "Auto : l'overlay et cette fenêtre prennent les couleurs du logo du jeu en cours."
+          : `Thème ${actuel[1]}, le même pour tous les jeux.`}</small></div>
+        <div class="val"><button class="bouton second" data-themes>${etat.themesOuverts ? `${icone("fermer", 14)} Fermer`
+          : `<span class="pastille-theme" style="background:linear-gradient(135deg,${actuel[2]},${actuel[3]})"></span>${actuel[1]} ${icone("fleche", 14)}`}</button></div></div>
+        ${etat.themesOuverts ? `<div class="bande-themes" id="bande-themes">${THEMES.map(carte).join("")}</div>` : ""}`;
+    })()}
+    ${ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
+      `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
+        `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`)}
+    </section><section class="groupe"><h2>Overlay en jeu</h2>
+    ${ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
+      `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`)}
+    ${ligne("Position", "Le coin de l'écran où s'affiche l'overlay. Choisis celui qui ne cache ni la mini-carte ni le score.",
+      choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]]))}
+    ${ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]]))}
+    ${r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : ""}
+    ${ligne("Son au déblocage", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son"))}
+    </section><section class="groupe"><h2>Jeux en plein écran</h2>
+    ${ligne("Plein écran classique", "La plupart des jeux en plein écran passent par les optimisations plein écran de Windows : l'overlay s'affiche par-dessus sans rien régler.",
+      r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`)}
+    ${ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
+      ? "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. L'overlay passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
+      : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran ou utilise l'écran compagnon ci-dessous.", bascule("ecranSecours"))}
+    ${ligne("Écran compagnon (téléphone, tablette)", r.adresseCompagnon
+      ? `Ouvre <b class="chiffres">${esc(r.adresseCompagnon)}</b> dans le navigateur de ton téléphone, connecté au même Wi-Fi. Windows peut te demander d'autoriser l'accès au réseau la première fois.`
+      : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon"))}
+    </section><section class="groupe"><h2>Rareté</h2>
+    ${ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré, comme dans Steam, et a sa propre section.",
+      choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]]))}
+    </section><section class="groupe"><h2>Démarrage</h2>
+    ${ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage"))}
+    </section><section class="groupe"><h2>Raccourcis clavier</h2>
+    ${ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu.")}
+    ${ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes.")}
+    ${ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus.")}
+    ${ligne("Dans cette fenêtre", "Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 6 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages, Ctrl+molette pour zoomer.",
+      touches(["↑", "↓", "Entrée", "P", "/"]))}
+    </section><section class="groupe"><h2>Données</h2>
+    ${ligne("Clé API Steam", "Stockée dans config.json, sur ton PC uniquement. Ne partage jamais ce fichier.",
+      r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`)}
+    ${ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`)}
+    ${ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `${icone("dossier", 14)} ${esc(r.dossierStats || "")}`)}
+    ${ligne("Gemmes des trophées", "Pixel art « Gems & Ores Vol 1 » de Torchlit Pixels, recoloré pour les paliers diamant, or, argent et bronze.", `${["diamant", "saphir", "or", "argent", "bronze"].map((p) => gemme(p)).join("")}`)}
+  </section></div></div>`;
+}
+
+// Ratables : on dit clairement si le jeu a été vérifié dans les guides, au lieu d'une liste vide muette.
+const videRatables = (j) => j.ratables?.aucun
+  ? `<div class="vide"><strong>Rien à rater dans ce jeu</strong>D'après ${esc(j.ratables.source)}, aucun succès ne peut devenir impossible${j.ratables.note ? ` : ${esc(j.ratables.note)}` : ""}.</div>`
+  : j.succes.some((s) => s.ratable)
+    ? `<div class="vide"><strong>Tous les ratables sont faits</strong>Plus rien ne peut t'échapper dans ce jeu.${j.ratables?.note ? `<br>D'après ${esc(j.ratables.source)} : ${esc(j.ratables.note)}.` : ""}</div>`
+    : `<div class="vide"><strong>Pas encore vérifié pour ce jeu</strong>Aucun guide n'a encore été consulté pour ce jeu. Si tu sais qu'un succès peut se rater,
+      ouvre-le et clique sur « Marquer comme ratable ». Tu peux aussi demander à Claude de vérifier ce jeu.</div>`;
+
+const videRecherche = () => `<div class="vide"><strong>Rien ne correspond à « ${esc(etat.recherche)} »</strong>Vérifie l'orthographe ou cherche dans un autre filtre.
+  <br><button class="bouton second" data-effacer>${icone("fermer", 14)} Effacer la recherche</button></div>`;
+

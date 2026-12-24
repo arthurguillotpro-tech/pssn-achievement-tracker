@@ -1,0 +1,81 @@
+// Page Succès : liste, détail d'un succès, en-tête du jeu.
+// Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
+// ---------- Succès ----------
+function ligneSucces(s) {
+  const p = PALIERS[s.palier] || PALIERS.bronze;
+  return `<button class="ligne ${estFlou(s) ? "flou" : ""} ${etat.choix === s.id ? "choisi" : ""}" data-succes="${esc(s.id)}" style="--p:${p.couleur}">
+    <span class="icone-succes p-${s.palier}"><img src="${esc(s.fait ? s.icon : s.icongray)}" loading="lazy"></span>
+    <span class="txt"><b>${s.fait ? icone("ok", 14) : ""}${s.ratable && !s.fait ? `<span class="ratable">${icone("alerte", 13)}</span>` : ""}${estEpingle(s) && !s.fait ? `<span class="epingle">${icone("epingle", 13)}</span>` : ""}${esc(s.nom)}</b>
+      <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${esc(s.desc || "Pas de description chez Steam")}</small></span>
+    <span class="rarete"><span class="chiffres pct-palier">${gemme(s.palier)}${pctTxt(s.pct)}</span><span class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></span></span></button>`;
+}
+
+function detailSucces(s) {
+  if (estFlou(s)) return `
+    <span class="icone-succes" style="filter:blur(6px)"><img src="${esc(s.icongray)}"></span>
+    <h2 class="large">Succès caché</h2>
+    <p class="desc">Steam le garde secret pour éviter de gâcher la surprise. Révèle-le si tu veux savoir quoi faire.</p>
+    <div class="actions"><button class="bouton second" data-reveler="${esc(s.id)}">${icone("oeil", 15)} Révéler ce succès</button></div>`;
+  const p = PALIERS[s.palier] || PALIERS.bronze;
+  const pr = s.progres;
+  return `
+    <div class="socle-trophee" style="--p:${p.couleur}"><span class="icone-succes p-${s.palier} ${["or", "saphir", "diamant"].includes(s.palier) ? "brille" : ""}"><img src="${esc(s.fait ? s.icon : s.icongray)}"></span>${gemme(s.palier, "moyen", true)}</div>
+    <div class="titre-succes">
+      <div class="trophee-detail" style="color:${p.couleur}">Trophée ${p.article} · ${p.points} points</div>
+      <h2 class="large">${esc(s.nom)}</h2>
+      ${s.traduit === false ? `<p class="en">Steam n'a pas de traduction française officielle pour ce succès : voici le texte officiel du jeu.</p>` : ""}
+      <p class="desc">${esc(s.desc || "Steam ne donne aucune description pour ce succès. Les boutons ci-dessous trouvent comment l'obtenir.")}</p>
+      <div class="statut ${s.fait ? "fait" : ""}">${s.fait ? `${icone("ok", 14)} Débloqué${s.quand ? " le " + dateFr(s.quand) : ""}` : `${icone("cadenas", 13)} Pas encore débloqué`}</div>
+    </div>
+    ${s.ratable && !s.fait ? `<div class="bloc ratable-bloc"><h3>${icone("alerte", 14)} À ne pas rater</h3><p>${s.ratablePerso ? "Tu l'as marqué toi-même comme ratable." : "Ce succès peut devenir impossible à obtenir si tu avances trop dans le jeu sans le faire."}</p></div>` : ""}
+    ${pr && !s.fait ? `<div class="bloc"><p>Compteur : <b class="chiffres">${nombre(pr.actuel)} / ${nombre(pr.max)}</b>, encore ${nombre(pr.max - pr.actuel)}${pr.session ? ` · <span class="session">+${nombre(pr.session)} pendant cette session</span>` : ""}</p>
+      <div class="jauge progres"><i style="width:${(pr.actuel / pr.max) * 100}%"></i></div></div>` : ""}
+    <div class="bloc" style="--p:${p.couleur}"><p>${esc(phraseRarete(s, seuil()))}.</p><div class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></div></div>
+    ${s.aide ? `<div class="bloc astuce"><h3>Astuce</h3><p>${esc(s.aide)}</p></div>` : ""}
+    <div class="actions">
+      <button class="bouton" data-lien="video">${icone("lecture", 15)} Regarder la soluce sur YouTube</button>
+      <div class="duo"><button class="bouton second" data-lien="guide">${icone("lien", 14)} Guide écrit</button>
+        <button class="bouton second" data-copier title="Copier le nom du succès">${icone("copier", 14)} Copier le nom</button></div>
+      ${s.fait || jeuAffiche()?.de ? "" : `<div class="duo"><button class="bouton second" data-epingler>${icone("epingle", 14)} ${estEpingle(s) ? "Retirer des objectifs" : "Épingler"}</button>
+        ${s.ratable && !s.ratablePerso ? "" : `<button class="bouton second" data-marquer-ratable title="${s.ratablePerso ? "Tu l'avais marqué toi-même" : "Le signaler comme ratable : il remonte en haut et dans l'overlay"}">${icone("alerte", 14)} ${s.ratablePerso ? "Pas ratable" : "Marquer ratable"}</button>`}</div>`}
+    </div>`;
+}
+
+const anneau = (part) => { const c = 2 * Math.PI * 34;
+  return `<div class="anneau"><svg viewBox="0 0 78 78"><circle class="fond" cx="39" cy="39" r="34"/><circle class="val" cx="39" cy="39" r="34" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - part)}"/></svg>
+    <b class="chiffres"><span>${Math.floor(part * 100)}<small>%</small></span></b></div>`; };
+
+function pageSucces() {
+  const j = jeuAffiche();
+  if (!j) return `<div class="vide"><strong>Aucun jeu lancé</strong>Lance un jeu Steam, ou choisis-en un dans la bibliothèque pour voir ses succès.</div>`;
+  const tous = j.succes;
+  if (!tous.length) return `<div class="vide"><strong>${esc(j.nom)} n'a pas de succès Steam</strong>Ou Steam ne les donne pas pour l'instant.
+    ${j.de ? `<br><button class="bouton second" data-retour-profil="${j.de.steamid}">${icone("retour", 14)} Retour au profil de ${esc(j.de.nom)}</button>` : ""}</div>`;
+  const faits = tous.filter((s) => s.fait).length;
+  const liste = listeSucces();
+  if (!liste.some((s) => s.id === etat.choix)) etat.choix = liste[0]?.id ?? null;
+  const choisi = tous.find((s) => s.id === etat.choix);
+  const enDirect = etat.courant && etat.courant.appid === j.appid;
+  return `
+    <section class="hero" style="--art:url('${j.images?.hero || art(j.appid, "library_hero.jpg")}'), url('${j.images?.header || art(j.appid, "header.jpg")}')">
+      <img class="logo" src="${esc(j.images?.logo || art(j.appid, "logo.png"))}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+      <h1 class="large" hidden>${esc(j.nom)}</h1>
+      <div class="avancee">
+        ${anneau(faits / tous.length)}
+        <div class="texte-avancee">${j.de ? `<span class="de-qui">${icone("amis", 13)} Succès de ${esc(j.de.nom)}</span>` : ""}<b class="chiffres">${faits} / ${tous.length} succès</b>
+          <span class="chiffres">${nombre(tous.reduce((n, s) => n + (s.fait ? s.points || 0 : 0), 0))} points gagnés sur ce jeu</span>
+          ${j.ratables?.aucun ? `<span class="rien-a-rater" title="D'après ${esc(j.ratables.source)}">${icone("ok", 13)} Rien de ratable dans ce jeu</span>` : ""}
+        <div class="suivi">${j.de ? `<button class="retour" data-retour-profil="${j.de.steamid}">${icone("retour", 13)} Retour au profil de ${esc(j.de.nom)}</button>`
+          : enDirect ? `<span class="point"></span>Suivi en direct pendant que tu joues`
+          : `<button class="retour" data-retour>${icone("retour", 13)} ${etat.courant ? "Revenir au jeu en cours" : "Fermer cet aperçu"}</button>`}</div></div>
+      </div>
+    </section>
+    ${j.de ? `<div class="bandeau-ami">${icone("amis", 15)}<span>Tu regardes les succès de <b>${esc(j.de.nom)}</b> : les dates de déblocage aident à repérer une triche.</span>
+      <button class="bouton second petit" data-triche="${j.appid}" data-de="${j.de.steamid}">${(etat.amis?.triche?.[j.de.steamid] || []).includes(j.appid) ? "Retirer le signalement" : `${icone("alerte", 14)} Signaler comme triché`}</button></div>` : ""}
+    ${outils(FILTRES_SUCCES, etat.filtreSucces, tous, "data-filtre", "Chercher un succès")}
+    <div class="colonnes">
+      <div class="liste">${liste.map(ligneSucces).join("") || (etat.recherche ? videRecherche() : etat.filtreSucces === "ratables" ? videRatables(j) : `<div class="vide">${etat.filtreSucces === "afaire" ? "<strong>Tout est débloqué</strong>Ce jeu est terminé à 100 %." : "Aucun succès ici."}</div>`)}</div>
+      <aside class="detail">${choisi ? detailSucces(choisi) : ""}</aside>
+    </div>`;
+}
+

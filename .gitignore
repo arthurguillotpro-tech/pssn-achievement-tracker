@@ -1,0 +1,8 @@
+# Jamais dans le dépôt : ta clé API, tes données, les fichiers construits
+config.json
+donnees/*
+!donnees/aides.json
+node_modules/
+dist/
+Torchlit Pixels*/
+*.log

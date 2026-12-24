@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="theme.css">
+<style>
+  :root { --opa: .6; }
+  body { background: transparent; overflow: hidden; user-select: none; font-size: 12.5px; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+  /* Écran compagnon (téléphone, tablette) : fond plein, plus grand, centré */
+  body.web { background: var(--ardoise); min-height: 100vh; padding: 14px; max-width: 520px; margin: 0 auto; font-size: 14px; }
+  body.web .hud { --opa: 1; }
+  body.web .pied { display: none; }
+  body.bas { height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; } /* overlay placé en bas de l'écran */
+  .hud { position: relative; overflow: hidden;
+         background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--bleu) 22%, transparent), transparent 65%), rgba(var(--fond-rgb), var(--opa)); border-radius: 16px; padding: 12px 12px 10px; margin-bottom: 8px; }
+
+  .hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--degrade); box-shadow: 0 0 12px var(--lueur); }
+  .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 40px; }
+  .tete .logo { max-width: 190px; max-height: 52px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
+  .tete .nom { font-size: 17px; }
+  .tete .compte { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
+  .tete .compte b { color: var(--texte); font-size: 15px; }
+  .jauge.progres { margin: 9px 0 2px; }
+
+  h2 { font-size: 12px; font-weight: 600; color: var(--texte-doux); margin: 13px 0 6px; display: flex; justify-content: space-between; }
+  h2 span { font-weight: 400; color: var(--texte-pale); }
+  h2.epingles { color: var(--bleu); justify-content: flex-start; gap: 6px; }
+  .s { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
+  .s .icone-succes { width: 34px; height: 34px; }
+  .s .txt { flex: 1; min-width: 0; }
+  .s b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--texte-doux); font-size: 11px; line-height: 1.35; margin-top: 1px; }
+  .s .pct { font-size: 11px; color: var(--texte-doux); flex: none; }
+  .s .compteur { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 10.5px; color: var(--texte-doux); }
+  .s .compteur .jauge { flex: 1; max-width: 120px; height: 3px; }
+  .s .compteur em { font-style: normal; color: var(--bleu); }
+  h2.ratables { color: #ffa45c; justify-content: flex-start; gap: 6px; }
+  .flou b, .flou small, .flou img { filter: blur(5px); }
+  .pied { display: flex; gap: 12px; margin-top: 9px; color: var(--texte-pale); font-size: 10.5px; text-shadow: none; }
+  .pied span { display: inline-flex; align-items: center; gap: 5px; }
+  .vide { color: var(--texte-doux); }
+  .err { color: #ff9b9b; }
+
+  /* ---------- Déblocage ---------- */
+  .toast { --p: var(--bleu); display: none; background: rgba(var(--fond-rgb), .96); border-radius: 16px; padding: 12px; margin-bottom: 8px;
+           box-shadow: 0 6px 24px rgba(0, 0, 0, .45), 0 0 26px color-mix(in srgb, var(--p) 45%, transparent); border-left: 3px solid var(--p); }
+  .toast .avatar { width: 52px; height: 52px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--p); }
+  .toast .rang { font-size: 24px; color: var(--p); }
+  .toast.joue { display: block; animation: entree .32s cubic-bezier(.2, .8, .2, 1) both; }
+  .toast.sort { display: block; animation: sortie .3s ease-in both; }
+  @keyframes entree { from { transform: translateX(24px); opacity: 0; } }
+  @keyframes sortie { to { transform: translateX(24px); opacity: 0; } }
+  .toast .corps { display: flex; gap: 12px; align-items: center; }
+  .toast .icone-succes { width: 60px; height: 60px; }
+  .toast.joue .icone-succes { animation: apparait .45s .12s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes apparait { from { transform: scale(.6); opacity: 0; } }
+  .toast .corps > .gemme { margin-left: 2px; }
+  .toast.joue .corps > .gemme img { animation: pop-gemme .55s .25s cubic-bezier(.2, 1.6, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
+  @keyframes pop-gemme { from { transform: translateY(-60%) scale(.4); opacity: 0; } }
+  .toast .quoi { font-size: 11.5px; color: var(--p); font-weight: 600; display: flex; align-items: center; gap: 5px; }
+  .toast .titre { font-size: 16px; margin: 2px 0 3px; }
+  .toast small { color: var(--texte-doux); font-size: 11px; }
+  .toast .prog { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 11px; color: var(--texte-doux); }
+  .toast .prog .jauge { flex: 1; }
+  .toast .prog .jauge > i { transition: width .9s cubic-bezier(.3, .8, .3, 1); }
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+<div id="hud" class="hud"><div class="vide">En attente d'un jeu Steam…</div></div>
+<script src="ui.js"></script>
+<script>
+// Dans l'app : messages d'Electron. Sur l'écran compagnon (navigateur du téléphone) : flux envoyé par le PC.
+const ipcRenderer = window.require ? require("electron").ipcRenderer : (() => {
+  document.body.classList.add("web");
+  const ecouteurs = {};
+  new EventSource("/flux").onmessage = (m) => { const { canal, donnee } = JSON.parse(m.data); ecouteurs[canal]?.(null, donnee); };
+  return { on: (canal, f) => (ecouteurs[canal] = f), send() {} };
+})();
+let jeu = null, revele = false, seuil = 5;
+
+// Le cadre de l'icône annonce le trophée à gagner (bronze à diamant).
+function icoSucces(s, url, brille) {
+  return `<span class="icone-succes p-${s.palier || "bronze"} ${brille ? "brille" : ""}"><img src="${esc(url)}"></span>`;
+}
+
+// Compteur d'un succès à paliers (« marquez 100 buts ») : où tu en es, ce qu'il reste, ce que tu as fait depuis le lancement.
+function compteur(s) {
+  const p = s.progres;
+  if (!p || s.fait) return "";
+  return `<div class="compteur"><span class="jauge progres"><i style="width:${(p.actuel / p.max) * 100}%"></i></span>
+    <span class="chiffres">${nombre(p.actuel)} / ${nombre(p.max)}</span>${p.session ? `<em class="chiffres">+${nombre(p.session)} cette session</em>` : ""}</div>`;
+}
+
+function ligne(s) {
+  const flou = s.cache && !s.fait && !revele;
+  return `<div class="s ${flou ? "flou" : ""}">${icoSucces(s, s.icongray)}
+    <div class="txt"><b>${esc(s.nom)}</b><small>${esc(s.desc || "Succès caché")}</small>${compteur(s)}</div>
+    <span class="pct chiffres" style="color:${PALIERS[s.palier]?.couleur || "inherit"}">${pctTxt(s.pct)}</span></div>`;
+}
+
+function rendu() {
+  const hud = document.getElementById("hud");
+  if (!jeu) return (hud.innerHTML = `<div class="vide">En attente d'un jeu Steam…</div>`);
+  const tous = jeu.succes;
+  const restants = tous.filter((s) => !s.fait).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
+  const faits = tous.length - restants.length;
+  const epingles = new Set(jeu.epingles || []);
+  const ratables = restants.filter((s) => s.ratable); // à faire avant qu'il soit trop tard (donnees/aides.json)
+  const cibles = restants.filter((s) => epingles.has(s.id) && !s.ratable); // succès que tu as épinglés depuis F6
+  const libres = restants.filter((s) => !epingles.has(s.id) && !s.ratable);
+  const rares = libres.filter((s) => estRare(s, seuil)).sort((a, b) => a.pct - b.pct).slice(0, cibles.length ? 2 : 3);
+  const prochains = libres.filter((s) => !estRare(s, seuil)).slice(0, cibles.length ? 2 : 3);
+  const autres = restants.length - ratables.length - cibles.length - prochains.length - rares.length;
+  // Logo officiel du jeu ; si Steam n'en a pas, on affiche le nom.
+  hud.innerHTML = `
+    <div class="tete">
+      <img class="logo" src="${esc(jeu.images?.logo || art(jeu.appid, "logo.png"))}" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+      <span class="nom large" hidden>${esc(jeu.nom)}</span>
+      <span class="compte chiffres"><b>${faits}</b> / ${tous.length}</span>
+    </div>
+    <div class="jauge progres"><i style="width:${(faits / tous.length) * 100}%"></i></div>
+    ${!restants.length ? `<h2 style="color:var(--bleu)">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
+    ${ratables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater</h2>${ratables.slice(0, 3).map(ligne).join("")}` : ""}
+    ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
+    ${prochains.length ? `<h2>Prochains objectifs<span>les plus faciles d'abord</span></h2>${prochains.map(ligne).join("")}` : ""}
+    ${rares.length ? `<h2>Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
+    <div class="pied">${autres > 0 ? `<span>${autres} autres restants</span>` : ""}
+      <span><span class="touche">F6</span>détails</span><span><span class="touche">F9</span>masquer</span><span><span class="touche">F10</span>${revele ? "flouter" : "succès cachés"}</span></div>`;
+}
+
+// ---------- Déblocages : joués un par un ----------
+const file = [];
+let enCours = false;
+
+// Trois sortes de notifications : ton déblocage (type absent), un ami qui a eu un succès rare, ton nouveau rang.
+function contenu(n) {
+  if (n.type === "ami") {
+    const p = PALIERS[n.palier];
+    return { couleur: p.couleur, son: "ami", duree: 7000, html: `
+      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : ""}
+        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} ${esc(n.nom)} a eu un trophée ${p.article}</div>
+          <div class="titre large">${esc(n.succes)}</div><small>${esc(n.jeu)} · ${esc(pctTxt(n.pct))} des joueurs</small></div></div>` };
+  }
+  if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
+      <div class="corps"><span class="rang">${icone("trophee", 40)}</span>
+        <div><div class="quoi">Nouveau rang</div><div class="titre large rang">${esc(n.nom)}</div>
+          <small>${n.nomSuivant ? `Prochain : ${esc(n.nomSuivant)} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect."}</small></div></div>` };
+  const total = jeu ? jeu.succes.length : 0;
+  const faits = jeu ? jeu.succes.filter((x) => x.fait).length : 0;
+  const fini = total > 0 && faits === total;
+  const p = PALIERS[n.palier] || PALIERS.bronze;
+  const brille = fini || ["or", "saphir", "diamant"].includes(n.palier);
+  return { couleur: fini ? "var(--bleu)" : p.couleur, son: fini ? "diamant" : n.palier, duree: brille ? 8000 : 6000, faits, total, html: `
+    <div class="corps">${icoSucces(n, n.icon, brille)}
+      <div style="min-width:0;flex:1"><div class="quoi">${fini ? `${icone("ruban", 13)} Jeu terminé à 100 %` : `Trophée ${p.article}`} · +${p.points} points</div>
+        <div class="titre large">${esc(n.nom)}</div><small>${esc(phraseRarete(n, seuil))}</small></div>${gemme(n.palier, "moyen", true)}</div>
+    ${total ? `<div class="prog"><div class="jauge progres"><i style="width:${((faits - 1) / total) * 100}%"></i></div><span class="chiffres">${faits} / ${total}</span></div>` : ""}` };
+}
+
+function suivant() {
+  const n = file.shift();
+  if (!n) return (enCours = false);
+  enCours = true;
+  const t = document.getElementById("toast");
+  const c = contenu(n);
+  t.className = "toast";
+  t.style.setProperty("--p", c.couleur);
+  t.innerHTML = c.html;
+  if (jeu?.reglages.son !== false) jouerSon(c.son);
+  void t.offsetWidth; // relance l'animation
+  t.className = "toast joue";
+  if (c.total) setTimeout(() => { const b = t.querySelector(".prog .jauge > i"); if (b) b.style.width = (c.faits / c.total) * 100 + "%"; }, 500);
+  setTimeout(() => {
+    t.className = "toast sort";
+    setTimeout(() => { t.className = "toast"; suivant(); }, 300);
+  }, c.duree);
+}
+const notifier = (n) => { file.push(n); if (!enCours) suivant(); };
+
+ipcRenderer.on("jeu", (_, j) => {
+  jeu = j;
+  if (j) {
+    seuil = j.reglages.seuil;
+    document.documentElement.style.setProperty("--opa", j.reglages.opacite);
+    document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
+    appliquerTheme(j.reglages.palette || "auto", j.couleurs); // Auto : couleurs du logo du jeu
+    if (!document.body.classList.contains("web")) document.body.style.zoom = { compact: 0.85, normal: 1, grand: 1.18 }[j.reglages.taille] || 1;
+  }
+  rendu();
+});
+ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
+ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
+ipcRenderer.on("erreur", (_, m) => {
+  document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion et ta clé dans config.json.</div>`;
+});
+ipcRenderer.on("debloque", (_, s) => notifier(s));
+ipcRenderer.on("ami-rare", (_, e) => notifier({ ...e, type: "ami" }));
+ipcRenderer.on("rang", (_, r) => notifier({ ...r, type: "rang" }));
+</script>
+</body>
+</html>

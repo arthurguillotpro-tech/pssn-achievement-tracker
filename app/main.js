@@ -1,0 +1,1005 @@
+// PSSN Achievement Tracker (serveur Discord Passione) : détecte le jeu Steam lancé et affiche ses succès en direct.
+// F6 grande fenêtre de détails · F9 afficher/masquer l'overlay · F10 révéler/flouter les succès cachés
+const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog } = require("electron");
+const { execFile, spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const os = require("os");
+const { fusion, nouveaux } = require("./fusion");
+const { lireSchema, lireJoueur } = require("./steamstats");
+const { resumeJeu, analyseTriche, pointsDe, totaux } = require("./trophees");
+const creerAmis = require("./amis");
+const { scanner } = require("./classement");
+const { palette } = require("./couleurs");
+const { imagesJeu } = require("./images");
+
+// Une seule instance : relancer l'app (raccourci, démarrage Windows…) ouvre juste la fenêtre de détails.
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required"); // le son de déblocage joue sans clic préalable
+
+// Deux façons de tourner :
+//   - version installée (setup .exe) : le code est dans l'installation, la config et les données de chacun dans %APPDATA%\PSSN Achievement Tracker ;
+//   - mode dossier (ta version d'origine) : app/ (le code), donnees/ et config.json à côté, comme avant.
+const EMBALLEE = app.isPackaged;
+const RACINE = path.join(__dirname, "..");
+const BASE = EMBALLEE ? app.getPath("userData") : RACINE;
+const DONNEES = path.join(BASE, "donnees");
+fs.mkdirSync(DONNEES, { recursive: true });
+if (!EMBALLEE) rangerAncienDossier();
+const CONFIG = path.join(BASE, "config.json");
+const cfg = (() => { try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
+const API = process.env.PSSN_API || "https://api.steampowered.com"; // remplaçable par une fausse API Steam pour les tests
+const compte = () => (/^\d{17}$/.test(cfg.steamId || "") ? String(BigInt(cfg.steamId) - 76561197960265728n) : "0"); // id de compte des fichiers Steam
+const pret = () => /^\d{17}$/.test(cfg.steamId || ""); // compte Steam connu : le suivi peut démarrer
+const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
+const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
+const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
+// Réglages modifiables dans l'app (enregistrés dans config.json).
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "ecran", "ecranSecours", "compagnon"];
+const R = {
+  opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
+  palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
+  son: cfg.son ?? true, taille: cfg.taille ?? "normal",
+  ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
+};
+const PORT_COMPAGNON = 7777;
+const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
+const SECOURS_API_MS = 60000; // l'API Web ne sert plus que de filet de sécurité
+const DUREE_CACHE_MS = 30 * 60000;
+// Lancement avec Windows : electron.exe + dossier de l'app ; --demarrage = rester discret dans la zone de notification.
+const DEMARRAGE = EMBALLEE ? { path: process.execPath, args: ["--demarrage"] } : { path: process.execPath, args: [RACINE, "--demarrage"] };
+const ANCIEN_DEMARRAGE = { path: process.execPath, args: [RACINE] }; // mode dossier, versions 0.6 et avant
+const ICONE = path.join(__dirname, "icone.ico");
+const relance = process.argv.includes("--relance"); // redémarrage après une mise à jour du code : ne pas rouvrir F6
+let pageDemandee = null;
+// Tests sans jouer : overlay.bat 2138720 (force un jeu) · demo.bat (simule des déblocages)
+const FORCE = Number(process.argv.find((a) => /^\d+$/.test(a)) || 0);
+const DEMO = process.argv.includes("demo");
+
+let win, details, tray, dossierSteam, dossierStats, appid = 0, jeu = null, dernierRefresh = 0, occupe = false;
+let jeuDevant = false; // le jeu était la fenêtre active (avant qu'on ouvre F6) : sert au « mode jeu » de F6
+let masque = false, premierPlan = true, flashJusqua = 0, powershell = null, appidRegistre = null, exclusif = false;
+let epingles = {}, biblio = null, biblioDate = 0, exceptions = new Set(), amis = null;
+try { epingles = JSON.parse(fs.readFileSync(FICHIER_EPINGLES, "utf8")); } catch {}
+try { exceptions = new Set(JSON.parse(fs.readFileSync(FICHIER_EXCEPTIONS, "utf8"))); } catch {}
+chargerBiblio();
+
+async function get(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Steam a répondu ${r.status}`);
+  return r.json();
+}
+
+function reg(valeur) {
+  return new Promise((res) =>
+    execFile("reg", ["query", "HKCU\\Software\\Valve\\Steam", "/v", valeur], { windowsHide: true }, (e, out) => res(out || "")) // sans windowsHide, une console s'ouvrait toutes les 3 s
+  );
+}
+
+async function jeuLance() {
+  if (FORCE) return FORCE;
+  if (appidRegistre !== null) return appidRegistre; // lu en continu par premier-plan.ps1, sans lancer de processus
+  const m = /0x([0-9a-f]+)/i.exec(await reg("RunningAppID"));
+  return m ? parseInt(m[1], 16) : 0;
+}
+
+async function statsJoueur(id, steamid = cfg.steamId) {
+  try {
+    const p = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamid}&appid=${id}&l=french`);
+    return p.playerstats || {};
+  } catch {
+    return {}; // le fichier local suffit
+  }
+}
+
+// La liste des succès d'un jeu change rarement : gardée 30 min en mémoire.
+const cacheDefs = new Map();
+async function defsJeu(id, langue = "french") {
+  const k = `${id}:${langue}`, c = cacheDefs.get(k);
+  if (c && Date.now() - c.t < DUREE_CACHE_MS) return c.defs;
+  const g = await get(`${API}/IPlayerService/GetGameAchievements/v1/?appid=${id}&language=${langue}`);
+  const defs = g.response?.achievements || [];
+  cacheDefs.set(k, { defs, t: Date.now() });
+  return defs;
+}
+
+// aides.json peut désigner un succès par son nom anglais (« en:Elden Lord »), celui des guides de trophées :
+// on retrouve son identifiant Steam avec la liste anglaise des succès du jeu.
+async function resoudreAides(id, aides) {
+  const parNom = Object.keys(aides).filter((k) => k.startsWith("en:"));
+  if (!parNom.length) return aides;
+  const anglais = await defsJeu(id, "english").catch(() => []);
+  const ids = new Map(anglais.map((d) => [d.localized_name.trim().toLowerCase(), d.internal_name]));
+  const res = { ...aides };
+  for (const k of parNom) {
+    const sid = ids.get(k.slice(3).trim().toLowerCase());
+    const objet = (v) => (typeof v === "string" ? { texte: v } : v || {});
+    if (sid) res[sid] = { ...objet(res[sid]), ...objet(aides[k]) }; // s'ajoute à une astuce déjà écrite pour ce succès
+    delete res[k];
+  }
+  return res;
+}
+
+// Astuces et succès ratables : aides.json (vérifiés dans des guides de trophées) + ceux que tu marques toi-même dans l'app.
+const FICHIER_RATABLES_PERSO = path.join(DONNEES, "ratables-perso.json");
+const lireJson = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return defaut; } };
+function lireAides(id) {
+  const aides = { ...(lireJson(EMBALLEE ? path.join(__dirname, "aides.json") : path.join(DONNEES, "aides.json"), {})[id] || {}) };
+  for (const s of lireJson(FICHIER_RATABLES_PERSO, {})[id] || []) {
+    const a = typeof aides[s] === "string" ? { texte: aides[s] } : aides[s] || {};
+    aides[s] = { ...a, ratable: true, perso: !a.ratable };
+  }
+  return aides;
+}
+
+function lireLocal(j) {
+  try {
+    if (!j.local.length) {
+      j.local = lireSchema(path.join(dossierStats, `UserGameStatsSchema_${j.id}.bin`));
+      j.infos = Object.fromEntries(j.local.map((s) => [s.id, s]));
+    }
+    const { debloques, progression } = lireJoueur(j.fJoueur, j.local);
+    j.locaux = debloques;
+    j.progression = progression;
+    j.depart ||= new Map(progression); // valeurs au lancement du jeu, pour le compteur de session
+    return true;
+  } catch { return false; } // jamais lancé sur ce PC, ou fichier en cours d'écriture
+}
+
+// steamid : un ami (succès lus chez Steam seulement, pas de fichiers locaux ni de suivi en direct)
+async function charger(id, steamid = cfg.steamId) {
+  const [defs, stats, aides] = await Promise.all([defsJeu(id), statsJoueur(id, steamid), resoudreAides(id, lireAides(id))]);
+  const j = {
+    id, nom: stats.gameName || `Jeu ${id}`, images: imagesJeu(dossierSteam, id), defs, joueur: stats.achievements || [],
+    local: [], locaux: new Map(), progression: new Map(), depart: null, infos: {}, aides,
+    fJoueur: path.join(dossierStats, `UserGameStats_${compte()}_${id}.bin`), de: steamid === cfg.steamId ? null : steamid,
+  };
+  if (!j.de) lireLocal(j);
+  j.succes = calculer(j);
+  return j;
+}
+
+function calculer(j) {
+  return fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined });
+}
+
+function envoyer(canal, donnee) {
+  for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send(canal, donnee);
+  diffuserCompagnon(canal, donnee);
+}
+
+const paquet = (j) => j && {
+  appid: j.id, nom: j.nom, succes: j.succes, reglages: R, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
+  ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
+  de: j.de ? { steamid: j.de, nom: amis?.etat().profils[j.de]?.nom || "Ton ami" } : null, // succès d'un ami (aperçu)
+};
+
+// Couleurs du jeu : logo officiel d'abord, puis image d'en-tête ; copies locales de Steam en priorité, CDN sinon.
+// Si tout est presque sans couleur (jeu en noir et blanc, lavis d'encre…), palette sobre tirée de l'image d'en-tête.
+const cacheCouleurs = new Map();
+async function chargerImage(source, largeur) {
+  try {
+    let img;
+    if (source.startsWith("http")) {
+      const r = await fetch(source, { signal: AbortSignal.timeout(5000) });
+      if (!r.ok) return null;
+      img = nativeImage.createFromBuffer(Buffer.from(await r.arrayBuffer()));
+    } else img = nativeImage.createFromPath(source);
+    return img.isEmpty() ? null : img.resize({ width: largeur });
+  } catch { return null; }
+}
+// Fond d'ambiance de F6 : l'image du jeu réduite à 48 px. Agrandie à l'écran, elle donne un flou doux sans calcul.
+const cacheFonds = new Map();
+async function fondDuJeu(id) {
+  if (cacheFonds.has(id)) return cacheFonds.get(id);
+  const im = imagesJeu(dossierSteam, id);
+  const img = (await chargerImage(im.fichiers.hero || im.hero, 48)) || (await chargerImage(im.fichiers.header || im.header, 48));
+  const url = img ? img.toDataURL() : null;
+  cacheFonds.set(id, url);
+  return url;
+}
+
+async function couleursDuJeu(id) {
+  if (cacheCouleurs.has(id)) return cacheCouleurs.get(id);
+  const im = imagesJeu(dossierSteam, id);
+  const sources = [[im.fichiers.logo || im.logo, 160], [im.fichiers.hero || im.hero, 80], [im.fichiers.header || im.header, 80]];
+  let res = null, derniere = null;
+  for (const [src, largeur] of sources) {
+    const img = await chargerImage(src, largeur);
+    if (!img) continue;
+    if (largeur === 80) derniere ||= img; // image d'en-tête, gardée pour la palette sobre
+    if ((res = palette(img.toBitmap()))) break;
+  }
+  if (!res && derniere) res = palette(derniere.toBitmap(), true);
+  cacheCouleurs.set(id, res);
+  return res;
+}
+
+function envoyerJeu() {
+  envoyer("jeu", paquet(jeu));
+}
+
+const auDemarrage = () => app.getLoginItemSettings(DEMARRAGE).openAtLogin;
+
+// Raccourcis clavier globaux, modifiables dans Réglages (gardés dans config.json sous "raccourcis").
+const TOUCHES_DEFAUT = { details: "F6", overlay: "F9", reveler: "F10" };
+const ACTIONS_TOUCHES = { details: () => basculerDetails(), overlay: () => basculerOverlay(), reveler: () => envoyer("reveler") };
+const touches = { ...TOUCHES_DEFAUT, ...cfg.raccourcis };
+const touchesPrises = {}; // action -> true si Windows a refusé la touche (déjà utilisée par un autre programme)
+function lierTouche(action, touche) {
+  try { touchesPrises[action] = !globalShortcut.register(touche, ACTIONS_TOUCHES[action]); }
+  catch { touchesPrises[action] = true; } // combinaison que Windows ne connaît pas
+  if (touchesPrises[action]) console.log(`⚠️ La touche ${touche} est déjà prise par un autre programme.`);
+  return !touchesPrises[action];
+}
+// Pendant qu'on choisit une nouvelle touche, les raccourcis sont suspendus pour que l'app reçoive la touche pressée.
+ipcMain.on("capture-touche", (_, active) => {
+  if (active) return globalShortcut.unregisterAll();
+  for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
+});
+ipcMain.on("changer-touche", (_, { action, touche }) => {
+  if (!(action in ACTIONS_TOUCHES)) return;
+  touche = touche || TOUCHES_DEFAUT[action];
+  const ancienne = touches[action];
+  const doublon = Object.entries(touches).find(([a, t]) => a !== action && t.toLowerCase() === touche.toLowerCase());
+  let erreur = doublon ? "Cette touche sert déjà à une autre action de l'app." : null;
+  if (!erreur && touche !== ancienne) {
+    globalShortcut.unregisterAll(); // la capture les a déjà suspendus ; on repart propre
+    if (lierTouche(action, touche)) touches[action] = touche;
+    else erreur = "Un autre programme utilise déjà cette touche. Essaie une autre combinaison.";
+  }
+  for (const a of Object.keys(ACTIONS_TOUCHES)) if (!globalShortcut.isRegistered(touches[a])) lierTouche(a, touches[a]);
+  if (!erreur) { cfg.raccourcis = { ...touches }; ecrireConfig({ raccourcis: cfg.raccourcis }); menuTray(); }
+  details?.webContents.send("touche-changee", { action, erreur });
+  envoyer("reglages", reglagesPublics());
+});
+
+function reglagesPublics() {
+  return {
+    ...R, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
+  };
+}
+
+// Bibliothèque analysée, gardée en mémoire et mise à jour en direct quand tu débloques un succès.
+function chargerBiblio() {
+  try { biblio = JSON.parse(fs.readFileSync(FICHIER_BIBLIO, "utf8")); biblioDate = fs.statSync(FICHIER_BIBLIO).mtimeMs; } catch { biblio = null; }
+}
+
+let attenteBiblio;
+function sauverBiblio() {
+  clearTimeout(attenteBiblio);
+  attenteBiblio = setTimeout(() => fs.writeFileSync(FICHIER_BIBLIO, JSON.stringify(biblio, (k, v) => (k === "images" ? undefined : v))), 2000);
+}
+
+function lireBiblio() {
+  if (!biblio) return null;
+  for (const g of biblio) if (!g.images) { const im = imagesJeu(dossierSteam, g.appid); g.images = { capsule: im.capsule, header: im.header }; }
+  return { jeux: biblio, date: biblioDate, exceptions: [...exceptions] };
+}
+
+const totauxMoi = () => totaux(biblio || []);
+
+// Le jeu en cours vient de changer : on met à jour sa ligne de la bibliothèque (points, trophées, dates) et on annonce un nouveau rang.
+function majBiblioJeu(j) {
+  if (!biblio) biblio = [];
+  const avant = totauxMoi().rang;
+  let g = biblio.find((x) => x.appid === j.id);
+  if (!g) biblio.push((g = { appid: j.id, nom: j.nom, heures: 0 }));
+  const faits = j.succes.filter((s) => s.fait).length;
+  Object.assign(g, {
+    nom: j.nom, total: j.succes.length, faits, restants: j.succes.length - faits,
+    pct: j.succes.length ? Math.floor((faits / j.succes.length) * 1000) / 10 : 0,
+    raresRestants: j.succes.filter((s) => !s.fait && s.pct != null && s.pct < 5).length,
+    raresFaits: j.succes.filter((s) => s.fait && s.pct != null && s.pct < 5).length,
+    ...resumeJeu(j.succes, exceptions.has(j.id), g.minutes != null ? g.minutes / 60 : g.heures || 0),
+  });
+  delete g.images;
+  sauverBiblio();
+  envoyer("biblio", lireBiblio());
+  amis?.publier();
+  const apres = totauxMoi().rang;
+  if (apres.niveau > avant.niveau) envoyer("rang", apres);
+}
+
+// Écran de l'overlay : celui choisi dans les Réglages ; pendant un jeu en plein écran exclusif, le 2e écran s'il y en a un
+// (rien ne peut s'afficher par-dessus un plein écran exclusif).
+function ecranOverlay() {
+  const principal = screen.getPrimaryDisplay();
+  const autre = screen.getAllDisplays().find((d) => d.id !== principal.id);
+  if (!autre) return principal;
+  if (R.ecran === "secondaire" || (exclusif && R.ecranSecours)) return autre;
+  return principal;
+}
+
+function placerOverlay() {
+  const z = ecranOverlay().workArea;
+  const [v, h] = R.position.split("-");
+  win.setBounds({
+    x: h === "gauche" ? z.x + 10 : z.x + z.width - LARGEUR_OVERLAY - 10,
+    y: v === "haut" ? z.y + 10 : z.y + z.height - HAUTEUR_OVERLAY - 10,
+    width: LARGEUR_OVERLAY, height: HAUTEUR_OVERLAY,
+  });
+}
+
+// L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
+// (sauf quelques secondes après un déblocage).
+function majVisibilite() {
+  const voir = jeu && (premierPlan || FORCE) && (!masque || Date.now() < flashJusqua);
+  if (!voir) return win.hide();
+  win.showInactive();
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.moveTop(); // certains jeux plein écran repassent devant : on reprend la première place
+}
+
+function basculerOverlay() {
+  masque = !masque;
+  flashJusqua = 0;
+  majVisibilite();
+  menuTray();
+}
+
+function recalculer() {
+  const apres = calculer(jeu);
+  const neufs = nouveaux(jeu.succes, apres);
+  jeu.succes = apres;
+  if (neufs.length) { // un succès épinglé qu'on vient d'avoir n'a plus besoin d'être épinglé
+    const restants = (epingles[jeu.id] || []).filter((id) => !neufs.some((s) => s.id === id));
+    if (restants.length !== (epingles[jeu.id] || []).length) sauverEpingles(jeu.id, restants);
+  }
+  envoyerJeu();
+  if (!neufs.length) return;
+  for (const s of neufs) envoyer("debloque", s);
+  majBiblioJeu(jeu);
+  flashJusqua = Date.now() + 9000 * neufs.length;
+  majVisibilite();
+  setTimeout(majVisibilite, 9000 * neufs.length + 100);
+}
+
+function sauverEpingles(id, liste) {
+  epingles[id] = liste;
+  fs.writeFileSync(FICHIER_EPINGLES, JSON.stringify(epingles, null, 2));
+  envoyer("epingles", { appid: id, liste });
+}
+
+// Steam réécrit son fichier de stats à la seconde où un succès tombe : on surveille le dossier (évènement, pas de sondage).
+function surveillerStats() {
+  let attente;
+  const lire = (essai) => {
+    if (!jeu) return;
+    if (lireLocal(jeu)) return recalculer();
+    if (essai < 4) setTimeout(() => lire(essai + 1), 400); // fichier en cours d'écriture
+  };
+  try {
+    fs.watch(dossierStats, (_, nom) => {
+      if (!jeu || nom !== path.basename(jeu.fJoueur)) return;
+      clearTimeout(attente);
+      attente = setTimeout(() => lire(0), 250);
+    });
+  } catch {
+    console.log("⚠️ Dossier des stats Steam introuvable : les déblocages passeront par l'API Web (jusqu'à 1 min de retard).");
+  }
+}
+
+// Un seul processus PowerShell, lancé une fois : il donne la fenêtre au premier plan et le jeu Steam en cours.
+// Remplace l'ancien `reg query` lancé toutes les 3 secondes.
+function surveillerPremierPlan() {
+  if (process.platform !== "win32") return;
+  const ps = (powershell = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "premier-plan.ps1").replace("app.asar", "app.asar.unpacked")], { windowsHide: true }));
+  let reste = "";
+  ps.stdout.on("data", (d) => {
+    const lignes = (reste + d).split(/\r?\n/);
+    reste = lignes.pop();
+    const derniere = lignes.filter(Boolean).at(-1);
+    if (!derniere) return;
+    const [pid, chemin, idJeu, etatAffichage] = derniere.split("|");
+    const etaitExclusif = exclusif;
+    exclusif = Number(etatAffichage) === 3; // QUNS_RUNNING_D3D_FULL_SCREEN
+    if (exclusif !== etaitExclusif) {
+      console.log(exclusif ? "🖥️ Jeu en plein écran exclusif détecté" : "🖥️ Fin du plein écran exclusif");
+      placerOverlay();
+      envoyer("reglages", reglagesPublics());
+    }
+    // Nos fenêtres, un exe de jeu Steam, ou un exe illisible (dans le doute on laisse visible).
+    premierPlan = Number(pid) === process.pid || !chemin || /\\steamapps\\common\\/i.test(chemin);
+    // exe illisible = souvent un jeu protégé par un anti-triche ; nos propres fenêtres ne changent rien
+    if (Number(pid) !== process.pid) jeuDevant = !chemin || /\\steamapps\\common\\/i.test(chemin);
+    const avant = appidRegistre;
+    appidRegistre = Number(idJeu) || 0;
+    if (avant !== null && avant !== appidRegistre) tick(); // jeu lancé ou quitté : réaction immédiate
+    majVisibilite();
+  });
+  ps.on("error", () => {}); // PowerShell indisponible : on retombe sur reg query
+  ps.on("exit", () => { appidRegistre = null; });
+}
+
+// Rechargement automatique quand les fichiers de l'app changent : plus besoin de relancer l'app.
+// Affichage (html, css, ui.js) : les fenêtres se rechargent. Moteur (.js) : l'app redémarre seule. aides.json : astuces relues.
+function surveillerFichiers() {
+  try {
+    fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
+  } catch {}
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis)\.js$|^premier-plan\.ps1$/;
+  const VUES = /\.(html|css)$|^(ui|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
+  let attente;
+  fs.watch(__dirname, (_, nom) => {
+    if (!nom) return;
+    clearTimeout(attente);
+    attente = setTimeout(() => {
+      if (MOTEUR.test(nom)) {
+        console.log(`🔄 ${nom} modifié : redémarrage de l'app…`);
+        quitter(true);
+      } else if (VUES.test(nom)) {
+        console.log(`🔄 ${nom} modifié : rechargement de l'affichage`);
+        for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.reloadIgnoringCache();
+      }
+    }, 400); // les éditeurs écrivent souvent un fichier en plusieurs fois
+  });
+}
+
+// ---------- Écran compagnon : l'overlay sur ton téléphone ou ta tablette, en Wi-Fi ----------
+// Utile pour les jeux en plein écran exclusif. Désactivé par défaut ; ne sert que les fichiers de l'overlay et les images des jeux.
+let serveur = null;
+const clientsCompagnon = new Set();
+const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg" };
+
+function ipLocale() {
+  for (const liste of Object.values(os.networkInterfaces()))
+    for (const i of liste || []) if (i.family === "IPv4" && !i.internal) return i.address;
+  return "localhost";
+}
+
+const paquetWeb = (j) => j && { ...paquet(j), images: Object.fromEntries(["logo", "hero", "capsule", "header"].map((k) => [k, `/img/${j.id}/${k}`])) };
+
+function diffuserCompagnon(canal, donnee) {
+  if (!clientsCompagnon.size) return;
+  const ligne = `data: ${JSON.stringify({ canal, donnee: canal === "jeu" ? paquetWeb(jeu) : donnee })}\n\n`;
+  for (const c of clientsCompagnon) c.write(ligne);
+}
+
+function demarrerCompagnon() {
+  if (serveur) return;
+  serveur = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (url.pathname === "/flux") {
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+      res.write(`data: ${JSON.stringify({ canal: "jeu", donnee: paquetWeb(jeu) })}\n\n`);
+      clientsCompagnon.add(res);
+      return req.on("close", () => clientsCompagnon.delete(res));
+    }
+    const img = /^\/img\/(\d+)\/(logo|hero|capsule|header)$/.exec(url.pathname);
+    if (img) {
+      const im = imagesJeu(dossierSteam, Number(img[1]));
+      const local = im.fichiers[img[2]];
+      if (local) { res.writeHead(200, { "Content-Type": TYPES[path.extname(local)] || "image/jpeg" }); return fs.createReadStream(local).pipe(res); }
+      res.writeHead(302, { Location: im[img[2]] });
+      return res.end();
+    }
+    const police = /^\/(polices\/[\w.-]+\.woff2|gemmes\/(diamant|saphir|or|argent|bronze)\.png)$/.test(url.pathname) ? url.pathname.slice(1) : null;
+    const fichier = FICHIERS_WEB[url.pathname] || police;
+    if (!fichier) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
+    fs.createReadStream(path.join(__dirname, fichier)).pipe(res);
+  });
+  serveur.on("error", (e) => console.log("⚠️ Écran compagnon indisponible :", e.message));
+  serveur.listen(PORT_COMPAGNON, () => console.log(`📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}`));
+}
+
+function arreterCompagnon() {
+  for (const c of clientsCompagnon) c.end();
+  clientsCompagnon.clear();
+  serveur?.close();
+  serveur = null;
+}
+
+// Une seule fois : l'ancienne version avait tous ses fichiers à la racine. On range les données dans donnees/
+// et on retire les anciennes copies du code (la version à jour est dans app/). config.json n'est jamais touché.
+function rangerAncienDossier() {
+  for (const f of ["bibliotheque.json", "epingles.json"]) {
+    const ancien = path.join(RACINE, f), nouveau = path.join(DONNEES, f);
+    try { if (fs.existsSync(ancien) && !fs.existsSync(nouveau)) fs.renameSync(ancien, nouveau); } catch {}
+  }
+  const anciens = ["main.js", "donnees.js", "steamstats.js", "classement.js", "couleurs.js", "images.js", "ui.js", "overlay.html", "details.html",
+    "theme.css", "premier-plan.ps1", "icone.png", "steam.svg", "aides.json", "overlay.bat", "demo.bat", "classement.bat", "installer.bat",
+    "HundoPerso.vbs"]; // ancien nom du lanceur
+  if (!fs.existsSync(path.join(RACINE, "PSSN Achievement Tracker.vbs"))) anciens.pop();
+  for (const f of anciens) {
+    const remplacant = f === "donnees.js" ? "fusion.js" : f;
+    const dejaRange = f.endsWith(".vbs") || fs.existsSync(path.join(__dirname, remplacant)) || fs.existsSync(path.join(DONNEES, f)) || fs.existsSync(path.join(RACINE, "outils"));
+    try { if (dejaRange) fs.unlinkSync(path.join(RACINE, f)); } catch {}
+  }
+  try { if (fs.existsSync(path.join(__dirname, "polices"))) fs.rmSync(path.join(RACINE, "polices"), { recursive: true, force: true }); } catch {}
+}
+
+let quitte = false;
+function quitter(relancer = false) {
+  quitte = true;
+  powershell?.kill();
+  tray?.destroy();
+  if (relancer) app.relaunch({ args: [...process.argv.slice(1).filter((a) => a !== "--relance"), "--relance"] });
+  app.exit(0);
+}
+
+function demo() {
+  const restants = jeu.succes.filter((s) => !s.fait).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
+  if (!restants.length) return;
+  const exemples = [restants[0], { ...restants.at(-1), pct: Math.min(restants.at(-1).pct ?? 2, 2.1) }];
+  exemples.forEach((s, k) => setTimeout(() => envoyer("debloque", { ...s, fait: true }), 2500 + k * 9000));
+}
+
+let derniereErreur = null, attenteEssai = 0;
+async function tick() {
+  if (occupe || Date.now() < attenteEssai) return;
+  occupe = true;
+  try {
+    const id = await jeuLance();
+    if (id !== appid) {
+      appid = id;
+      jeu = null;
+      if (id) {
+        const j = await charger(id);
+        if (j.defs.length) { // jeu avec succès
+          jeu = j;
+          dernierRefresh = Date.now();
+          Promise.all([couleursDuJeu(id), fondDuJeu(id)]).then(([c, f]) => { if (jeu?.id === id) { jeu.couleurs = c; jeu.fond = f; envoyerJeu(); } });
+          if (DEMO) demo();
+        }
+      }
+      derniereErreur = null;
+      envoyerJeu();
+      majVisibilite();
+      modeFenetre();
+    } else if (jeu && Date.now() - dernierRefresh > SECOURS_API_MS) {
+      dernierRefresh = Date.now();
+      jeu.joueur = (await statsJoueur(appid)).achievements || jeu.joueur;
+      recalculer();
+    }
+  } catch (e) {
+    if (!jeu) { appid = 0; attenteEssai = Date.now() + 30000; } // jeu pas chargé (Steam injoignable…) : nouvel essai dans 30 s
+    if (e.message !== derniereErreur) { envoyer("erreur", e.message); win.showInactive(); }
+    derniereErreur = e.message;
+    return;
+  } finally {
+    occupe = false;
+  }
+}
+
+// Ouvre F6 (sur une page précise si demandée), sans le refermer s'il est déjà ouvert.
+function ouvrirPage(page) {
+  const existe = !!details;
+  if (!details?.isVisible()) basculerDetails();
+  else { if (details.isMinimized()) details.restore(); details.focus(); }
+  if (!page) return;
+  if (existe) details.webContents.send("page", page);
+  else pageDemandee = page; // fenêtre en cours de chargement : envoyée quand elle est prête
+}
+
+// En jeu, F6 se comporte comme un overlay : au-dessus du jeu, et masqué dès qu'on reclique dans le jeu.
+// Hors jeu, c'est une fenêtre normale : dans la barre des tâches, redimensionnable, elle reste ouverte.
+const enJeu = () => appid > 0 && (jeuDevant || !!FORCE);
+function modeFenetre() {
+  if (!details) return;
+  details.setAlwaysOnTop(enJeu(), "screen-saver");
+  details.webContents.send("mode-jeu", enJeu());
+}
+
+// Taille et position de F6, gardées dans config.json (seulement si elles tiennent encore sur un écran branché).
+function boundsValides(b) {
+  if (!b?.width) return null;
+  const visible = screen.getAllDisplays().some(({ workArea: z }) =>
+    b.x < z.x + z.width - 80 && b.x + b.width > z.x + 80 && b.y >= z.y - 10 && b.y < z.y + z.height - 60);
+  return visible ? b : { width: b.width, height: b.height };
+}
+let attenteFenetre;
+function memoriserFenetre() {
+  clearTimeout(attenteFenetre);
+  attenteFenetre = setTimeout(() => {
+    if (!details || details.isDestroyed() || details.isMinimized()) return;
+    cfg.fenetre = { ...(details.isMaximized() ? cfg.fenetre : details.getBounds()), maximise: details.isMaximized() };
+    ecrireConfig({ fenetre: cfg.fenetre });
+  }, 600);
+}
+
+function basculerDetails() {
+  if (details && details.isVisible() && !details.isMinimized()) return details.hide();
+  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); details.show(); return details.focus(); }
+  creerDetails(true);
+}
+
+function creerDetails(montrer) {
+  if (details) return;
+  const b = boundsValides(cfg.fenetre) || {};
+  details = new BrowserWindow({
+    width: b.width || 1180, height: b.height || 760, x: b.x, y: b.y, center: b.x === undefined,
+    minWidth: 860, minHeight: 560, frame: false, resizable: true, maximizable: true, thickFrame: true, // bords de redimensionnement et coins arrondis de Windows 11
+    backgroundColor: "#0c0d12", show: false, icon: ICONE, title: "PSSN Achievement Tracker",
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  details.on("blur", () => { if (enJeu() && !details.isMinimized()) details.hide(); }); // seulement en jeu : clic dans le jeu ou Alt+Tab
+  for (const ev of ["resize", "move"]) details.on(ev, memoriserFenetre);
+  for (const ev of ["maximize", "unmaximize"]) details.on(ev, () => { memoriserFenetre(); details.webContents.send("agrandie", details.isMaximized()); });
+  details.on("close", (e) => { if (!quitte) { e.preventDefault(); details.hide(); } }); // la croix range l'app près de l'horloge
+  details.loadFile(path.join(__dirname, "details.html"));
+  details.webContents.once("did-finish-load", () => {
+    modeFenetre();
+    if (!montrer) return;
+    if (cfg.fenetre?.maximise) details.maximize();
+    details.show();
+    details.focus();
+  });
+}
+
+// Icône dans la zone de notification : l'app tourne sans fenêtre noire, on la pilote d'ici.
+function menuTray() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    ...(majPrete ? [{ label: `Redémarrer pour passer à la version ${majPrete}`, click: installerMaj }, { type: "separator" }] : []),
+    { label: `Ouvrir PSSN Achievement Tracker (${touches.details})`, click: () => ouvrirPage() },
+    { type: "separator" },
+    { label: "Succès du jeu en cours", click: () => ouvrirPage("succes") },
+    { label: "Bibliothèque", click: () => ouvrirPage("biblio") },
+    { label: "Mon profil", click: () => ouvrirPage("profil") },
+    { label: "Amis Passione", click: () => ouvrirPage("amis") },
+    { label: `Bilan ${new Date().getFullYear()}`, click: () => ouvrirPage("bilan") },
+    { type: "separator" },
+    { label: `${masque ? "Afficher" : "Masquer"} l'overlay (${touches.overlay})`, click: basculerOverlay },
+    { label: `Révéler les succès cachés (${touches.reveler})`, click: () => envoyer("reveler") },
+    { label: "Sons des trophées", type: "checkbox", checked: R.son, click: (i) => changerReglages({ son: i.checked }) },
+    { type: "separator" },
+    { label: "Réglages", click: () => ouvrirPage("reglages") },
+    { label: "Lancer avec Windows", type: "checkbox", checked: auDemarrage(), click: (i) => definirDemarrage(i.checked) },
+    { label: "Ouvrir le dossier de mes données", click: () => shell.openPath(BASE) },
+    { type: "separator" },
+    { label: "Quitter", click: () => quitter() },
+  ]));
+}
+
+// Raccourci sur le Bureau, créé une seule fois (s'il est supprimé, on ne le recrée pas).
+function creerRaccourci() {
+  if (EMBALLEE || cfg.raccourci || process.platform !== "win32") return; // version installée : l'installateur crée déjà les raccourcis
+  const ok = shell.writeShortcutLink(path.join(app.getPath("desktop"), "PSSN Achievement Tracker.lnk"), {
+    target: process.execPath, args: `"${RACINE}"`, cwd: RACINE, icon: ICONE, iconIndex: 0,
+    description: "Suivi des succès Steam en direct", appUserModelId: "Passione.PSSNAchievementTracker",
+  });
+  if (ok) ecrireConfig({ raccourci: (cfg.raccourci = true) });
+}
+
+function ecrireConfig(extra) {
+  const disque = lireJson(CONFIG, {}); // on relit : config.json garde la clé API et tout le reste
+  fs.writeFileSync(CONFIG, JSON.stringify({ ...disque, ...extra }, null, 2));
+}
+
+function definirDemarrage(actif) {
+  app.setLoginItemSettings({ openAtLogin: actif, ...DEMARRAGE });
+  menuTray();
+  envoyer("reglages", reglagesPublics());
+}
+
+// Page, filtres et taille de l'interface de F6, retrouvés à la prochaine ouverture.
+const FICHIER_INTERFACE = path.join(DONNEES, "interface.json");
+ipcMain.on("memo-lire", (e) => { e.returnValue = lireJson(FICHIER_INTERFACE, {}); });
+ipcMain.on("memo", (_, m) => { try { fs.writeFileSync(FICHIER_INTERFACE, JSON.stringify(m)); } catch {} });
+ipcMain.on("fermer-details", () => details?.hide());
+ipcMain.on("fenetre", (_, action) => {
+  if (action === "reduire") details?.minimize();
+  if (action === "agrandir") details?.isMaximized() ? details.unmaximize() : details?.maximize();
+});
+ipcMain.on("details-pret", () => {
+  if (pageDemandee) details.webContents.send("page", pageDemandee), (pageDemandee = null);
+  details.webContents.send("agrandie", details.isMaximized());
+  details.webContents.send("mode-jeu", enJeu());
+  details.webContents.send("reglages", reglagesPublics());
+  details.webContents.send("jeu", paquet(jeu));
+  details.webContents.send("biblio", lireBiblio());
+  details.webContents.send("amis", amis.etat());
+});
+// Anti-triche : compter quand même un jeu marqué suspect (ou revenir en arrière).
+ipcMain.on("compter-quand-meme", (_, appid) => {
+  exceptions.has(appid) ? exceptions.delete(appid) : exceptions.add(appid);
+  fs.writeFileSync(FICHIER_EXCEPTIONS, JSON.stringify([...exceptions]));
+  const g = biblio?.find((x) => x.appid === appid);
+  if (g) {
+    const dates = (g.deblocages || []).map((x) => x[0]);
+    const a = analyseTriche(dates, g.minutes != null ? g.minutes / 60 : g.heures || 0);
+    g.suspect = !exceptions.has(appid) && a.suspect;
+    g.raison = g.suspect ? a.raison : undefined;
+    g.points = g.suspect ? 0 : (g.deblocages || []).reduce((n, x) => n + pointsDe(x[1]), 0);
+    sauverBiblio();
+  }
+  envoyer("biblio", lireBiblio());
+  amis.publier();
+});
+// Amis Passione
+ipcMain.on("amis-liste", async () => {
+  try { details?.webContents.send("amis-liste", await amis.liste()); }
+  catch (e) { details?.webContents.send("amis-liste", { erreur: e.message }); }
+});
+ipcMain.on("amis-membres", (_, ids) => amis.definirMembres(ids));
+ipcMain.on("amis-analyser", async () => {
+  if (analyseEnCours) return details?.webContents.send("amis-progres", null);
+  analyseEnCours = true;
+  try { await amis.analyser((p) => details?.webContents.send("amis-progres", p)); } finally { analyseEnCours = false; }
+  details?.webContents.send("amis-progres", null);
+  amis.surveiller();
+});
+// Signaler (ou ne plus signaler) un jeu d'ami comme triché : ses points ne comptent plus.
+// Activité des amis, avec le vrai nom et l'icône de chaque succès (retrouvés par la date, comme pour le profil).
+ipcMain.on("activite", async () => {
+  const liste = amis.activite();
+  const parAmi = new Map();
+  for (const e of liste) parAmi.set(e.steamid, [...(parAmi.get(e.steamid) || []), e]);
+  const enrichis = (await Promise.all([...parAmi].map(([id, l]) => detaillerSucces(id, l.map((e) => ({ ...e, nom: e.succes }))).catch(() => l))))
+    .flat().map((e) => ({ ...e, succes: e.nom || e.succes, nom: amis.etat().profils[e.steamid]?.nom || "Un ami" }));
+  details?.webContents.send("activite", enrichis.sort((x, y) => y.quand - x.quand));
+});
+ipcMain.on("triche-ami", (_, { steamid, appid: id }) => amis.basculerTriche(steamid, id));
+
+// Mise à jour automatique en fond : ta bibliothèque puis celles de tes amis, toutes les 30 min, seulement hors jeu.
+// Incrémentale (seuls les jeux rejoués sont relus) et 2 requêtes à la fois : en général une seule requête par joueur.
+let analyseEnCours = false;
+async function majAuto() {
+  if (analyseEnCours || appid > 0 || !cfg.apiKey || !pret()) return;
+  analyseEnCours = true;
+  try {
+    await scanner(cfg, () => {}, { exceptions, paralleles: 2, fichier: FICHIER_BIBLIO });
+    chargerBiblio();
+    envoyer("biblio", lireBiblio());
+    if (amis.etat().membres.length) await amis.analyser(() => {}, { paralleles: 2 });
+    amis.publier();
+  } catch (e) {
+    console.log("Mise à jour automatique reportée :", e.message === "CLE" ? "clé API refusée" : e.message);
+  } finally {
+    analyseEnCours = false;
+  }
+}
+// Succès d'un joueur sur un jeu (gardés 10 min) : sert à retrouver quel succès correspond à une date de la bibliothèque.
+const cacheSuccesJoueur = new Map();
+async function succesJoueur(steamid, id) {
+  const k = `${steamid}:${id}`, c = cacheSuccesJoueur.get(k);
+  if (c && Date.now() - c.t < 600000) return c.v;
+  const r = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamid}&appid=${id}&l=french`).catch(() => null);
+  const v = r?.playerstats?.achievements || [];
+  cacheSuccesJoueur.set(k, { v, t: Date.now() });
+  return v;
+}
+// La bibliothèque ne garde que [date, %, nom si or ou mieux] : on retrouve le vrai succès (nom français, icône) par sa date de déblocage.
+const ICONES_SUCCES = "https://shared.akamai.steamstatic.com/community_assets/images/apps/";
+async function detaillerSucces(steamid, liste) {
+  const ids = [...new Set(liste.map((x) => x.appid))];
+  const infos = new Map(await Promise.all(ids.map(async (id) => [id, { defs: await defsJeu(id).catch(() => []), joueur: await succesJoueur(steamid, id) }])));
+  const pris = new Set();
+  return liste.map((x) => {
+    const { defs, joueur } = infos.get(x.appid);
+    const memeDate = joueur.filter((s) => s.achieved && s.unlocktime === x.quand && !pris.has(`${x.appid}:${s.apiname}`));
+    const s = memeDate.find((c) => c.name === x.nom) || memeDate[0];
+    if (!s) return x;
+    pris.add(`${x.appid}:${s.apiname}`);
+    const d = defs.find((def) => def.internal_name === s.apiname);
+    return { ...x, nom: d?.localized_name || s.name || x.nom, desc: d?.localized_desc || s.description || "", icone: d?.icon ? `${ICONES_SUCCES}${x.appid}/${d.icon}` : null };
+  });
+}
+
+// Page Profil : le tien (ta bibliothèque) ou celui d'un ami (sa bibliothèque analysée), avec son profil Steam en direct.
+ipcMain.on("profil", async (_, steamid) => {
+  const moi = steamid === cfg.steamId;
+  const jeux = moi ? biblio : amis.appliquer(steamid, lireJson(path.join(DONNEES, "amis", `${steamid}.json`), null));
+  let rares = [], derniers = [];
+  if (Array.isArray(jeux)) {
+    const entree = (g, x) => ({ appid: g.appid, jeu: g.nom, quand: x[0], pct: x[1], nom: x[2] || null });
+    rares = jeux.flatMap((g) => (g.suspect ? [] : (g.deblocages || []).filter((x) => x[2]).map((x) => entree(g, x)))).sort((a, b) => a.pct - b.pct).slice(0, 8);
+    derniers = jeux.flatMap((g) => (g.deblocages || []).map((x) => entree(g, x))).sort((a, b) => b.quand - a.quand).slice(0, 8);
+  }
+  const envoyerProfil = (infos, complet) => details?.webContents.send("profil", { steamid, moi, infos, rares, derniers, complet, date: Date.now(),
+    jeux: Array.isArray(jeux) ? jeux.map(({ images, ...g }) => g) : null, totaux: Array.isArray(jeux) ? totaux(jeux) : null });
+  // 1) tout de suite : ce qu'on sait déjà (bibliothèque, pseudo et avatar connus) ; 2) puis complété par Steam (statut, icônes…).
+  envoyerProfil(amis.profilEnCache(steamid) || { ...amis.etat().profils[steamid], avatar: amis.etat().profils[steamid]?.avatarGrand }, false);
+  let infos;
+  [infos, rares, derniers] = await Promise.all([
+    amis.profilComplet(steamid).catch((e) => ({ erreur: e.message, ...amis.etat().profils[steamid] })),
+    detaillerSucces(steamid, rares).catch(() => rares),
+    detaillerSucces(steamid, derniers).catch(() => derniers),
+  ]);
+  for (const g of infos.recents || []) g.image = imagesJeu(dossierSteam, g.appid).header; // copie locale de Steam si le jeu est installé
+  envoyerProfil(infos, true);
+  amis.publier(); // pseudo et avatar peut-être mis à jour
+});
+// Afficher les succès d'un autre jeu de la bibliothèque (sans suivi en direct).
+ipcMain.on("voir-jeu", async (_, demande) => {
+  const { appid: id, steamid = cfg.steamId } = typeof demande === "object" ? demande : { appid: demande };
+  try {
+    if (id === appid && steamid === cfg.steamId) return details.webContents.send("jeu-vu", null);
+    const j = await charger(id, steamid);
+    // on montre tout de suite ; les couleurs et le fond (images parfois lentes à venir) suivent dès qu'ils sont prêts
+    const habillage = Promise.all([couleursDuJeu(id), fondDuJeu(id)]);
+    const pret = await Promise.race([habillage, new Promise((r) => setTimeout(r, 800))]);
+    if (pret) [j.couleurs, j.fond] = pret;
+    details.webContents.send("jeu-vu", paquet(j));
+    if (!pret) habillage.then(([c, f]) => { j.couleurs = c; j.fond = f; details?.webContents.send("jeu-vu", paquet(j)); }).catch(() => {});
+  } catch (e) {
+    console.log("Impossible de charger le jeu", id, e.message);
+    details.webContents.send("jeu-vu-echec", id);
+  }
+});
+// Marquer soi-même un succès comme ratable (ou retirer la marque).
+ipcMain.on("marquer-ratable", async (_, { appid: id, succes }) => {
+  const perso = lireJson(FICHIER_RATABLES_PERSO, {});
+  const liste = new Set(perso[id] || []);
+  liste.has(succes) ? liste.delete(succes) : liste.add(succes);
+  perso[id] = [...liste];
+  fs.writeFileSync(FICHIER_RATABLES_PERSO, JSON.stringify(perso, null, 2));
+  if (jeu?.id === id) { jeu.aides = await resoudreAides(id, lireAides(id)); return recalculer(); }
+  try { const j = await charger(id); j.couleurs = await couleursDuJeu(id); details?.webContents.send("jeu-vu", paquet(j)); } catch {}
+});
+ipcMain.on("epingler", (_, { appid: id, succes }) => {
+  const liste = new Set(epingles[id] || []);
+  liste.has(succes) ? liste.delete(succes) : liste.add(succes);
+  sauverEpingles(id, [...liste]);
+});
+ipcMain.on("analyser-biblio", async () => {
+  if (analyseEnCours) return; // la mise à jour automatique tourne déjà : son résultat arrivera tout seul
+  analyseEnCours = true;
+  try {
+    await scanner(cfg, (n, total) => details?.webContents.send("biblio-progres", { n, total }), { exceptions, fichier: FICHIER_BIBLIO });
+    chargerBiblio();
+    amis?.publier();
+  } catch (e) {
+    console.log("Analyse de la bibliothèque impossible :", e.message === "CLE" ? "clé API refusée" : e.message);
+  } finally {
+    analyseEnCours = false;
+  }
+  details?.webContents.send("biblio", lireBiblio());
+});
+// Réglages modifiés dans l'app : appliqués tout de suite et gardés dans config.json.
+ipcMain.on("reglages", (_, modif) => changerReglages(modif));
+function changerReglages(modif) {
+  for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
+  ecrireConfig(R);
+  if ("compagnon" in modif) R.compagnon ? demarrerCompagnon() : arreterCompagnon();
+  placerOverlay();
+  envoyerJeu();
+  envoyer("reglages", reglagesPublics());
+  menuTray();
+}
+ipcMain.on("demarrage", (_, actif) => definirDemarrage(actif));
+ipcMain.on("ouvrir", (_, url) => {
+  if (/^https:\/\//.test(url)) shell.openExternal(url);
+});
+
+// Tout ce qui demande ton compte Steam : lancé au démarrage, ou à la fin de l'assistant de premier lancement.
+let suiviDemarre = false;
+function demarrerSuivi() {
+  if (suiviDemarre) return;
+  suiviDemarre = true;
+  creerRaccourci();
+  amis.demarrer();
+  setTimeout(() => ipcMain.emit("profil", {}, cfg.steamId), 15000); // prépare ton profil (caches Steam) en arrière-plan
+  setTimeout(majAuto, Number(process.env.PSSN_MAJ_AUTO_MS) || 3 * 60000); // première mise à jour 3 min après le lancement
+  setInterval(majAuto, 30 * 60000);
+}
+
+// ---------- Assistant de premier lancement ----------
+// Compte Steam de ce PC : celui connecté à Steam en ce moment, sinon le dernier utilisé (loginusers.vdf).
+async function steamDetecte() {
+  const actif = /ActiveUser\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(await new Promise((r) =>
+    execFile("reg", ["query", "HKCU\\Software\\Valve\\Steam\\ActiveProcess", "/v", "ActiveUser"], { windowsHide: true }, (e, out) => r(out || ""))));
+  const id = actif && parseInt(actif[1], 16);
+  if (id) return String(76561197960265728n + BigInt(id));
+  try {
+    const vdf = fs.readFileSync(path.join(dossierSteam, "config", "loginusers.vdf"), "utf8");
+    const comptes = [...vdf.matchAll(/"(\d{17})"\s*\{([^}]*)\}/g)];
+    return (comptes.find(([, , corps]) => /"MostRecent"\s+"1"/.test(corps)) || comptes[0])?.[1] || null;
+  } catch { return null; }
+}
+ipcMain.handle("accueil-detecter", async () => ({ steamId: await steamDetecte(), dossier: BASE }));
+// Vérifie la clé avec le compte : renvoie le pseudo et l'avatar, ou une erreur claire.
+ipcMain.handle("accueil-verifier", async (_, { steamId, apiKey }) => {
+  if (!/^\d{17}$/.test(steamId || "")) return { erreur: "L'identifiant Steam doit faire 17 chiffres (il commence par 7656)." };
+  if (!/^[0-9A-F]{32}$/i.test((apiKey || "").trim())) return { erreur: "Une clé API Steam fait 32 caractères (chiffres et lettres de A à F). Copie-la en entier." };
+  try {
+    const r = await fetch(`${API}/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey.trim()}&steamids=${steamId}`, { signal: AbortSignal.timeout(10000) });
+    if (r.status === 401 || r.status === 403) return { erreur: "Steam refuse cette clé. Vérifie que tu l'as copiée en entier." };
+    if (!r.ok) return { erreur: `Steam ne répond pas correctement (${r.status}). Réessaie dans un moment.` };
+    const p = (await r.json()).response?.players?.[0];
+    if (!p) return { erreur: "Aucun compte Steam ne correspond à cet identifiant." };
+    return { ok: true, nom: p.personaname, avatar: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
+  } catch { return { erreur: "Impossible de joindre Steam. Vérifie ta connexion internet." }; }
+});
+ipcMain.handle("accueil-terminer", async (_, { steamId, apiKey, auDemarrage }) => {
+  Object.assign(cfg, { steamId, apiKey: (apiKey || "").trim() });
+  ecrireConfig({ steamId: cfg.steamId, apiKey: cfg.apiKey });
+  definirDemarrage(!!auDemarrage);
+  demarrerSuivi();
+  envoyer("reglages", reglagesPublics());
+  tick();
+  return true;
+});
+// Reprendre les données d'une installation en mode dossier (config.json + donnees/), par exemple ta version actuelle.
+ipcMain.handle("accueil-importer", async () => {
+  const r = await dialog.showOpenDialog(details, { title: "Dossier de ton ancienne version de PSSN Achievement Tracker", properties: ["openDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const source = r.filePaths[0], ancienne = lireJson(path.join(source, "config.json"), null);
+  if (!ancienne?.steamId) return { erreur: "Ce dossier ne contient pas de config.json de PSSN Achievement Tracker." };
+  for (const f of fs.existsSync(path.join(source, "donnees")) ? fs.readdirSync(path.join(source, "donnees")) : [])
+    if (f !== "aides.json") fs.cpSync(path.join(source, "donnees", f), path.join(DONNEES, f), { recursive: true });
+  return { steamId: ancienne.steamId, apiKey: ancienne.apiKey || "" };
+});
+
+// ---------- Mises à jour automatiques (version installée) ----------
+// Vérifie au lancement puis toutes les 6 h ; la nouvelle version se télécharge en fond et s'installe au prochain redémarrage.
+let majPrete = null, majOutil = null;
+function preparerMisesAJour() {
+  if (!EMBALLEE) return;
+  try { majOutil = require("electron-updater").autoUpdater; } catch { return; }
+  majOutil.autoDownload = true;
+  majOutil.autoInstallOnAppQuit = true;
+  majOutil.on("update-downloaded", (info) => { majPrete = info.version; menuTray(); envoyer("reglages", reglagesPublics()); });
+  majOutil.on("error", (e) => console.log("Mise à jour impossible pour l'instant :", e.message));
+  const verifier = () => majOutil.checkForUpdates().catch(() => {});
+  setTimeout(verifier, 30000);
+  setInterval(verifier, 6 * 3600000);
+}
+function installerMaj() {
+  if (!majOutil || !majPrete) return;
+  quitte = true; // laisse les fenêtres se fermer pour l'installation
+  majOutil.quitAndInstall(true, true); // silencieux, puis relance l'app
+}
+ipcMain.on("maj-installer", installerMaj);
+
+app.on("second-instance", () => ouvrirPage()); // double-clic sur le raccourci alors que l'app tourne déjà
+if (process.platform === "win32") app.setAppUserModelId("Passione.PSSNAchievementTracker");
+
+app.whenReady().then(async () => {
+  const steam = process.env.PSSN_STEAM || /SteamPath\s+REG_SZ\s+(.+)/.exec(await reg("SteamPath"))?.[1]?.trim() || "C:\\Program Files (x86)\\Steam";
+  dossierSteam = steam;
+  dossierStats = path.join(steam, "appcache", "stats");
+
+  win = new BrowserWindow({
+    transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true,
+    focusable: false, resizable: false, show: false, hasShadow: false,
+    // Pages locales uniquement, textes Steam échappés dans les .html.
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.setIgnoreMouseEvents(true); // les clics passent au jeu
+  placerOverlay();
+  win.loadFile(path.join(__dirname, "overlay.html"));
+
+  for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
+
+  if (R.compagnon) demarrerCompagnon();
+  screen.on("display-added", placerOverlay);
+  screen.on("display-removed", placerOverlay);
+
+  // Ancien lancement avec Windows (sans --demarrage) : on le remplace pour que l'app reste discrète au démarrage du PC.
+  if (app.getLoginItemSettings(ANCIEN_DEMARRAGE).openAtLogin) {
+    app.setLoginItemSettings({ openAtLogin: false, ...ANCIEN_DEMARRAGE });
+    app.setLoginItemSettings({ openAtLogin: true, ...DEMARRAGE });
+  }
+  tray = new Tray(nativeImage.createFromPath(ICONE));
+  tray.setToolTip("PSSN Achievement Tracker");
+  tray.on("click", basculerDetails);
+  menuTray();
+  amis = creerAmis({ cfg, dossier: DONNEES, envoyer, totauxMoi, seuil: () => R.seuil });
+  if (pret()) demarrerSuivi();
+
+  surveillerPremierPlan();
+  surveillerStats();
+  if (!EMBALLEE) surveillerFichiers(); // rechargement à chaud : seulement en mode dossier (développement)
+  preparerMisesAJour();
+  let demarre = false;
+  win.webContents.on("did-finish-load", () => {
+    if (demarre) return envoyerJeu(); // rechargement de l'affichage : on renvoie l'état
+    demarre = true;
+    console.log("✅ PSSN Achievement Tracker tourne. Lance un jeu Steam.  F6 détails · F9 overlay · F10 succès cachés");
+    tick();
+    setInterval(tick, 3000); // filet de sécurité ; le changement de jeu est normalement détecté tout de suite
+    // Lancé à la main (raccourci, .vbs) : on ouvre F6 tout de suite. Sinon elle est préparée cachée, pour qu'F6 s'ouvre sans attendre.
+    if ((!process.argv.includes("--demarrage") && !relance) || !pret()) basculerDetails(); // pas encore configuré : l'assistant s'ouvre
+    else creerDetails(false);
+  });
+});
+
+app.on("will-quit", () => globalShortcut.unregisterAll());
+process.on("SIGTERM", () => quitter()); // arrêt demandé par le système : même fermeture propre que « Quitter »

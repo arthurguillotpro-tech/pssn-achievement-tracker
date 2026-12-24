@@ -1,0 +1,74 @@
+{
+  "name": "pssn-achievement-tracker",
+  "productName": "PSSN Achievement Tracker",
+  "version": "0.9.0",
+  "description": "Tes succès Steam en direct, tes trophées et le classement de Passione",
+  "author": "Passione",
+  "private": true,
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "installateur": "node outils/construire.js"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.12",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "fr.passione.pssn-achievement-tracker",
+    "productName": "PSSN Achievement Tracker",
+    "copyright": "Passione",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "app/premier-plan.ps1"
+    ],
+    "afterPack": "outils/apres-emballage.js",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/icone.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "PSSN-Achievement-Tracker-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "language": "1036",
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "installerIcon": "app/icone.ico",
+      "uninstallerIcon": "app/icone.ico",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "PSSN Achievement Tracker",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "arthurguillotpro-tech",
+        "repo": "pssn-achievement-tracker",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": "github:arthurguillotpro-tech/pssn-achievement-tracker"
+}
