@@ -1,0 +1,33 @@
+# Publie une version : quand une étiquette vX.Y.Z est envoyée, GitHub construit
+# l'installateur et crée la release (installateur + latest.yml pour les mises à jour auto).
+name: Publier une version
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  installateur:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Construire l'installateur
+        shell: pwsh
+        run: |
+          node outils/notes.js $env:GITHUB_REF_NAME
+          Copy-Item donnees/aides.json app/aides.json
+          if (-not (Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
+          node outils/construire.js
+        env:
+          MAKENSIS: C:\Program Files (x86)\NSIS\makensis.exe
+      - name: Créer la release
+        shell: pwsh
+        run: |
+          $v = $env:GITHUB_REF_NAME
+          gh release create $v (Get-Item dist/*.exe).FullName dist/latest.yml --title "PSSN Achievement Tracker $($v.TrimStart('v'))" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
