@@ -33,12 +33,11 @@ const PALIERS = {
   argent: { nom: "Argent", article: "d'argent", couleur: "#c9d3de", points: 25 },
   bronze: { nom: "Bronze", article: "de bronze", couleur: "#d08a4f", points: 10 },
 };
-// Icône de palier : gemmes pixel art (Torchlit Pixels, recolorées), toile 52×52. Tailles entières seulement pour rester nettes.
-const TAILLES_GEMME = { mini: 26, moyen: 52, grand: 104 };
-const gemme = (palier, taille = "mini", anime = false) => {
-  const p = PALIERS[palier] ? palier : "bronze", t = TAILLES_GEMME[taille];
-  return `<span class="gemme g-${p} ${anime ? "anime" : ""}" style="width:${t}px;height:${t}px;--g:url(gemmes/${p}.png)" title="Trophée ${PALIERS[p].article}"><img src="gemmes/${p}.png" alt="${PALIERS[p].nom}"></span>`;
-};
+// Icône de palier (bronze à diamant) : retirée en attendant de nouvelles images ; la couleur du palier suffit.
+// shortcut: renvoie une chaîne vide partout où une icône de palier était affichée, à remplacer quand les images seront choisies.
+const gemme = () => "";
+// Badge de rang (Recrue à Légende) : pixel art « Rank Badges », un par rang dans app/rangs/.
+const badgeRang = (niveau, taille = 32) => `<img class="badge-rang" src="rangs/rang-${Math.max(0, Math.min(6, niveau | 0))}.png" width="${taille}" height="${taille}" alt="">`;
 const palierDuPct = (pct) => (pct == null ? "bronze" : pct < 1 ? "diamant" : pct < 5 ? "saphir" : pct < 15 ? "or" : pct < 40 ? "argent" : "bronze");
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
 

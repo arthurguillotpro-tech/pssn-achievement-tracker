@@ -6,6 +6,7 @@ document.addEventListener("click", async (e) => {
   let el;
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
   if (t("[data-maj]")) return ipcRenderer.send("maj-installer");
+  if (t("[data-maj-verifier]")) return ipcRenderer.send("maj-verifier");
   if (t("#precedent")) return naviguer(-1);
   if (t("#suivant")) return naviguer(1);
   if (t("#reduire")) return ipcRenderer.send("fenetre", "reduire");
@@ -19,6 +20,7 @@ document.addEventListener("click", async (e) => {
   }
   if ((el = t("[data-touche-defaut]"))) { arreterCapture(); return ipcRenderer.send("changer-touche", { action: el.dataset.toucheDefaut, touche: null }); }
   if ((el = t("[data-zoom]"))) return zoomer(Number(el.dataset.zoom));
+  if (t("[data-zoom-auto]")) { etat.zoomAuto = !etat.zoomAuto; memoriser(); appliquerZoom(); return rendre(); }
   if (t("[data-effacer]")) { etat.recherche = ""; return rendre(); }
   if (t("[data-copier]")) {
     const s = jeuAffiche()?.succes.find((x) => x.id === etat.choix);
@@ -215,7 +217,7 @@ document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button ===
 ipcRenderer.on("naviguer", (_, sens) => naviguer(sens)); // la même chose envoyée par Windows
 $("reduire").innerHTML = icone("reduire", 16);
 $("agrandir").innerHTML = icone("agrandir", 14);
-if (etat.zoom !== 1) zoomer(etat.zoom, false);
+appliquerZoom();
 $("marque").innerHTML = `${LOGO}<span class="large">PSSN <span>Achievement Tracker</span></span>`;
 rendre();
 ipcRenderer.send("details-pret");

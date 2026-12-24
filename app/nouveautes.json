@@ -1,4 +1,13 @@
 {
+  "0.9.3": [
+    "Profil : ton profil et celui de tes amis reprennent leur apparence Steam : arrière-plan (animé s'il l'est sur Steam), cadre d'avatar et avatar animé.",
+    "Profil : l'anneau du niveau Steam montre l'XP gagnée vers le niveau suivant (le détail apparaît au survol), avec le nombre de badges.",
+    "Rangs : chaque rang a maintenant son badge, de Recrue à Légende (en haut de la fenêtre, sur les profils, dans le classement des amis et dans l'alerte de nouveau rang).",
+    "Les gemmes des paliers (bronze à diamant) sont retirées en attendant de meilleures icônes ; la couleur du palier reste partout.",
+    "Fenêtre en grand : le texte, les images et les listes grandissent avec la fenêtre au lieu de laisser du vide (réglage « S'adapter à la fenêtre » dans Réglages).",
+    "En-tête corrigé : à certaines largeurs, la fenêtre glissait vers la gauche et coupait les flèches et le titre. L'en-tête s'adapte maintenant tout seul.",
+    "Réglages : la version installée, l'état de la mise à jour (recherche, téléchargement, prête) et un bouton « Rechercher une mise à jour »."
+  ],
   "0.9.2": [
     "Navigation : boutons Retour et Suivant en haut à gauche de la fenêtre, qui marchent aussi avec les boutons latéraux de la souris, Alt+← / Alt+→ et la touche Retour arrière. Le retour remet la page où tu avais défilé.",
     "Amis : quand un ami joue au même jeu que toi, chacun de ses trophées s'affiche dans ton overlay (avant, seulement les trophées rares).",

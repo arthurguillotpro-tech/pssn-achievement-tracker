@@ -260,7 +260,7 @@ const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
 let nouvelleVersion = null;
 function reglagesPublics() {
   return {
-    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
 }
@@ -494,7 +494,7 @@ function demarrerCompagnon() {
       res.writeHead(302, { Location: im[img[2]] });
       return res.end();
     }
-    const police = /^\/(polices\/[\w.-]+\.woff2|gemmes\/(diamant|saphir|or|argent|bronze)\.png)$/.test(url.pathname) ? url.pathname.slice(1) : null;
+    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]\.png)$/.test(url.pathname) ? url.pathname.slice(1) : null;
     const fichier = FICHIERS_WEB[url.pathname] || police;
     if (!fichier) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
@@ -947,15 +947,22 @@ ipcMain.handle("accueil-importer", async () => {
 
 // ---------- Mises à jour automatiques (version installée) ----------
 // Vérifie au lancement puis toutes les 6 h ; la nouvelle version se télécharge en fond et s'installe au prochain redémarrage.
-let majPrete = null, majOutil = null;
+let majPrete = null, majOutil = null, majEtat = null, verifierMaj = null;
 function preparerMisesAJour() {
   if (!EMBALLEE) return;
   try { majOutil = require("electron-updater").autoUpdater; } catch { return; }
   majOutil.autoDownload = true;
   majOutil.autoInstallOnAppQuit = true;
-  majOutil.on("update-downloaded", (info) => { majPrete = info.version; menuTray(); envoyer("reglages", reglagesPublics()); });
-  majOutil.on("error", (e) => console.log("Mise à jour impossible pour l'instant :", e.message));
-  const verifier = () => majOutil.checkForUpdates().catch(() => {});
+  // où en est la mise à jour, affiché dans les Réglages
+  const etatMaj = (e) => { majEtat = { ...e, date: Date.now() }; envoyer("reglages", reglagesPublics()); };
+  majOutil.on("checking-for-update", () => etatMaj({ quoi: "cherche" }));
+  majOutil.on("update-not-available", () => etatMaj({ quoi: "ajour" }));
+  majOutil.on("update-available", (info) => etatMaj({ quoi: "telecharge", version: info.version, pct: 0 }));
+  majOutil.on("download-progress", (p) => { if (Math.round(p.percent) !== majEtat?.pct) etatMaj({ quoi: "telecharge", version: majEtat?.version, pct: Math.round(p.percent) }); });
+  majOutil.on("update-downloaded", (info) => { majPrete = info.version; menuTray(); etatMaj({ quoi: "prete", version: info.version }); });
+  majOutil.on("error", (e) => { console.log("Mise à jour impossible pour l'instant :", e.message); etatMaj({ quoi: "erreur" }); });
+  verifierMaj = () => majOutil.checkForUpdates().catch(() => {});
+  const verifier = () => verifierMaj();
   setTimeout(verifier, 30000);
   setInterval(verifier, 6 * 3600000);
 }
@@ -965,6 +972,7 @@ function installerMaj() {
   majOutil.quitAndInstall(true, true); // silencieux, puis relance l'app
 }
 ipcMain.on("maj-installer", installerMaj);
+ipcMain.on("maj-verifier", () => verifierMaj?.());
 
 app.on("second-instance", () => ouvrirPage()); // double-clic sur le raccourci alors que l'app tourne déjà
 if (process.platform === "win32") app.setAppUserModelId("Passione.PSSNAchievementTracker");

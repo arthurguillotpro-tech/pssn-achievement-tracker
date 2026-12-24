@@ -25,7 +25,7 @@ function pageProfil() {
       <img src="${esc(pr[m]?.avatar || "")}" alt="">${m === moiId() ? "Moi" : esc(pr[m]?.nom || "Ami")}</button>`).join("")}</div>` : "";
   const d = etat.profils[id];
   if (!d) return `<div class="profil">${bande}<div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
-  const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [];
+  const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [], o = i.objets, b = i.badges;
   const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";
   const [cs, txtStatut] = i.erreur ? ["hors", esc(i.erreur)] : statutProfil(i);
   const moiTotaux = etat.amis?.moi;
@@ -40,18 +40,23 @@ function pageProfil() {
       <span class="pct chiffres">${pctTxt(x.pct)}</span></div>`; };
   return `<div class="profil">
     ${bande}
-    <section class="profil-hero" style="--avatar:url('${esc(pr[id]?.avatar || i.avatar || "")}')">
-      <img class="avatar-grand" src="${esc(i.avatar || pr[id]?.avatarGrand || pr[id]?.avatar || "")}" alt="">
+    <section class="profil-hero ${o?.fond || o?.video ? "avec-fond" : ""}" style="--avatar:url('${esc(pr[id]?.avatar || i.avatar || "")}')">
+      ${o?.video && !mouvementReduit() ? `<span class="fond-steam" data-video="${esc(JSON.stringify({ webm: o.video, mp4: o.videoMp4, image: o.fond }))}"></span>`
+        : o?.fond ? imageSecours(o.fond, "fond-steam") : ""}
+      <span class="avatar-steam ${o?.cadre ? "avec-cadre" : ""}">
+        ${o?.avatarAnime ? imageSecours([...o.avatarAnime, i.avatar || pr[id]?.avatarGrand || pr[id]?.avatar], "avatar-grand") : `<img class="avatar-grand" src="${esc(i.avatar || pr[id]?.avatarGrand || pr[id]?.avatar || "")}" alt="">`}
+        ${o?.cadre ? imageSecours(o.cadre, "cadre-avatar") : ""}</span>
       <div class="identite">
         <h1 class="large">${esc(nom)}</h1>
         <div class="statut-profil s-${cs}"><span class="pastille"></span>${d.complet === false && !i.statut && !i.enJeu ? "Mise à jour depuis Steam…" : txtStatut}</div>
-        <div class="infos-profil">${i.niveau != null ? `<span class="niveau-steam" style="--n:${(i.niveau % 100) * 3.6}deg">${i.niveau}</span>Niveau Steam` : ""}
+        <div class="infos-profil">${i.niveau != null ? `<span class="niveau" title="${b ? `${nombre(b.reste)} XP avant le niveau ${i.niveau + 1}` : ""}"><span class="niveau-steam" style="--n:${(b ? b.avance : 0) * 360}deg">${i.niveau}</span>Niveau Steam</span>` : ""}
+          ${b?.nb ? `<span>${nb(b.nb, "badge")}</span>` : ""}
           ${i.cree ? `<span>Sur Steam depuis ${new Date(i.cree * 1000).getFullYear()}</span>` : ""}</div>
         <div class="boutons">${i.url ? `<button class="bouton second" data-ouvrir="${esc(i.url)}"><img class="steam" src="steam.svg" alt=""> Voir sur Steam</button>` : ""}
           <button class="bouton second petit" data-profil-maj="${id}" title="Recharger le profil">${icone("actualiser", 14)}</button></div>
       </div>
       ${t ? `<div class="rang-profil">
-        <span class="trophee-geant">${icone("trophee", 30)}</span>
+        <span class="trophee-geant">${badgeRang(t.rang.niveau, 72)}</span>
         <b class="large">${esc(t.rang.nom)}</b>
         <span class="points chiffres">${nombre(t.points)} points</span>
         ${t.rang.suivant ? `<span class="jauge progres"><i style="width:${((t.points - t.rang.min) / (t.rang.suivant - t.rang.min)) * 100}%"></i></span>
@@ -96,3 +101,38 @@ function pageProfil() {
   </div>`;
 }
 
+
+
+// Images de la communauté Steam : deux adresses possibles, la seconde sert si la première ne répond pas ; rien si aucune.
+function imageSecours(liste, classe) {
+  const [premiere, ...suite] = liste.filter(Boolean);
+  return `<img class="${classe}" src="${esc(premiere)}" data-secours="${esc(suite.join("|"))}" alt="" onerror="imageSuivante(this)">`;
+}
+function imageSuivante(img) {
+  const [suivante, ...reste] = img.dataset.secours.split("|").filter(Boolean);
+  if (suivante) { img.dataset.secours = reste.join("|"); img.src = suivante; return; }
+  img.parentNode?.classList.remove("avec-fond", "avec-cadre"); // plus d'image : on revient à l'affichage habituel
+  img.remove();
+}
+const mouvementReduit = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Arrière-plan animé : une seule vidéo par profil, gardée entre deux rendus pour qu'elle ne recommence pas à chaque mise à jour.
+const videosProfil = new Map();
+function brancherVideos() {
+  for (const place of document.querySelectorAll(".fond-steam[data-video]")) {
+    const cle = place.dataset.video;
+    let v = videosProfil.get(cle);
+    if (!v) {
+      const f = JSON.parse(cle);
+      v = document.createElement("video");
+      Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: f.image?.[0] || "" });
+      v.className = "fond-steam";
+      v.innerHTML = [...(f.webm || []).map((u) => `<source src="${esc(u)}" type="video/webm">`), ...(f.mp4 || []).map((u) => `<source src="${esc(u)}" type="video/mp4">`)].join("");
+      // aucune source lisible : on revient à l'affichage habituel
+      v.lastElementChild?.addEventListener("error", () => { v.parentNode?.classList.remove("avec-fond"); v.remove(); videosProfil.delete(cle); });
+      if (videosProfil.size > 6) videosProfil.delete(videosProfil.keys().next().value);
+      videosProfil.set(cle, v);
+    }
+    place.replaceWith(v);
+    v.play().catch(() => {});
+  }
+}

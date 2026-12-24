@@ -6,4 +6,5 @@ node_modules/
 dist/
 Torchlit Pixels*/
 *.log
+RankBadges/
 notes.md

@@ -7,11 +7,11 @@ const { ipcRenderer, webFrame, clipboard } = require("electron");
 const memo = (() => { try { return ipcRenderer.sendSync("memo-lire") || {}; } catch { return {}; } })();
 let dernierMemo = "";
 const memoriser = () => {
-  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, zoom: etat.zoom });
+  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto });
   if (m !== dernierMemo) { dernierMemo = m; ipcRenderer.send("memo", JSON.parse(m)); }
 };
 const etat = {
-  page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", filtreBiblio: memo.filtreBiblio || "presque", recherche: "", zoom: memo.zoom || 1,
+  page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", filtreBiblio: memo.filtreBiblio || "presque", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
   modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilCharge: null,
   courant: null, vu: null, biblio: null, analyse: null,
   reglages: { opacite: 0.6, position: "haut-droite", seuil: 5, palette: "auto" },

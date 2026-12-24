@@ -36,13 +36,15 @@ function rendre() {
   if (etat.page === "amis" && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
   $("page").innerHTML = { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
+  if (etat.page === "profil") brancherVideos();
   derniereVue = vue; dernierChoix = `${etat.choix}|${etat.choixJeu}`;
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
+  ajusterBarre();
   $("rang").dataset.profil = moiId() || "";
   memoriser();
   const moi = etat.amis?.moi;
   $("rang").title = moi?.rang?.suivant ? `Voir mon profil · ${moi.rang.nomSuivant} à ${nombre(moi.rang.suivant)} points` : "Voir mon profil";
-  $("rang").innerHTML = moi && aDesPoints() ? `${icone("trophee", 15)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
+  $("rang").innerHTML = moi && aDesPoints() ? `${badgeRang(moi.rang.niveau, 30)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
     ${moi.rang.suivant ? `<span class="jauge progres"><i style="width:${((moi.points - moi.rang.min) / (moi.rang.suivant - moi.rang.min)) * 100}%"></i></span>` : ""}` : "";
   if (focus !== null && $("recherche")) { $("recherche").focus(); $("recherche").setSelectionRange(focus, focus); }
   const c = etat.courant;
@@ -80,9 +82,16 @@ function bulle(texte, ic = "ok", duree = 1900) {
   minuteurBulle = setTimeout(() => $("bulle").classList.remove("vue"), duree);
 }
 
+// Fenêtre agrandie : tout grandit avec elle (à partir de 1600 px de large, jusqu'à +35 %), en plus de la taille choisie.
+const facteurFenetre = () => (etat.zoomAuto ? Math.min(1.35, Math.max(1, window.outerWidth / 1600)) : 1);
+let zoomApplique = 0;
+function appliquerZoom() {
+  const z = Math.round(etat.zoom * facteurFenetre() * 100) / 100;
+  if (z !== zoomApplique) { zoomApplique = z; webFrame?.setZoomFactor(z); }
+}
 function zoomer(z, annoncer = true) {
   etat.zoom = Math.min(1.6, Math.max(0.7, Math.round(z * 100) / 100));
-  webFrame?.setZoomFactor(etat.zoom);
+  appliquerZoom();
   memoriser();
   if (annoncer) { bulle(`Taille de l'interface : ${Math.round(etat.zoom * 100)} %`, "chercher"); if (etat.page === "reglages") rendre(); }
 }
@@ -175,3 +184,15 @@ function majBoutonsHist() {
   $("precedent").title = r ? `Revenir à ${nomPos(r)} (bouton arrière de la souris, Alt+←)` : "Rien avant";
   $("suivant").title = s ? `Aller à ${nomPos(s)} (bouton avant de la souris, Alt+→)` : "Rien après";
 }
+
+
+// ---------- en-tête qui tient toujours dans la fenêtre ----------
+// Si tout ne tient pas (taille, zoom, long nom de rang), on retire des détails un par un au lieu de déborder.
+const SERRAGES = ["serre-1", "serre-2", "serre-3"];
+function ajusterBarre() {
+  const b = document.querySelector(".barre");
+  b.classList.remove(...SERRAGES);
+  for (const n of SERRAGES) { if (b.scrollWidth <= b.clientWidth + 1) break; b.classList.add(n); }
+}
+let minuteurTaille = null;
+window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); }); });

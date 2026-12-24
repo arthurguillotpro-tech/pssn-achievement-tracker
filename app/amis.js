@@ -197,15 +197,35 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     if (!p) throw new Error("Profil Steam introuvable");
     d.profils[steamid] = { ...d.profils[steamid], nom: p.personaname, avatar: p.avatarmedium, avatarGrand: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
     sauver();
-    const [niveau, recents] = await Promise.all([
+    const [niveau, recents, badges, objets] = await Promise.all([
       get(`${API}/IPlayerService/GetSteamLevel/v1/?key=${cfg.apiKey}&steamid=${steamid}`).then((x) => x.response?.player_level ?? null).catch(() => null),
       get(`${API}/IPlayerService/GetRecentlyPlayedGames/v1/?key=${cfg.apiKey}&steamid=${steamid}&count=4`).then((x) => x.response?.games || []).catch(() => []),
+      get(`${API}/IPlayerService/GetBadges/v1/?key=${cfg.apiKey}&steamid=${steamid}`).then((x) => badgesSteam(x.response)).catch(() => null),
+      get(`${API}/IPlayerService/GetProfileItemsEquipped/v1/?steamid=${steamid}`).then((x) => objetsSteam(x.response)).catch(() => null),
     ]);
     return {
       nom: p.personaname, avatar: p.avatarfull, url: p.profileurl, statut: p.personastate, enJeu: p.gameextrainfo || null, enJeuId: Number(p.gameid) || null,
-      cree: p.timecreated || null, vuLe: p.lastlogoff || null, prive: p.communityvisibilitystate !== 3, niveau,
+      cree: p.timecreated || null, vuLe: p.lastlogoff || null, prive: p.communityvisibilitystate !== 3, niveau, badges, objets,
       recents: recents.map((g) => ({ appid: g.appid, nom: g.name, heures2sem: Math.round((g.playtime_2weeks || 0) / 6) / 10, heures: Math.round((g.playtime_forever || 0) / 60) })),
     };
+  }
+
+  // Niveau Steam : XP gagnée dans le niveau actuel et XP qu'il reste pour le suivant.
+  function badgesSteam(r) {
+    if (!r || r.player_xp == null) return null;
+    const dansNiveau = r.player_xp - (r.player_xp_needed_current_level || 0), reste = r.player_xp_needed_to_level_up || 0;
+    return { nb: (r.badges || []).length, xp: r.player_xp, reste, avance: dansNiveau + reste > 0 ? dansNiveau / (dansNiveau + reste) : 0 };
+  }
+  // Apparence choisie sur le profil Steam : arrière-plan (image ou vidéo), cadre d'avatar, avatar animé.
+  // Les chemins renvoyés par Steam sont relatifs : deux serveurs d'images possibles, le second sert de secours.
+  const IMAGES_COMMU = ["https://cdn.akamai.steamstatic.com/steamcommunity/public/images/", "https://shared.fastly.steamstatic.com/community_assets/images/"];
+  const urls = (chemin) => (chemin ? IMAGES_COMMU.map((b) => b + chemin) : null);
+  function objetsSteam(r) {
+    if (!r) return null;
+    const f = r.profile_background || {}, c = r.avatar_frame || {}, a = r.animated_avatar || {};
+    const o = { fond: urls(f.image_large), video: urls(f.movie_webm_small || f.movie_webm), videoMp4: urls(f.movie_mp4_small || f.movie_mp4),
+      nomFond: f.item_title || f.name || null, cadre: urls(c.image_small || c.image_large), avatarAnime: urls(a.image_small || a.image_large) };
+    return Object.values(o).some(Boolean) ? o : null;
   }
 
   let minuteur = null;

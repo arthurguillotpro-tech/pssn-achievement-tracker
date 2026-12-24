@@ -38,6 +38,8 @@ function pageReglages() {
     ${ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
       `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
         `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`)}
+    ${ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), le texte, les images et les listes grandissent avec elle au lieu de laisser du vide.",
+      `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`)}
     </section><section class="groupe"><h2>Overlay en jeu</h2>
     ${ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
       `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`)}
@@ -69,11 +71,20 @@ function pageReglages() {
     ${ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 6 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages, Ctrl+molette pour zoomer.",
       touches(["↑", "↓", "Entrée", "P", "/"]))}
     </section><section class="groupe"><h2>Données</h2>
+    ${(() => { // mises à jour : où on en est, et un bouton pour vérifier tout de suite
+      const m = r.majEtat || {}, occupe = m.quoi === "cherche" || m.quoi === "telecharge";
+      const txt = !r.majPossible ? "Les mises à jour automatiques marchent dans la version installée."
+        : r.majPrete ? `Version ${esc(r.majPrete)} prête : elle s'installe quand tu fermes l'app, ou tout de suite avec le bouton.`
+        : { cherche: "Recherche en cours…", ajour: "Tu as la dernière version.", telecharge: `Téléchargement de la version ${esc(m.version || "")} : ${m.pct || 0} %`,
+            erreur: "Impossible de vérifier pour l'instant. Vérifie ta connexion internet." }[m.quoi] || "Vérifiée toute seule au lancement, puis toutes les 6 heures.";
+      return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
+        : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher une mise à jour</button>`);
+    })()}
     ${ligne("Clé API Steam", "Stockée dans config.json, sur ton PC uniquement. Ne partage jamais ce fichier.",
       r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`)}
     ${ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`)}
     ${ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `${icone("dossier", 14)} ${esc(r.dossierStats || "")}`)}
-    ${ligne("Gemmes des trophées", "Pixel art « Gems & Ores Vol 1 » de Torchlit Pixels, recoloré pour les paliers diamant, or, argent et bronze.", `${["diamant", "saphir", "or", "argent", "bronze"].map((p) => gemme(p)).join("")}`)}
+    ${ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", `${[0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")}`)}
   </section>${r.nouveautes?.length ? `<section class="groupe"><h2>Nouveautés de la version ${esc(r.version || "")}</h2>
     <ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}</div></div>`;
 }

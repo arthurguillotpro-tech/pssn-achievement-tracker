@@ -26,7 +26,7 @@ function pageAmis() {
   if (!membres.length) return entete(actions) + `<div class="vide"><strong>Aucun ami pour l'instant</strong>Choisis les membres de Passione dans ta liste d'amis Steam pour lancer le classement.</div>`;
   const moi = a.moi || {};
   const joueurs = [
-    { steamid: moi.steamid, moi: true, nom: a.profils[moi.steamid]?.nom || "Toi", avatar: a.profils[moi.steamid]?.avatar, points: moi.points || 0, rang: moi.rang?.nom, finis: moi.finis, rares: moi.rares },
+    { steamid: moi.steamid, moi: true, nom: a.profils[moi.steamid]?.nom || "Toi", avatar: a.profils[moi.steamid]?.avatar, points: moi.points || 0, rang: moi.rang?.nom, niveau: moi.rang?.niveau, finis: moi.finis, rares: moi.rares },
     ...membres.map((id) => ({ steamid: id, nom: a.profils[id]?.nom || id, avatar: a.profils[id]?.avatar, ...a.scores[id] })),
   ].sort((x, y) => (y.points || 0) - (x.points || 0));
   return entete(actions) + `
@@ -35,7 +35,7 @@ function pageAmis() {
         <h3 class="section">${icone("trophee", 15)} Classement</h3>
         ${joueurs.map((j, i) => `<div class="joueur cliquable ${j.moi ? "moi" : ""}" data-profil="${j.steamid}" title="Voir le profil de ${esc(j.nom)}">
           <span class="place chiffres">${i + 1}</span><img src="${esc(j.avatar || "")}" alt="">
-          <span class="qui"><b>${esc(j.nom)}${j.moi ? " (toi)" : ""}</b><small>${j.erreur ? esc(j.erreur === "CLE" ? "Profil privé : ses succès ne sont pas publics." : j.erreur) : j.points === undefined ? "Scores pas encore calculés" : `${esc(j.rang || "")} · ${j.finis ?? 0} jeux à 100 % · ${j.rares ?? 0} trophées saphir ou diamant`}</small></span>
+          <span class="qui"><b>${esc(j.nom)}${j.moi ? " (toi)" : ""}</b><small>${j.erreur ? esc(j.erreur === "CLE" ? "Profil privé : ses succès ne sont pas publics." : j.erreur) : j.points === undefined ? "Scores pas encore calculés" : `${j.niveau != null ? badgeRang(j.niveau, 18) : ""}${esc(j.rang || "")} · ${j.finis ?? 0} jeux à 100 % · ${j.rares ?? 0} trophées saphir ou diamant`}</small></span>
           <span class="pts chiffres">${j.points === undefined ? "–" : nombre(j.points)}<small>points</small></span></div>`).join("")}
       </div>
       <aside class="detail">
