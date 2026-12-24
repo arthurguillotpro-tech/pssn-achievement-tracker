@@ -36,11 +36,12 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "ecran", "ecranSecours", "compagnon"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
   son: cfg.son ?? true, taille: cfg.taille ?? "normal",
+  notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
 };
 const PORT_COMPAGNON = 7777;
@@ -335,9 +336,15 @@ function placerOverlay() {
 
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
 // (sauf quelques secondes après un déblocage).
+let seulToast = false, minuteurFlash = null;
 function majVisibilite() {
-  const voir = jeu && (premierPlan || FORCE) && (!masque || Date.now() < flashJusqua);
-  if (!voir) return win.hide();
+  const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua;
+  const hud = enAvant && !masque;
+  const toast = flash && (R.notifs === "partout" || (enAvant && (R.notifs !== "overlay" || !masque)));
+  // overlay masqué (F9) ou hors jeu : seule la notification apparaît, sans la liste des succès
+  if (seulToast !== (!hud && toast)) { seulToast = !hud && toast; win.webContents.send("seul-toast", seulToast); }
+  if (flash) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, flashJusqua - Date.now() + 300); }
+  if (!hud && !toast) return win.hide();
   win.showInactive();
   win.setAlwaysOnTop(true, "screen-saver");
   win.moveTop(); // certains jeux plein écran repassent devant : on reprend la première place
@@ -979,6 +986,7 @@ app.whenReady().then(async () => {
   win.setIgnoreMouseEvents(true); // les clics passent au jeu
   placerOverlay();
   win.loadFile(path.join(__dirname, "overlay.html"));
+  win.webContents.on("did-finish-load", () => { seulToast = false; majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
 
   for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
 

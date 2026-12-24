@@ -45,6 +45,8 @@ function pageReglages() {
       choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]]))}
     ${ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]]))}
     ${r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : ""}
+    ${ligne("Notifications", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau, pour les trophées de tes amis.",
+      choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]]))}
     ${ligne("Son au déblocage", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son"))}
     </section><section class="groupe"><h2>Jeux en plein écran</h2>
     ${ligne("Plein écran classique", "La plupart des jeux en plein écran passent par les optimisations plein écran de Windows : l'overlay s'affiche par-dessus sans rien régler.",

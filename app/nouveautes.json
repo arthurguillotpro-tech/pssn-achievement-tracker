@@ -3,7 +3,7 @@
     "Navigation : boutons Retour et Suivant en haut à gauche de la fenêtre, qui marchent aussi avec les boutons latéraux de la souris, Alt+← / Alt+→ et la touche Retour arrière. Le retour remet la page où tu avais défilé.",
     "Amis : quand un ami joue au même jeu que toi, chacun de ses trophées s'affiche dans ton overlay (avant, seulement les trophées rares).",
     "Amis : une alerte quand un ami finit un jeu à 100 %.",
-    "Les alertes d'amis s'affichent quelques secondes même si tu as masqué l'overlay, comme tes propres trophées."
+    "Nouveau réglage « Notifications » : avec l'overlay seulement, en jeu même quand l'overlay est masqué (la notification apparaît seule, sans la liste), ou partout, même hors jeu sur ton bureau."
   ],
   "0.9.1": [
     "Classement Passione : une alerte s'affiche dans l'overlay quand un ami te dépasse, ou quand tu passes devant lui.",

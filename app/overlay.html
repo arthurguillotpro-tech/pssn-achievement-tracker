@@ -39,6 +39,7 @@
   .flou b, .flou small, .flou img { filter: blur(5px); }
   .pied { display: flex; gap: 12px; margin-top: 9px; color: var(--texte-pale); font-size: 10.5px; text-shadow: none; }
   .pied { flex-wrap: wrap; row-gap: 5px; }
+  body.seul-toast #hud { display: none; } /* overlay masqué ou hors jeu : la notification seule */
   .pied span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .vide { color: var(--texte-doux); }
   .err { color: #ff9b9b; }
@@ -205,6 +206,7 @@ ipcRenderer.on("jeu", (_, j) => {
   }
   rendu();
 });
+ipcRenderer.on("seul-toast", (_, v) => document.body.classList.toggle("seul-toast", v));
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
 ipcRenderer.on("erreur", (_, m) => {
