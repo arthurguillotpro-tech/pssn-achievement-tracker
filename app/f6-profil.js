@@ -33,11 +33,12 @@ function pageProfil() {
   const rares = d.rares || [], tous = d.derniers || []; // préparés par le moteur, avec le vrai nom et l'icône du succès
   const vitrine = jeux.filter((g) => g.total && g.restants === 0).sort((a, b) => finiLe(b) - finiLe(a));
   const commences = jeux.filter((g) => g.faits > 0);
-  const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier];
-    return `<div class="ligne-profil" style="--p:${p.couleur}" title="${esc(x.desc || "")}">
-      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
-      <span class="qui"><b>${esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
-      <span class="pct chiffres">${pctTxt(x.pct)}</span></div>`; };
+  const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier], cache = spoil(x);
+    return `<button class="ligne-profil cliquable ${cache ? "spoil" : ""}" style="--p:${p.couleur}" title="${cache ? "Succès caché : clique pour le voir (avec avertissement)" : esc(x.desc || "Voir ce succès")}"
+      data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${id}" data-nom="${esc(x.nom || "")}">
+      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${icone("trophee", 18)}</span>`}
+      <span class="qui"><b>${cache ? "Succès caché" : esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
+      <span class="pct chiffres">${pctTxt(x.pct)}</span></button>`; };
   return `<div class="profil">
     ${bande}
     <section class="profil-hero ${o?.fond || o?.video ? "avec-fond" : ""}" style="--avatar:url('${esc(pr[id]?.avatar || i.avatar || "")}')">

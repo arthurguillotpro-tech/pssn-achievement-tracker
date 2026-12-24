@@ -13,9 +13,11 @@ function ligneSucces(s) {
 function detailSucces(s) {
   if (estFlou(s)) return `
     <span class="icone-succes" style="filter:blur(6px)"><img src="${esc(s.icongray)}"></span>
+    <div class="trophee-detail alerte-spoil">${icone("alerte", 14)} Attention, risque de spoil</div>
     <h2 class="large">Succès caché</h2>
-    <p class="desc">Steam le garde secret pour éviter de gâcher la surprise. Révèle-le si tu veux savoir quoi faire.</p>
-    <div class="actions"><button class="bouton second" data-reveler="${esc(s.id)}">${icone("oeil", 15)} Révéler ce succès</button></div>`;
+    <p class="desc">Steam le garde secret : son nom et sa description peuvent dévoiler une partie de l'histoire ou une surprise du jeu. Tu veux le voir quand même ?</p>
+    <div class="actions"><button class="bouton" data-reveler="${esc(s.id)}">${icone("oeil", 15)} Voir quand même</button>
+      ${hist.avant.length ? `<button class="bouton second" data-revenir>${icone("retour", 15)} Revenir</button>` : ""}</div>`;
   const p = PALIERS[s.palier] || PALIERS.bronze;
   const pr = s.progres;
   return `
@@ -31,7 +33,7 @@ function detailSucces(s) {
     ${pr && !s.fait ? `<div class="bloc"><p>Compteur : <b class="chiffres">${nombre(pr.actuel)} / ${nombre(pr.max)}</b>, encore ${nombre(pr.max - pr.actuel)}${pr.session ? ` · <span class="session">+${nombre(pr.session)} pendant cette session</span>` : ""}</p>
       <div class="jauge progres"><i style="width:${(pr.actuel / pr.max) * 100}%"></i></div></div>` : ""}
     <div class="bloc" style="--p:${p.couleur}"><p>${esc(phraseRarete(s, seuil()))}.</p><div class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></div></div>
-    ${s.aide ? `<div class="bloc astuce"><h3>Astuce</h3><p>${esc(s.aide)}</p></div>` : ""}
+    ${s.aide ? `<div class="bloc astuce"><h3>Astuce</h3><p>${touchesDansTexte(esc(s.aide), etat.reglages.manette)}</p></div>` : ""}
     <div class="actions">
       <button class="bouton" data-lien="video">${icone("lecture", 15)} Regarder la soluce sur YouTube</button>
       <div class="duo"><button class="bouton second" data-lien="guide">${icone("lien", 14)} Guide écrit</button>

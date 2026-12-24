@@ -31,5 +31,5 @@ npm install
 npm run installateur        # dist/PSSN-Achievement-Tracker-Setup-x.y.z.exe + latest.yml
 ```
 
-Crédits : police Mona Sans (licence OFL), icônes Lucide (licence ISC), badges de rang « Rank Badges ».
+Crédits : police Mona Sans (licence OFL), icônes Lucide (licence ISC), badges de rang « Rank Badges », icônes des touches « Input Prompts » de Kenney (CC0).
 Données de jeu fournies par l'API Web de Steam. Projet non affilié à Valve.

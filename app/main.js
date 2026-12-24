@@ -36,11 +36,12 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "ecran", "ecranSecours", "compagnon"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
   son: cfg.son ?? true, taille: cfg.taille ?? "normal",
+  manette: cfg.manette ?? "xbox", // icônes des touches dans les astuces des guides
   notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
 };
@@ -796,7 +797,7 @@ async function detaillerSucces(steamid, liste) {
     if (!s) return x;
     pris.add(`${x.appid}:${s.apiname}`);
     const d = defs.find((def) => def.internal_name === s.apiname);
-    return { ...x, nom: d?.localized_name || s.name || x.nom, desc: d?.localized_desc || s.description || "", icone: d?.icon ? `${ICONES_SUCCES}${x.appid}/${d.icon}` : null };
+    return { ...x, id: s.apiname, cache: !!d?.hidden, nom: d?.localized_name || s.name || x.nom, desc: d?.localized_desc || s.description || "", icone: d?.icon ? `${ICONES_SUCCES}${x.appid}/${d.icon}` : null };
   });
 }
 

@@ -4,6 +4,9 @@
     "Profil : l'anneau du niveau Steam montre l'XP gagnée vers le niveau suivant (le détail apparaît au survol), avec le nombre de badges.",
     "Rangs : chaque rang a maintenant son badge, de Recrue à Légende (en haut de la fenêtre, sur les profils, dans le classement des amis et dans l'alerte de nouveau rang).",
     "Les gemmes des paliers (bronze à diamant) sont retirées en attendant de meilleures icônes ; la couleur du palier reste partout.",
+    "Astuces des guides : les combinaisons de touches s'affichent avec les icônes de ta manette (Xbox ou PlayStation, au choix dans Réglages) ou du clavier et de la souris.",
+    "Navigation : clique sur un succès dans un profil ou dans l'activité de tes amis pour ouvrir son jeu, directement sur ce succès (le nom de l'ami ouvre toujours son profil).",
+    "Anti-spoil : un succès caché que tu n'as pas encore eu reste flouté partout (profils, activité, succès de tes amis) et demande confirmation avant de s'afficher.",
     "Fenêtre en grand : le texte, les images et les listes grandissent avec la fenêtre au lieu de laisser du vide (réglage « S'adapter à la fenêtre » dans Réglages).",
     "En-tête corrigé : à certaines largeurs, la fenêtre glissait vers la gauche et coupait les flèches et le titre. L'en-tête s'adapte maintenant tout seul.",
     "Réglages : la version installée, l'état de la mise à jour (recherche, téléchargement, prête) et un bouton « Rechercher une mise à jour »."

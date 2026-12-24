@@ -22,7 +22,13 @@ const $ = (id) => document.getElementById(id);
 const jeuAffiche = () => etat.vu || etat.courant;
 const seuil = () => etat.reglages.seuil;
 const correspond = (txt) => !etat.recherche || txt.toLowerCase().includes(etat.recherche.toLowerCase());
-const estFlou = (s) => s.cache && !s.fait && !etat.revele && !etat.reveles.has(s.id);
+// Tes propres déblocages (bibliothèque analysée) : un succès caché que tu as déjà eu ne peut plus rien te gâcher.
+const jaiDebloque = (appid, nom) => !!nom && (etat.biblio?.jeux || []).some((g) => g.appid === appid && (g.deblocages || []).some((d) => d[2] === nom));
+// Succès caché flouté : pas encore eu (chez toi), ou vu chez un ami alors que toi tu ne l'as pas.
+const estFlou = (s) => s.cache && !etat.revele && !etat.reveles.has(s.id)
+  && (!s.fait || (!!jeuAffiche()?.de && !jaiDebloque(jeuAffiche().appid, s.nom)));
+// Même règle pour un succès affiché hors de sa page (profil, activité des amis).
+const spoil = (x) => !!x.cache && !etat.revele && !jaiDebloque(x.appid, x.nom);
 const nb = (n, mot) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
 const dateFr = (ts) => new Date(ts * 1000).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 

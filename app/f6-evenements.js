@@ -28,6 +28,12 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if ((el = t("[data-profil]")) && el.dataset.profil) return ouvrirProfil(el.dataset.profil);
+  if ((el = t("[data-voir-succes]"))) { // un succès vu sur un profil ou dans l'activité : on ouvre son jeu, sur ce succès
+    const appid = Number(el.dataset.appid), de = el.dataset.de;
+    etat.succesVise = { appid, id: el.dataset.voirSucces, nom: el.dataset.nom };
+    etat.chargement = appid; rendre();
+    return ipcRenderer.send("voir-jeu", { appid, steamid: de === moiId() ? undefined : de });
+  }
   if ((el = t("[data-voir-jeu]"))) {
     const id = Number(el.dataset.voirJeu), de = el.dataset.de;
     etat.chargement = id; rendre();
@@ -45,7 +51,8 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
   if ((el = t("[data-filtre]"))) { etat.filtreSucces = el.dataset.filtre; return rendre(); }
   if ((el = t("[data-filtre-biblio]"))) { etat.filtreBiblio = el.dataset.filtreBiblio; return rendre(); }
-  if ((el = t("[data-succes]"))) { if (el.classList.contains("flou")) etat.reveles.add(el.dataset.succes); etat.choix = el.dataset.succes; return rendre(); }
+  if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
+  if (t("[data-revenir]")) return naviguer(-1);
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
   if ((el = t("[data-lien]"))) return ouvrirSoluce(el.dataset.lien);
   if ((el = t("[data-jeu]"))) { etat.choixJeu = Number(el.dataset.jeu); return rendre(); }
@@ -171,6 +178,12 @@ ipcRenderer.on("jeu-vu", (_, j) => {
   // jeu d'un ami ou jeu fini : on ouvre sur les succès débloqués (avec leurs dates) plutôt que sur une liste « À faire » vide
   const filtre = j && (j.de || j.succes.every((s) => s.fait)) ? "faits" : "afaire";
   if (!memeJeu) Object.assign(etat, { page: "succes", filtreSucces: filtre, choix: null, recherche: "" });
+  const v = etat.succesVise;
+  if (j && v?.appid === j.appid) { // ouvert depuis un profil ou l'activité : ce succès-là, sélectionné (flouté s'il peut spoiler)
+    etat.succesVise = null;
+    const s = j.succes.find((x) => (v.id && x.id === v.id) || x.nom === v.nom || x.nomEn === v.nom);
+    if (s) Object.assign(etat, { filtreSucces: s.fait ? "faits" : "tous", choix: s.id });
+  }
   rendre();
 });
 ipcRenderer.on("biblio", (_, b) => { etat.biblio = b; etat.analyse = null; rendre(); });

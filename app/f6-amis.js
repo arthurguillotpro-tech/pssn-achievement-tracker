@@ -40,9 +40,11 @@ function pageAmis() {
       </div>
       <aside class="detail">
         <h3 class="section" style="margin-top:0">Activité de tes amis</h3>
-        ${(etat.activite || a.fil || []).map((e) => { const palier = e.palier || palierDuPct(e.pct), p = PALIERS[palier]; return `<div class="evenement cliquable" style="--p:${p.couleur}" data-profil="${e.steamid}" title="${esc(e.desc || "")}">
+        ${(etat.activite || a.fil || []).map((e) => { const palier = e.palier || palierDuPct(e.pct), p = PALIERS[palier], cache = spoil({ ...e, nom: e.succes });
+          return `<div class="evenement cliquable ${cache ? "spoil" : ""}" style="--p:${p.couleur}" title="${cache ? "Succès caché : clique pour le voir (avec avertissement)" : esc(e.desc || "Voir ce succès")}"
+            data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
           ${e.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(e.icone)}" loading="lazy"></span>` : `<img src="${esc(e.avatar || "")}" alt="">`}
-          <span><b>${esc(e.nom)}</b> a eu <b style="color:${p.couleur}">${esc(e.succes || `un trophée ${p.article}`)}</b>
+          <span><b class="lien-profil" data-profil="${e.steamid}" title="Voir le profil de ${esc(e.nom)}">${esc(e.nom)}</b> a eu <b style="color:${p.couleur}">${cache ? "un succès caché" : esc(e.succes || `un trophée ${p.article}`)}</b>
           <small>${esc(e.jeu)} · ${ilYa(e.quand)}</small></span></div>`; }).join("") ||
           `<p class="desc">${etat.activite ? "Aucun succès chez tes amis ces 14 derniers jours." : "Chargement de l'activité…"} Les nouveaux succès sont vérifiés toutes les 5 minutes ; les rares s'affichent aussi dans l'overlay.</p>`}
       </aside>

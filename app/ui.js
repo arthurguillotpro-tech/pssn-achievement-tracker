@@ -144,3 +144,36 @@ function enHex(h, s, l) {
   const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return "#" + [r, g, b].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
 }
+
+
+// ---------- touches dans les astuces des guides ----------
+// Dans un texte d'aide, [A], [LB+RB], [Carré], [Touche E], [Clic droit]… deviennent les icônes des touches.
+// Manette : écrit à la façon Xbox ou PlayStation, affiché selon la manette choisie dans les Réglages. Icônes « Input Prompts » de Kenney (CC0).
+const ALIAS_TOUCHES = {
+  CROIX: "A", ROND: "B", CERCLE: "B", CARRE: "X", TRIANGLE: "Y", L1: "LB", R1: "RB", L2: "LT", R2: "RT", L3: "LS", R3: "RS",
+  OPTIONS: "MENU", START: "MENU", SELECT: "VUE", SHARE: "VUE", CREATE: "VUE", BACK: "VUE",
+  STICKGAUCHE: "STICKG", JOYSTICKGAUCHE: "STICKG", STICKDROIT: "STICKD", JOYSTICKDROIT: "STICKD",
+  CROIXHAUT: "HAUT", CROIXBAS: "BAS", CROIXGAUCHE: "GAUCHE", CROIXDROITE: "DROITE",
+};
+const MANETTE = new Set(["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "LS", "RS", "STICKG", "STICKD", "HAUT", "BAS", "GAUCHE", "DROITE", "MENU", "VUE"]);
+const CLAVIER = new Set([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].concat(Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  ["ESPACE", "MAJ", "CTRL", "ALT", "TAB", "ENTREE", "ECHAP", "FLECHEHAUT", "FLECHEBAS", "FLECHEGAUCHE", "FLECHEDROITE", "CLICG", "CLICD", "MOLETTE", "SOURIS"]));
+const ALIAS_CLAVIER = { CLICGAUCHE: "CLICG", CLICDROIT: "CLICD", SHIFT: "MAJ", ENTER: "ENTREE", ESC: "ECHAP", SPACE: "ESPACE", ESCAPE: "ECHAP" };
+const NOMS_PS = { A: "Croix", B: "Rond", X: "Carré", Y: "Triangle", LB: "L1", RB: "R1", LT: "L2", RT: "R2", LS: "L3", RS: "R3", MENU: "Options", VUE: "Créer" };
+const normTouche = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[\s_-]+/g, "");
+function iconeTouche(brut, manette) {
+  let t = normTouche(brut), clavier = false;
+  if (t.startsWith("TOUCHE")) { t = t.slice(6); clavier = true; }
+  t = ALIAS_CLAVIER[t] || t;
+  if (clavier || (CLAVIER.has(t) && !MANETTE.has(ALIAS_TOUCHES[t] || t))) return CLAVIER.has(t) ? ["clavier", t, brut.replace(/^touche\s*/i, "")] : null;
+  t = ALIAS_TOUCHES[t] || t;
+  if (!MANETTE.has(t)) return null;
+  return [manette, t, manette === "playstation" ? NOMS_PS[t] || brut : brut];
+}
+function touchesDansTexte(html, manette = "xbox") {
+  return html.replace(/\[([^\[\]]{1,40})\]/g, (tout, dedans) => {
+    const icones = dedans.split("+").map((p) => iconeTouche(p.trim(), manette));
+    if (icones.some((x) => !x)) return tout; // pas une touche connue : le texte reste tel quel
+    return `<span class="combo">${icones.map(([dossier, t, nom]) => `<img class="touche-img" src="touches/${dossier}/${t}.png" alt="${nom}" title="${nom}">`).join(`<span class="plus">+</span>`)}</span>`;
+  });
+}
