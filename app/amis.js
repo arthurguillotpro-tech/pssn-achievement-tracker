@@ -16,7 +16,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   delete d.duels; // fonction retirée
   const sauver = () => fs.writeFileSync(FICHIER, JSON.stringify(d));
   const get = async (url) => {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // Steam qui ne répond pas ne doit pas bloquer la surveillance
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Profil ou liste d'amis privé" : `Steam a répondu ${r.status}`);
     return r.json();
   };

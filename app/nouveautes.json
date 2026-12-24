@@ -1,6 +1,10 @@
 {
   "0.9.4": [
-    "Nouvelles gemmes de palier en pixel art : bronze, argent, or, saphir et diamant, partout où un trophée est affiché (et elles brillent dans les notifications)."
+    "Nouvelles gemmes de palier en pixel art : bronze, argent, or, saphir et diamant, partout où un trophée est affiché (et elles brillent dans les notifications).",
+    "Badge de rang en haut de la fenêtre : sans cadre autour.",
+    "Anti-spoil : l'alerte d'un ami qui débloque un succès caché que tu n'as pas encore n'en dit plus le nom.",
+    "Fiabilité : si Steam ne répond plus, l'app abandonne la requête au bout de 20 secondes au lieu de rester bloquée (analyse et mise à jour des scores comprises).",
+    "Sécurité : les fenêtres de l'app ne peuvent plus afficher une page web ni charger un script venu d'ailleurs ; un lien s'ouvre toujours dans ton navigateur."
   ],
   "0.9.3": [
     "Profil : ton profil et celui de tes amis reprennent leur apparence Steam : arrière-plan (animé s'il l'est sur Steam), cadre d'avatar et avatar animé.",

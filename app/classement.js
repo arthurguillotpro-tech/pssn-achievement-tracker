@@ -25,7 +25,7 @@ function resume(succes, pourcents) {
 }
 
 async function get(url) {
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // sinon une requête bloquée fige l'analyse (et son verrou)
   if (r.status === 403 || r.status === 401) throw new Error("CLE");
   if (r.status === 429) throw new Error("Steam limite les requêtes (429). Réessaie dans quelques minutes.");
   if (!r.ok) return null; // jeu sans succès, stats privées, etc.

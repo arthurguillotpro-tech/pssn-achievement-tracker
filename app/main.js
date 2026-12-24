@@ -68,7 +68,7 @@ try { exceptions = new Set(JSON.parse(fs.readFileSync(FICHIER_EXCEPTIONS, "utf8"
 chargerBiblio();
 
 async function get(url) {
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`Steam a répondu ${r.status}`);
   return r.json();
 }
@@ -975,6 +975,22 @@ function installerMaj() {
 ipcMain.on("maj-installer", installerMaj);
 ipcMain.on("maj-verifier", () => verifierMaj?.());
 
+// Succès caché d'un ami que tu n'as pas encore : l'alerte n'en donne pas le nom (pas de spoil).
+async function masquerSpoil(evt) {
+  const def = (await defsJeu(evt.appid)).find((x) => x.internal_name === evt.id);
+  if (!def?.hidden) return evt;
+  const g = (biblio || []).find((x) => x.appid === evt.appid);
+  const aMoi = jeu?.id === evt.appid ? jeu.succes.some((s) => s.id === evt.id && s.fait) : (g?.deblocages || []).some((x) => x[2] === evt.succes);
+  return aMoi ? evt : { ...evt, succes: "Un succès caché", cache: true };
+}
+
+// Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
+// Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
+app.on("web-contents-created", (_, wc) => {
+  wc.on("will-navigate", (e, url) => { if (!url.startsWith("file://")) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+});
+
 app.on("second-instance", () => ouvrirPage()); // double-clic sur le raccourci alors que l'app tourne déjà
 if (process.platform === "win32") app.setAppUserModelId("Passione.PSSNAchievementTracker");
 
@@ -1013,7 +1029,8 @@ app.whenReady().then(async () => {
   tray.on("click", basculerDetails);
   menuTray();
   // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
-  const envoyerAmis = (canal, donnee) => {
+  const envoyerAmis = async (canal, donnee) => {
+    if (canal === "ami-rare" && donnee.id && !donnee.platine) donnee = await masquerSpoil(donnee).catch(() => donnee);
     envoyer(canal, donnee);
     if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now() + 9000); majVisibilite(); }
   };
