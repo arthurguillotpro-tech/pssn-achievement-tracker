@@ -7,6 +7,15 @@ function icone(nom, taille = 16) {
 }
 
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
+// Image de Steam qui ne charge pas : ce qu'on fait à la place (data-secours). Jamais de code dans le HTML : la page l'interdit (voir la CSP).
+function secourir(i) {
+  const s = i.dataset.secours;
+  if (s === "retirer") i.remove();
+  else if (s === "voisin") { i.hidden = true; if (i.nextElementSibling) i.nextElementSibling.hidden = false; }
+  else if (s === "parent") i.parentNode?.classList.add("sans-image");
+  else if (s === "suivante") imageSuivante(i);
+  else i.style.visibility = "hidden";
+}
 const pctTxt = (p) => (p == null ? "?" : p.toFixed(1).replace(".", ",") + " %");
 const estRare = (s, seuil = 5) => s.pct != null && s.pct < seuil;
 
@@ -212,8 +221,10 @@ const TOUCHES_BASE = { details: "F6", overlay: "F9", reveler: "F10", rares: "F4"
 // Battement des effets : toutes les 4 s, body.eclat pendant 2,6 s (voir theme.css). Rien si la fenêtre est cachée, si F6 n'est pas
 // au premier plan, en animations réduites, ou s'il n'y a rien à animer : entre deux battements, l'app ne redessine plus rien.
 const VIVANTS = ".badge-rang.reflet:not(.survol), .gemme.anime, .stats .gemme, .avatar-ami .pastille, .point:not(.off), .s-jeu .pastille, .brille";
+let dernierGeste = Date.now(); // F6 laissée ouverte sans y toucher : après une minute, les effets s'arrêtent et la fenêtre ne redessine plus rien
+if (typeof document !== "undefined") for (const ev of ["pointermove", "keydown", "wheel"]) document.addEventListener(ev, () => { dernierGeste = Date.now(); }, { passive: true, capture: true });
 function battement(toujours = false) {
-  if (document.hidden || (!toujours && !document.hasFocus()) || document.body.classList.contains("peu-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (document.hidden || (!toujours && (!document.hasFocus() || Date.now() - dernierGeste > 60000)) || document.body.classList.contains("peu-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (!document.querySelector(VIVANTS)) return;
   battement.n = (battement.n || 0) + 1; document.body.classList.toggle("eclat-long", battement.n % 2 === 1); // un battement sur deux : effets toutes les 8 s
   document.body.classList.add("eclat");
@@ -223,8 +234,8 @@ if (typeof window === "undefined" && typeof module === "object") module.exports 
 
 // Erreurs de la fenêtre : transmises au moteur, qui les note et, si la personne est d'accord, les envoie (rapports.js).
 (() => {
-  if (typeof window === "undefined" || !window.require) return;
-  const { ipcRenderer: ipc } = window.require("electron"), ou = /overlay/.test(location.pathname) ? "overlay" : "fenêtre F6";
+  if (typeof window === "undefined" || !window.pont) return;
+  const ipc = window.pont, ou = /overlay/.test(location.pathname) ? "overlay" : "fenêtre F6";
   const dire = (e) => { if (e) ipc.send("erreur-fenetre", { name: e.name, message: e.message || String(e), stack: String(e.stack || "").slice(0, 6000), ou }); };
   window.addEventListener("error", (e) => { if (e.error || e.message) dire(e.error || { message: e.message }); }); // une image absente n'arrive pas ici
   window.addEventListener("unhandledrejection", (e) => dire(e.reason));

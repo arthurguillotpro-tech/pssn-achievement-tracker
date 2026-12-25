@@ -1,4 +1,10 @@
 {
+  "1.3.2": [
+    "Sécurité : les fenêtres de l'app sont maintenant isolées de ton PC. Même un texte piégé reçu d'internet ne pourrait rien y faire.",
+    "Un faux succès annoncé au nom d'un ami disparaît tout seul si Steam ne le confirme pas, et personne ne peut noyer ton écran de notifications.",
+    "Plus fluide avec beaucoup de jeux, et l'app se repose quand tu la laisses ouverte sans y toucher.",
+    "Écran compagnon et fenêtre OBS : les nouveaux badges de rang s'affichent."
+  ],
   "1.3.1": [
     "Bilan : la page ne plante plus quand tu ouvres une année sans trophée or, saphir ou diamant.",
     "Accueil : « Tes derniers trophées » montre bien tous tes trophées, bronze et argent compris, avec leur icône."

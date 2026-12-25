@@ -1,6 +1,6 @@
 // État de la fenêtre F6, filtres et petites fonctions communes.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
-const { ipcRenderer, webFrame } = require("electron"); // presse-papiers : par le moteur (plus disponible dans la fenêtre depuis Electron 40)
+const ipcRenderer = window.pont; // voir pont.js
 
 // Page et filtres retrouvés à la prochaine ouverture.
 // gardés par le moteur dans donnees/interface.json (plus sûr que le stockage du navigateur si l'app est coupée net)

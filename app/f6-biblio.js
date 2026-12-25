@@ -28,7 +28,7 @@ function pageBiblio() {
         menu("tri", `${icone("trier", 14)}<span class="lib">${TRIS_BIBLIO[etat.triBiblio][0]}</span>`, `<h3>Trier par</h3>` + Object.entries(TRIS_BIBLIO).map(([k, [nom]]) => choixMenu(`data-tri-biblio="${k}"`, nom, { actif: etat.triBiblio === k })).join(""), { titre: "Trier les jeux" }))}
       <div class="grille ${vitrine ? "vitrine" : ""}">${liste.map((x) => `
         <button class="capsule ${x.restants === 0 ? "fini" : ""} ${x.appid === etat.choixJeu ? "choisi" : ""}" data-jeu="${x.appid}" title="${esc(x.nom)}">
-          <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" onerror="this.remove()">
+          <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" data-secours="retirer">
             ${x.suspect ? `<span class="suspect" title="Ne compte pas : déblocages suspects">${icone("alerte", 14)}</span>` : ""}
             ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)}<span class="lib">Jeu du mois</span></span>` : ""}</span>
           <span class="titre-jeu">${esc(x.nom)}</span>
@@ -36,7 +36,7 @@ function pageBiblio() {
             : `<span class="bas"><span class="jauge ${x.restants === 0 ? "or" : "progres"}"><i style="width:${x.pct}%"></i></span><span class="chiffres">${Math.floor(x.pct)} %</span></span>`}
         </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div></div>
       <aside class="detail jeu">${g ? `
-        <img class="entete-jeu" src="${esc(g.images?.header || art(g.appid, "header.jpg"))}" onerror="this.remove()">
+        <img class="entete-jeu" src="${esc(g.images?.header || art(g.appid, "header.jpg"))}" data-secours="retirer">
         <h2 class="large">${esc(g.nom)}</h2>
         <p class="desc">${g.restants ? `Il te reste ${nb(g.restants, "succès").replace("succèss", "succès")} sur ${g.total}${g.raresRestants ? `, dont ${g.raresRestants} rare${g.raresRestants > 1 ? "s" : ""}` : ""}.` : `Terminé à 100 %${finiLe(g) ? " le " + dateFr(finiLe(g)) : ""}.`} Tu y as joué ${nb(g.heures || 0, "heure")}.</p>
         ${!g.restants && debutChasse(g) ? `<p class="chrono-chasse">${icone("chrono", 14)} Du premier au dernier succès : <b>${dureeChasse(finiLe(g) - debutChasse(g)).replace(/^en /, "")}</b></p>` : ""}

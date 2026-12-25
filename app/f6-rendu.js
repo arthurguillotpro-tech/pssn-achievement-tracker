@@ -30,15 +30,16 @@ function memeNoeud(a, b) {
 function accorder(a, b) {
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
   if (a.nodeName === "VIDEO" || a.dataset.origine) return;
+  if (a.nodeName !== "INPUT" && cleNoeud(a) && a.isEqualNode(b)) return; // un jeu, un succès ou un ami inchangé : comparé d'un coup par le navigateur
   if (imagesAbsentes.has(a)) { aRemasquer.push(a); return; }
-  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === "style" && a.cadree)) a.removeAttribute(name); // tailles posées par cadrerGrille() : gardées
   for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
   if (a.nodeName === "INPUT" && b.hasAttribute("value") && a !== document.activeElement && a.value !== b.getAttribute("value")) a.value = b.getAttribute("value");
   accorderEnfants(a, b);
 }
 function accorderEnfants(a, b) {
   const libres = [...a.childNodes], parCle = new Map();
-  const voulus = [...b.childNodes].filter((v) => !(v.nodeName === "IMG" && adressesAbsentes.has(v.getAttribute("src")) && v.getAttribute("onerror") === "this.remove()"));
+  const voulus = [...b.childNodes].filter((v) => !(v.nodeName === "IMG" && adressesAbsentes.has(v.getAttribute("src")) && v.dataset.secours === "retirer"));
   for (const n of libres) { const c = cleNoeud(n); if (c) (parCle.get(c) || parCle.set(c, []).get(c)).push(n); }
   const pris = new Set();
   let i = 0;
@@ -60,10 +61,10 @@ let aRemasquer = [];
 function poser(el, html) {
   moule.innerHTML = html; aRemasquer = [];
   accorderEnfants(el, moule.content);
-  for (const i of aRemasquer) if (i.isConnected) { if (i.onerror) i.onerror(); else i.style.visibility = "hidden"; } // le nom à la place du logo, etc.
+  for (const i of aRemasquer) if (i.isConnected) secourir(i); // le nom à la place du logo, etc.
 }
 
-let aRendre = false;
+let aRendre = false, dernierContenu = "";
 document.addEventListener("visibilitychange", () => { if (!document.hidden && aRendre) rendre(); });
 let derniereTeinte = "";
 
@@ -77,12 +78,11 @@ function rendre() {
   const j = jeuAffiche();
   const teinte = JSON.stringify([etat.reglages.palette || "auto", j?.couleurs]);
   if (teinte !== derniereTeinte) { derniereTeinte = teinte; appliquerTheme(etat.reglages.palette || "auto", j?.couleurs); } // Auto : couleurs du jeu affiché
-  // Fond d'ambiance : petite image préparée par le moteur (flou quasi gratuit) ; à défaut, la grande image floutée.
-  const fondArt = j ? j.fond || j.images?.hero || art(j.appid, "library_hero.jpg") : "";
+  // Fond d'ambiance : petite image déjà floutée par le moteur (elle arrive juste après le jeu).
+  const fondArt = j?.fond || "";
   if ($("ambiance").dataset.art !== fondArt) {
     $("ambiance").dataset.art = fondArt;
     $("ambiance").style.setProperty("--art", fondArt ? `url('${fondArt}')` : "none");
-    $("ambiance").classList.toggle("leger", !!j?.fond);
   }
   poser($("menu"), Object.entries(PAGES).map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join(""));
   // champ de saisie en cours (recherche, ami, réglage) : il garde le curseur même si une mise à jour en direct redessine la page
@@ -101,7 +101,8 @@ function rendre() {
   // d'un profil à l'autre : la liste des membres reste en place, seul le profil change et repart du haut
   const autreProfil = nouvellePage && etat.page === "profil" && !!$("page").querySelector(".profil-page");
   if (nouvellePage) adressesAbsentes.clear();
-  if (nouvellePage && !autreProfil) $("page").innerHTML = contenu; else poser($("page"), contenu);
+  if (nouvellePage && !autreProfil) $("page").innerHTML = contenu; else if (contenu !== dernierContenu) poser($("page"), contenu); // rien de neuf à afficher : on ne touche à rien
+  dernierContenu = contenu;
   if (autreProfil) { derniereEntree = cleEntree; const p = $("page").querySelector(".profil"); p.scrollTop = 0; rejouer(p, "entre"); }
   else if (nouvellePage) { derniereEntree = cleEntree; $("page").classList.remove("entre", "recule", "avance"); rejouer($("page"), sensArrivee < 0 ? "recule" : sensArrivee > 0 ? "avance" : "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
@@ -160,7 +161,7 @@ const facteurFenetre = () => (etat.zoomAuto ? Math.min(1.35, Math.max(1, window.
 let zoomApplique = 0;
 function appliquerZoom() {
   const z = Math.round(etat.zoom * facteurFenetre() * 100) / 100;
-  if (z !== zoomApplique) { zoomApplique = z; webFrame?.setZoomFactor(z); }
+  if (z !== zoomApplique) { zoomApplique = z; ipcRenderer.zoom(z); }
 }
 function zoomer(z, annoncer = true) {
   etat.zoom = Math.min(1.6, Math.max(0.7, Math.round(z * 100) / 100));
@@ -288,6 +289,7 @@ const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 46, barre: 11, minAffiche
 function cadrerGrille() {
   const c = document.querySelector(".biblio-colonnes"), g = c?.querySelector(".grille");
   if (!g || !g.clientHeight) return;
+  c.cadree = g.cadree = true;
   const ecart = parseFloat(getComputedStyle(c).columnGap) || 16;
   const haut = (n) => (g.clientHeight - 2 * GRILLE.pad - (n - 1) * GRILLE.ecartY) / n - GRILLE.bas; // hauteur d'affiche pour n rangées entières
   const rangs = haut(2) >= GRILLE.minAffiche ? 2 : 1; // petite fenêtre : une rangée de grandes affiches plutôt que deux de timbres

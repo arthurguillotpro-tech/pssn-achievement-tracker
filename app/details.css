@@ -6,8 +6,7 @@ body { height: 100vh; background: var(--nuit); overflow: clip; font-size: 13.5px
 .ambiance { position: fixed; inset: -80px; z-index: -1; pointer-events: none; background:
     radial-gradient(ellipse 60% 50% at 85% 0%, color-mix(in srgb, var(--accent2) 22%, transparent), transparent),
     radial-gradient(ellipse 70% 60% at 0% 100%, color-mix(in srgb, var(--bleu) 16%, transparent), transparent), var(--nuit); }
-.ambiance::before { content: ""; position: absolute; inset: 0; background: var(--art, none) center 30% / cover no-repeat; filter: blur(70px) saturate(1.4); opacity: .42; will-change: transform; }
-.ambiance.leger::before { filter: blur(14px) saturate(1.4); } /* image déjà minuscule : un petit flou suffit, bien moins coûteux */
+.ambiance::before { content: ""; position: absolute; inset: 0; background: var(--art, none) center 30% / cover no-repeat; opacity: .42; } /* image déjà floutée par le moteur (couleurs.js) */
 .ambiance::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nuit) 70%, transparent) 70%); }
 .app { height: 100%; overflow: clip; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 button { font: inherit; color: inherit; }

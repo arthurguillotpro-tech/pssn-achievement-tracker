@@ -167,6 +167,9 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   // Nouveaux succès d'un ami sur un jeu, lus chez Steam : ajoutés au fil, points et alertes.
   async function verifierJeu(id, appid, nomJeu) {
     const { jeu, succes } = await succesDe(id, appid);
+    // annoncé par le relais il y a plus de 20 minutes et toujours pas chez Steam : c'était faux, il disparaît du fil
+    const faux = (e) => e.relais && e.steamid === id && e.appid === appid && (Date.now() / 1000 - (e.recu ?? e.quand)) > 1200 && succes.length && !succes.some((s) => s.apiname === e.id && s.achieved);
+    if (d.fil.some(faux)) { d.fil = d.fil.filter((e) => !faux(e)); journal(`${nomDe(id)} : succès annoncés mais inconnus de Steam, retirés`); }
     const vus = (d.vus[id] ||= {});
     const dernier = vus[appid];
     // première fois : on ne relaie que les 2 derniers jours (sans alerte ni points en plus, déjà comptés par l'analyse)
@@ -199,12 +202,18 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
 
   // Succès annoncés par l'app d'un ami lui-même : alerte en quelques secondes, sans attendre Steam.
   // Le canal est public : ces succès restent « à confirmer » (aucun point) jusqu'à ce que Steam les montre (voir verifierJeu).
+  // 30 succès annoncés par ami et par quart d'heure au plus : personne ne peut noyer ton écran en se faisant passer pour lui
+  // (au-delà, la vérification par Steam toutes les 5 minutes prend le relais).
+  const annonces = {};
   function relayer(id, nomJeu, liste, fini) {
     if (!d.membres.includes(id) || !liste.length) return;
+    const recentes = (annonces[id] || []).filter((t) => Date.now() - t < 15 * 60000);
+    liste = liste.filter((u) => !dejaDansFil(id, u.appid, u.id)).slice(0, Math.max(0, 30 - recentes.length));
+    annonces[id] = [...recentes, ...liste.map(() => Date.now())];
     const neufs = [];
     for (const u of liste) {
       if (dejaDansFil(id, u.appid, u.id)) continue;
-      const evt = { ...u, steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeu: nomJeu, palier: palierDe(u.pct), relais: true };
+      const evt = { ...u, steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeu: nomJeu, palier: palierDe(u.pct), relais: true, recu: Math.floor(Date.now() / 1000) };
       d.fil.unshift(evt); neufs.push(evt);
     }
     if (!neufs.length) return;
@@ -223,6 +232,11 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   async function surveiller() {
     for (const id of d.membres) {
       const p = presence[id];
+      // succès annoncés par le relais et pas encore confirmés : on demande à Steam, même si l'ami ne joue plus à ce jeu
+      const douteux = (e) => e.relais && e.steamid === id && Date.now() / 1000 - (e.recu ?? e.quand) > 1200;
+      for (const appid of new Set(d.fil.filter(douteux).map((e) => e.appid))) {
+        try { await verifierJeu(id, appid); } catch (e) { if (/400/.test(e.message)) d.fil = d.fil.filter((x) => !(douteux(x) && x.appid === appid)); } // 400 : ce jeu n'a pas de succès, l'annonce était fausse
+      }
       // (un ami en mode Invisible paraît hors ligne : il est quand même revérifié toutes les 30 minutes)
       if (dernierPassage[id] && Date.now() - dernierPassage[id] < 30 * 60000 && p && !p.statut && !p.jeu && p.vu && p.vu * 1000 < dernierPassage[id]) continue;
       try {

@@ -69,7 +69,7 @@ function contenuProfil() {
   const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier];
     return `<button class="ligne-profil cliquable" style="--p:${p.couleur}" title="${esc(x.desc || "Voir ce succès")}"
       data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${id}" data-nom="${esc(x.nom || "")}">
-      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
+      ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" data-secours="parent"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
       <span class="qui"><b>${esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
       <span class="pct chiffres">${pctTxt(x.pct)}</span></button>`; };
   return `<div class="profil">
@@ -111,13 +111,13 @@ function contenuProfil() {
       <div class="carte-profil"><h3>${icone("trophee", 15)} ${pron} succès les plus rares</h3>${rares.map(ligneSuc).join("") || `<p class="desc">Aucun trophée or, saphir ou diamant pour l'instant.</p>`}</div>
       <div class="carte-profil"><h3>${icone("graphique", 15)} ${pron} derniers succès</h3>${tous.map(ligneSuc).join("") || `<p class="desc">Aucun succès récent.</p>`}</div>
       <div class="carte-profil"><h3>${icone("lecture", 15)} ${moi ? "Tu joues" : "Joue"} en ce moment</h3>${(i.recents || []).map((g) => `<div class="ligne-profil">
-          <img class="capsule-mini" src="${esc(g.image || art(g.appid, "header.jpg"))}" onerror="this.style.visibility='hidden'">
+          <img class="capsule-mini" src="${esc(g.image || art(g.appid, "header.jpg"))}">
           <span class="qui"><b>${esc(g.nom)}</b><small>${String(g.heures2sem).replace(".", ",")} h ces 2 dernières semaines · ${nombre(g.heures)} h en tout</small></span></div>`).join("")
           || `<p class="desc">${i.erreur || i.prive ? "Jeux récents non visibles (profil privé)." : "Aucun jeu lancé ces 2 dernières semaines."}</p>`}</div>
     </div>
     <h3 class="section">${icone("ruban", 15)} Vitrine des jeux à 100 % <span class="n chiffres">${vitrine.length}</span></h3>
     ${vitrine.length ? `<div class="grille vitrine profil-vitrine">${vitrine.map((g) => `<button class="capsule fini" data-voir-jeu="${g.appid}" data-de="${id}" title="Voir ${moi ? "tes" : "ses"} succès de ${esc(g.nom)}">
-        <span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(art(g.appid, "library_600x900.jpg"))}" loading="lazy" onerror="this.remove()">
+        <span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(art(g.appid, "library_600x900.jpg"))}" loading="lazy" data-secours="retirer">
           ${g.suspect ? `<span class="suspect" title="${esc(raisonTriche(g))}">${icone("alerte", 14)}</span>` : ""}</span>
         <span class="socle">${etat.chargement === g.appid ? "Chargement…" : finiLe(g) ? `${gemme("diamant")}${new Date(finiLe(g) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span></button>`).join("")}</div>`
       : `<div class="vide petit">Pas encore de jeu à 100 %.</div>`}
@@ -126,7 +126,7 @@ function contenuProfil() {
       if (!ecartes.length) return "";
       return `<h3 class="section">${icone("alerte", 15)} Jeux écartés par l'anti-triche <span class="n chiffres">${ecartes.length}</span></h3>
       <div class="carte-profil ecartes">${ecartes.map((g) => `<div class="ligne-profil">
-        <img class="capsule-mini" src="${esc(art(g.appid, "header.jpg"))}" onerror="this.style.visibility='hidden'">
+        <img class="capsule-mini" src="${esc(art(g.appid, "header.jpg"))}">
         <span class="qui"><b>${esc(g.nom)}</b><small>${esc(raisonTriche(g))} · ${nombre(g.faits || 0)} succès ne comptent pas</small></span>
         ${moi ? `<button class="bouton second petit" data-compter="${g.appid}">Compter quand même</button>`
           : g.raison === "manuel" ? `<button class="bouton second petit" data-triche="${g.appid}" data-de="${id}">Retirer le signalement</button>` : ""}
@@ -140,7 +140,7 @@ function contenuProfil() {
 // Images de la communauté Steam : deux adresses possibles, la seconde sert si la première ne répond pas ; rien si aucune.
 function imageSecours(liste, classe) {
   const [premiere, ...suite] = liste.filter(Boolean);
-  return `<img class="${classe}" src="${esc(premiere)}" data-secours="${esc(suite.join("|"))}" alt="" onerror="imageSuivante(this)">`;
+  return `<img class="${classe}" src="${esc(premiere)}" data-secours="${esc(suite.join("|"))}" alt="" data-secours="suivante">`;
 }
 function imageSuivante(img) {
   const [suivante, ...reste] = img.dataset.secours.split("|").filter(Boolean);

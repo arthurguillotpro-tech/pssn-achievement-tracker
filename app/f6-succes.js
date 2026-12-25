@@ -130,7 +130,7 @@ function pageSucces() {
   const enDirect = etat.courant && etat.courant.appid === j.appid;
   return `
     <section class="hero" style="--art:url('${j.images?.hero || art(j.appid, "library_hero.jpg")}'), url('${j.images?.header || art(j.appid, "header.jpg")}')">
-      <img class="logo" src="${esc(j.images?.logo || art(j.appid, "logo.png"))}" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false">
+      <img class="logo" src="${esc(j.images?.logo || art(j.appid, "logo.png"))}" data-secours="voisin">
       <h1 class="large" hidden>${esc(j.nom)}</h1>
       <div class="avancee">
         ${anneau(faits / tous.length)}

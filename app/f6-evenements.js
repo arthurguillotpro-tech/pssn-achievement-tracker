@@ -2,8 +2,7 @@
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- évènements ----------
 // Image de Steam qui ne charge pas (hors ligne, jeu retiré…) : on la cache au lieu d'afficher l'icône d'image cassée.
-// Les images qui ont leur propre secours (onerror) s'en occupent seules.
-document.addEventListener("error", (e) => { const i = e.target; if (i.tagName === "IMG") { imagesAbsentes.add(i); adressesAbsentes.add(i.getAttribute("src")); } if (i.tagName === "IMG" && !i.hasAttribute("onerror")) i.style.visibility = "hidden"; }, true);
+document.addEventListener("error", (e) => { const i = e.target; if (i.tagName !== "IMG") return; imagesAbsentes.add(i); adressesAbsentes.add(i.getAttribute("src")); secourir(i); }, true);
 document.addEventListener("click", async (e) => {
   const t = (sel) => e.target.closest(sel);
   let el;

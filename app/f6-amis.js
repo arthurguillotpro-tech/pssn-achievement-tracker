@@ -114,7 +114,7 @@ function pageAmis() {
       <aside class="panneau-amis">
         ${enJeu.length ? `<div class="en-ce-moment"><h3 class="section">${icone("lecture", 14)} En ce moment</h3>
           <div class="joue-bande">${enJeu.map((id) => `<button class="joue" data-profil="${id}" title="${esc(a.profils[id]?.nom || "")} joue à ${esc(pres[id].jeu)}">
-            <img class="joue-art" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" onerror="this.remove()">
+            <img class="joue-art" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" data-secours="retirer">
             <span class="joue-qui">${avatar({ steamid: id, avatar: a.profils[id]?.avatar }, 26)}<span><b>${esc(a.profils[id]?.nom || id)}</b><small>${esc(pres[id].jeu)}</small></span></span></button>`).join("")}</div></div>` : ""}
         <div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} Activité</h3>
           <div class="onglets-tri"><button class="filtre ${filtreAct === "tout" ? "actif" : ""}" data-filtre-activite="tout">Tout</button><button class="filtre ${filtreAct === "rares" ? "actif" : ""}" data-filtre-activite="rares">Rares</button></div></div>

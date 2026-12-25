@@ -61,7 +61,20 @@ function paletteSobre(px) {
   return { a: versHex(h, 0.2, 0.88), b: versHex(h, 0.6, 0.56), sobre: true };
 }
 
-module.exports = { palette };
+// Flou doux et couleurs un peu plus vives, calculés une fois sur une petite image (BGRA) : le fond d'ambiance de F6.
+// En CSS, le même flou serait recalculé sur toute la fenêtre à chaque image affichée.
+function flouter(px, l, h, rayon = 4, vif = 1.4) {
+  let a = Float32Array.from(px), b = new Float32Array(a.length);
+  const passe = (n, m, pas, saut) => { for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) for (let c = 0; c < 4; c++) { let t = 0;
+    for (let d = -rayon; d <= rayon; d++) t += a[i * saut + Math.max(0, Math.min(n - 1, k + d)) * pas + c]; b[i * saut + k * pas + c] = t / (2 * rayon + 1); } [a, b] = [b, a]; };
+  for (let k = 0; k < 2; k++) { passe(l, h, 4, l * 4); passe(h, l, l * 4, 4); } // deux passes : presque un flou gaussien
+  const r = Buffer.alloc(px.length);
+  for (let i = 0; i < r.length; i += 4) { const g = a[i] * .072 + a[i + 1] * .715 + a[i + 2] * .213;
+    for (let c = 0; c < 3; c++) r[i + c] = Math.max(0, Math.min(255, g + (a[i + c] - g) * vif)); r[i + 3] = 255; }
+  return r;
+}
+
+module.exports = { palette, flouter };
 
 if (require.main === module) {
   const assert = require("assert");
@@ -78,6 +91,9 @@ if (require.main === module) {
   // Lavis d'encre gris avec un peu de brun-rouge : palette sobre teintée chaude.
   const encre = palette(pixels([[40, 40, 42, 255, 300], [200, 198, 195, 255, 200], [120, 100, 90, 255, 40]]), true);
   assert.ok(encre.sobre && ecart(versHsl(...[1, 3, 5].map((i) => parseInt(encre.b.slice(i, i + 2), 16)))[0], 19) < 20, "teinte chaude");
+  // Flou : une image unie ne change pas ; un point s'étale sans changer la luminosité moyenne.
+  assert.deepStrictEqual([...flouter(Buffer.from(Array(12 * 6).fill([90, 90, 90, 255]).flat()), 12, 6)].slice(0, 4), [90, 90, 90, 255]);
+  const point = Buffer.alloc(21 * 21 * 4, 0); point.fill(255, (10 * 21 + 10) * 4, (10 * 21 + 10) * 4 + 4); const f = flouter(point, 21, 21, 2); assert.ok(f[(10 * 21 + 10) * 4] < 40 && f[(10 * 21 + 12) * 4] > 0);
   // Une seule couleur : la seconde est dérivée.
   const p3 = palette(pixels([[40, 200, 120, 255, 50]]));
   assert.notStrictEqual(p3.a, p3.b);

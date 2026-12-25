@@ -9,13 +9,14 @@ const { analyser: analyserFiche, ensembles: ensemblesJeu } = require("./fiche");
 const { dureeChasse, TOUCHES_BASE } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
 const passione = require("./passione");
 const http = require("http");
+const { pipeline } = require("stream");
 const os = require("os");
 const { fusion, nouveaux } = require("./fusion");
 const { lireSchema, lireJoueur } = require("./steamstats");
 const { resumeJeu, analyseTriche, pointsDe, totaux } = require("./trophees");
 const creerAmis = require("./amis");
 const { scanner } = require("./classement");
-const { palette } = require("./couleurs");
+const { palette, flouter } = require("./couleurs");
 const { imagesJeu } = require("./images");
 
 // Une seule instance : relancer l'app (raccourci, démarrage Windows…) ouvre juste la fenêtre de détails.
@@ -35,6 +36,8 @@ function noter(ligne) {
 }
 process.on("uncaughtException", (e) => { noter(`Erreur : ${nettoyerRapport(e?.stack || e, 1500)}`); rapports?.signaler(e, { geree: false }); });
 process.on("unhandledRejection", (e) => { noter(`Erreur (promesse) : ${nettoyerRapport(e?.stack || e, 1500)}`); rapports?.signaler(e, { geree: false, ou: "moteur (promesse)" }); });
+// Les fenêtres tournent dans un bac à sable, sans Node : elles ne parlent au moteur que par pont.js.
+const FENETRE_SURE = { preload: path.join(__dirname, "pont.js"), nodeIntegration: false, contextIsolation: true, sandbox: true };
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required"); // le son de déblocage joue sans clic préalable
 
 // Deux façons de tourner :
@@ -312,13 +315,13 @@ async function chargerImage(source, largeur) {
     return img.isEmpty() ? null : img.resize({ width: largeur });
   } catch { return null; }
 }
-// Fond d'ambiance de F6 : l'image du jeu réduite à 48 px. Agrandie à l'écran, elle donne un flou doux sans calcul.
+// Fond d'ambiance de F6 : l'image du jeu réduite à 160 px et floutée une fois pour toutes.
 const cacheFonds = new Map();
 async function fondDuJeu(id) {
   if (cacheFonds.has(id)) return cacheFonds.get(id);
   const im = imagesJeu(dossierSteam, id);
-  const img = (await chargerImage(im.fichiers.hero || im.hero, 48)) || (await chargerImage(im.fichiers.header || im.header, 48));
-  const url = img ? img.toDataURL() : null;
+  const img = (await chargerImage(im.fichiers.hero || im.hero, 160)) || (await chargerImage(im.fichiers.header || im.header, 160));
+  const t = img?.getSize(), url = img ? nativeImage.createFromBitmap(flouter(img.toBitmap(), t.width, t.height), t).toDataURL() : null;
   cacheFonds.set(id, url);
   return url;
 }
@@ -709,7 +712,7 @@ function surveillerFichiers() {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
   const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports)\.js$|^premier-plan\.ps1$/;
-  const VUES = /\.(html|css)$|^(ui|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
+  const VUES = /\.(html|css)$|^(ui|overlay|pont|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
     if (!nom) return;
@@ -730,7 +733,7 @@ function surveillerFichiers() {
 // Utile pour les jeux en plein écran exclusif. Désactivé par défaut ; ne sert que les fichiers de l'overlay et les images des jeux.
 let serveur = null;
 const clientsCompagnon = new Set();
-const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/obs": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg" };
+const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/obs": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/overlay.js": "overlay.js", "/steam.svg": "steam.svg" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 
 function ipLocale() {
@@ -750,8 +753,11 @@ function diffuserCompagnon(canal, donnee) {
 function demarrerCompagnon() {
   if (serveur) return;
   serveur = http.createServer((req, res) => {
-    const url = new URL(req.url, "http://x");
+    // lecture seule, et seulement par l'adresse du PC : un site web ne peut pas s'y faire passer pour l'écran compagnon
+    const url = URL.canParse(req.url, "http://x") ? new URL(req.url, "http://x") : null;
+    if (!url || req.method !== "GET" || !/^(localhost|[\d.]+)(:\d+)?$/.test(req.headers.host || "")) { res.writeHead(403); return res.end(); }
     if (url.pathname === "/flux") {
+      if (clientsCompagnon.size >= 20) { res.writeHead(503); return res.end(); }
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
       res.write(`data: ${JSON.stringify({ canal: "jeu", donnee: paquetWeb(jeu) })}\n\n`);
       clientsCompagnon.add(res);
@@ -761,15 +767,15 @@ function demarrerCompagnon() {
     if (img) {
       const im = imagesJeu(dossierSteam, Number(img[1]));
       const local = im.fichiers[img[2]];
-      if (local) { res.writeHead(200, { "Content-Type": TYPES[path.extname(local)] || "image/jpeg" }); return fs.createReadStream(local).pipe(res); }
+      if (local) { res.writeHead(200, { "Content-Type": TYPES[path.extname(local)] || "image/jpeg" }); return pipeline(fs.createReadStream(local), res, () => {}); }
       res.writeHead(302, { Location: im[img[2]] });
       return res.end();
     }
-    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
+    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-\d{1,2}-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
     const fichier = FICHIERS_WEB[url.pathname] || police;
     if (!fichier) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
-    fs.createReadStream(path.join(__dirname, fichier)).pipe(res);
+    pipeline(fs.createReadStream(path.join(__dirname, fichier)), res, () => {}); // fichier illisible ou appareil parti : sans conséquence
   });
   serveur.on("error", (e) => noter(`⚠️ Écran compagnon indisponible : ${e.message}`));
   // OBS seul : le serveur n'écoute que ce PC ; l'écran compagnon a besoin du Wi-Fi
@@ -920,7 +926,7 @@ function creerDetails(montrer) {
     width: b.width || 1180, height: b.height || 760, x: b.x, y: b.y, center: b.x === undefined,
     minWidth: 860, minHeight: 560, frame: false, resizable: true, maximizable: true, thickFrame: true, // bords de redimensionnement et coins arrondis de Windows 11
     backgroundColor: "#0c0d12", show: false, icon: ICONE, title: "PSSN Achievement Tracker",
-    webPreferences: { nodeIntegration: true, contextIsolation: false },
+    webPreferences: FENETRE_SURE,
   });
   details.on("blur", () => { if (enJeu() && !details.isMinimized()) details.hide(); }); // seulement en jeu : clic dans le jeu ou Alt+Tab
   for (const ev of ["resize", "move"]) details.on(ev, memoriserFenetre);
@@ -1031,7 +1037,7 @@ ipcMain.on("amis-liste", async () => {
   try { details?.webContents.send("amis-liste", await amis.liste()); }
   catch (e) { details?.webContents.send("amis-liste", { erreur: e.message }); }
 });
-ipcMain.on("amis-membres", (_, ids) => amis.definirMembres(ids));
+ipcMain.on("amis-membres", (_, ids) => amis.definirMembres([...ids].filter((id) => /^\d{17}$/.test(id)).slice(0, 200)));
 ipcMain.on("amis-analyser", async () => {
   if (analyseEnCours) return details?.webContents.send("amis-progres", null);
   analyseEnCours = true;
@@ -1131,6 +1137,7 @@ async function detaillerSucces(steamid, liste) {
 // leger : préparé d'avance, sans chercher les icônes des succès (beaucoup de demandes à Steam) ; elles viennent quand on ouvre le profil.
 ipcMain.on("profil", async (_, demande) => {
   const { steamid, leger = false } = typeof demande === "object" ? demande : { steamid: demande };
+  if (!/^\d{17}$/.test(steamid)) return; // sert de nom de fichier
   const moi = steamid === cfg.steamId;
   const jeux = moi ? biblio : amis.appliquer(steamid, lireJson(path.join(DONNEES, "amis", `${steamid}.json`), null));
   let rares = [], derniers = [];
@@ -1153,6 +1160,7 @@ ipcMain.on("profil", async (_, demande) => {
 // Afficher les succès d'un autre jeu de la bibliothèque (sans suivi en direct).
 ipcMain.on("voir-jeu", async (_, demande) => {
   const { appid: id, steamid = cfg.steamId } = typeof demande === "object" ? demande : { appid: demande };
+  if (!Number.isInteger(id) || !/^\d{17}$/.test(steamid)) return;
   try {
     if (id === appid && steamid === cfg.steamId) return details.webContents.send("jeu-vu", null);
     const j = await charger(id, steamid);
@@ -1367,8 +1375,9 @@ function traiterMessagePresence(m) {
   const t = (m.time || 0) * 1000;
   if (!vusApp[x.s] || t >= vusApp[x.s].t) vusApp[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null, annonce: !!x.an || Array.isArray(x.u) };
   if (Array.isArray(x.u)) amis.relayer(x.s, x.j ? String(x.j).slice(0, 80) : null, x.u.slice(0, 20).filter((u) => Number.isInteger(u?.a) && typeof u.i === "string")
-    .map((u) => ({ appid: u.a, id: u.i.slice(0, 120), succes: String(u.n || u.i).slice(0, 120), pct: Number.isFinite(u.p) ? u.p : null, quand: Number(u.q) || Math.floor(t / 1000) })),
-    Number.isInteger(x.f100) && x.f100 > 0 ? x.f100 : 0);
+    .map((u) => ({ appid: u.a, id: u.i.slice(0, 120), succes: String(u.n || u.i).slice(0, 120), pct: Number.isFinite(u.p) ? Math.max(0, Math.min(100, u.p)) : null, // jamais dans le futur
+      quand: Math.min(Number(u.q) > 0 ? Math.floor(Number(u.q)) : Infinity, Math.floor(t / 1000)) })),
+    Number.isInteger(x.f100) && x.f100 > 0 && x.f100 < 20000 ? x.f100 : 0);
   majSurApp();
 }
 let ecouteActive = false, dernierMessage = null;
@@ -1388,6 +1397,7 @@ async function ecouterPresence() {
       if (done) break;
       tampon += decodeur.decode(value, { stream: true });
       let i;
+      if (tampon.length > 1e6) break; // le relais n'envoie que de petits messages : on se reconnecte
       while ((i = tampon.indexOf("\n")) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { traiterMessagePresence(JSON.parse(l)); } catch {} }
     }
   } catch {} // coupure réseau : on se reconnecte
@@ -1486,11 +1496,14 @@ app.on("child-process-gone", (_, d) => { if (d.reason === "clean-exit" || d.reas
 ipcMain.on("copier", (_, texte) => Promise.resolve(clipboard.writeText(String(texte).slice(0, 2000))).catch((e) => noter(`Copie impossible : ${e.message}`)));
 ipcMain.handle("diagnostic", async () => { try { const t = diagnostic(); await clipboard.writeText(t); return t; } catch (e) { noter(`Rapport impossible : ${e.message}`); return false; } });
 
-// Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
-// Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
+// Les fenêtres n'affichent que les pages de l'app : un lien part dans le navigateur (https seulement), toute autre navigation
+// (fichier déposé sur la fenêtre, dossier réseau…) est bloquée, et aucune autorisation (micro, caméra, position…) n'est accordée.
+const PAGES_APP = require("url").pathToFileURL(__dirname).href + "/";
 app.on("web-contents-created", (_, wc) => {
   wc.on("render-process-gone", (_, d) => { if (d.reason === "clean-exit" || d.reason === "killed") return; noter(`Fenêtre arrêtée : ${d.reason} (${d.exitCode})`); rapports?.signaler({ name: "FenêtreArrêtée", message: d.reason }, { geree: false, ou: "fenêtre", details: { code: d.exitCode } }); });
-  wc.on("will-navigate", (e, url) => { if (!url.startsWith("file://")) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  wc.on("will-navigate", (e, url) => { if (!url.startsWith(PAGES_APP)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  wc.on("will-attach-webview", (e) => e.preventDefault());
+  wc.session.setPermissionRequestHandler((_, __, repondre) => repondre(false));
   wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
 });
 
@@ -1507,8 +1520,7 @@ app.whenReady().then(async () => {
   win = new BrowserWindow({
     transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true,
     focusable: false, resizable: false, show: false, hasShadow: false,
-    // Pages locales uniquement, textes Steam échappés dans les .html.
-    webPreferences: { nodeIntegration: true, contextIsolation: false },
+    webPreferences: FENETRE_SURE,
   });
   win.setAlwaysOnTop(true, "screen-saver");
   win.setIgnoreMouseEvents(true); // les clics passent au jeu
@@ -1562,3 +1574,16 @@ app.whenReady().then(async () => {
 
 app.on("will-quit", () => globalShortcut.unregisterAll());
 process.on("SIGTERM", () => quitter()); // arrêt demandé par le système : même fermeture propre que « Quitter »
+
+// « --verifier » : GitHub lance l'app construite, sous Windows, avant de la publier. Si les deux fenêtres ne s'affichent pas
+// (ou si leur bac à sable manque), la publication est annulée : une version qui ne démarre pas n'arrive jamais chez vous.
+if (process.argv.includes("--verifier")) app.whenReady().then(async () => {
+  const saine = (w) => !!w && w.webContents.executeJavaScript("typeof pont === 'object' && typeof require === 'undefined' && typeof (window.rendre || window.rendu) === 'function' && document.body.textContent.trim().length > 0").catch(() => false);
+  for (let k = 0; k < 40; k++) {
+    await new Promise((ok) => setTimeout(ok, 1000));
+    if (win && !details) creerDetails(false);
+    if ((await saine(win)) && (await saine(details))) { console.log("Vérification : l'app démarre bien"); return app.exit(0); }
+  }
+  console.log(`Vérification ratée : overlay ${await saine(win)}, fenêtre ${await saine(details)}`);
+  app.exit(1);
+});

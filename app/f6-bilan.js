@@ -56,7 +56,7 @@ function pageBilan() {
       <div><b class="chiffres">${meilleurN}</b><span>succès le ${new Date(meilleurJour).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, ton record</span></div>
     </div>
     <div class="cartes-bilan">
-      <div class="carte-bilan"><h3>Jeu de l'année</h3><img src="${esc(jeuAn.images?.header || art(jeuAn.appid, "header.jpg"))}" onerror="this.remove()">
+      <div class="carte-bilan"><h3>Jeu de l'année</h3><img src="${esc(jeuAn.images?.header || art(jeuAn.appid, "header.jpg"))}" data-secours="retirer">
         <b>${esc(jeuAn.nom)}</b><small>${nb(parJeu[0].n, "succès").replace("succèss", "succès")} débloqués ${cetteAnnee}</small></div>
       <div class="carte-bilan"><h3>Ton succès le plus rare</h3>${plusRare ? `<span class="gros">${gemme(palierDuPct(plusRare[1]), "moyen", true)}</span>
         <b>${esc(plusRare[2])}</b><small>${esc(plusRare[3].nom)} · ${pctTxt(plusRare[1])} des joueurs · ${new Date(plusRare[0] * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</small>` : `<small>Aucun trophée or ou plus ${cetteAnnee}.</small>`}</div>
@@ -66,7 +66,7 @@ function pageBilan() {
       <div class="barres mois">${mois.map((n, m) => `<div class="barre-jour" title="${n} succès"><i style="height:${(n / maxMois) * 100}%"></i><span>${new Date(an, m, 1).toLocaleDateString("fr-FR", { month: "short" })}</span></div>`).join("")}</div></div>
     <div class="stats">${Object.entries(PALIERS).map(([id, p]) => `<div class="palier" style="--p:${p.couleur}"><b class="chiffres">${gemme(id)}${paliers[id]}</b><span>trophées ${p.article}</span></div>`).join("")}</div>
     ${finisAnnee.length ? `<h3 class="section">Terminés à 100 % en ${an}</h3><div class="grille vitrine bilan-vitrine">${finisAnnee.map((g) => `
-      <div class="capsule fini"><span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(g.images?.capsule || art(g.appid, "library_600x900.jpg"))}" loading="lazy" onerror="this.remove()"></span>
+      <div class="capsule fini"><span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(g.images?.capsule || art(g.appid, "library_600x900.jpg"))}" loading="lazy" data-secours="retirer"></span>
       <span class="socle">${new Date(finiLe(g) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</span></div>`).join("")}</div>` : ""}
   </div>`;
 }

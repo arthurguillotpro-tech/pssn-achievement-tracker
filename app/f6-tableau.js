@@ -13,10 +13,10 @@ function pageTableau() {
   const presque = enCours.filter((g) => !deja.has(g.appid)).sort((x, y) => x.restants + (x.raresRestants || 0) * 4 - (y.restants + (y.raresRestants || 0) * 4)).slice(0, 6);
   const image = (g) => esc(g.images?.header || art(g.appid, "header.jpg"));
   const succes = (n) => nb(n, "succès", "succès");
-  const carte = (g) => `<button class="reprendre" data-voir="${g.appid}" title="Voir les succès de ${esc(g.nom)}"><img src="${image(g)}" alt="" loading="lazy" onerror="this.remove()">
+  const carte = (g) => `<button class="reprendre" data-voir="${g.appid}" title="Voir les succès de ${esc(g.nom)}"><img src="${image(g)}" alt="" loading="lazy" data-secours="retirer">
     <span class="reprendre-texte"><b>${esc(g.nom)}</b><small>${succes(g.restants)} à débloquer · ${ilYa(dernier(g))}</small>
       <span class="ligne-jauge"><span class="jauge progres"><i style="width:${g.pct}%"></i></span><span class="chiffres">${Math.floor(g.pct)} %</span></span></span></button>`;
-  const ligne = (g) => `<button class="presque" data-voir="${g.appid}" title="Voir les succès de ${esc(g.nom)}"><img src="${image(g)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+  const ligne = (g) => `<button class="presque" data-voir="${g.appid}" title="Voir les succès de ${esc(g.nom)}"><img src="${image(g)}" alt="" loading="lazy">
     <span class="qui"><b>${esc(g.nom)}</b><small>${g.raresRestants ? `dont ${g.raresRestants} rare${g.raresRestants > 1 ? "s" : ""}` : "aucun rare"}</small></span>
     <span class="reste chiffres">${g.restants}<small>${g.restants > 1 ? "restants" : "restant"}</small></span></button>`;
 
@@ -35,7 +35,7 @@ function pageTableau() {
   const enCeMoment = joue.length ? `<section class="panneau"><h3 class="section">${icone("lecture", 15)} En ce moment</h3>
     ${joue.map((id) => `<button class="ami-ligne" data-profil="${id}" title="Voir le profil de ${esc(a.profils[id]?.nom || id)}"><span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[id]?.avatar || "")}" alt=""><i class="pastille jeu"></i></span>
       <span class="qui"><b>${esc(a.profils[id]?.nom || id)}</b><small>${esc(pres[id].jeu)}</small></span>
-      ${pres[id].jeuId ? `<img class="vignette" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" onerror="this.remove()">` : ""}</button>`).join("")}</section>` : "";
+      ${pres[id].jeuId ? `<img class="vignette" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" data-secours="retirer">` : ""}</button>`).join("")}</section>` : "";
   const derniers = a?.membres?.length ? `<section class="panneau derniers"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Succès de tes amis</h3><button class="lien" data-aller="amis:classement">Tout voir</button></div>
     <div class="fil-amis">${fil.map((e) => { const p = e.palier || palierDuPct(e.pct); return `<button class="ami-ligne" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
       <span class="icone-succes p-${p}">${e.icone ? `<img src="${esc(e.icone)}" alt="" loading="lazy">` : gemme(p)}</span>

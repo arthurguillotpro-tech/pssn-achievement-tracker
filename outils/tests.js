@@ -66,6 +66,9 @@ etape("succès relayés par l'app d'un ami", () => {
   const alertes = recus.filter(([c]) => c === "ami-rare").map(([, e]) => (e.platine ? "platine" : e.id));
   assert.deepStrictEqual(alertes, ["ACH_1", "ACH_3", "platine"]);
   assert.deepStrictEqual(amis.etat().fil.map((e) => [e.id, e.relais]), [["ACH_3", true], ["ACH_1", true], ["ACH_2", true]]);
+  const avantFlot = recus.length; // quelqu'un inonde le relais en se faisant passer pour l'ami : 30 succès au plus par quart d'heure
+  for (let k = 0; k < 20; k++) amis.relayer(ami, "Jeu", Array.from({ length: 20 }, (_, n) => ({ ...u, id: `FAUX_${k}_${n}` })), 0);
+  assert.ok(recus.slice(avantFlot).filter(([c]) => c === "ami-rare").length <= 3, "trop d'alertes"); assert.ok(amis.etat().fil.filter((e) => /^FAUX/.test(e.id)).length <= 30);
   fs.rmSync(dossier, { recursive: true, force: true });
 });
 
