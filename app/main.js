@@ -433,6 +433,7 @@ function recalculer() {
   envoyerJeu();
   if (!neufs.length) return;
   for (const s of neufs) envoyer("debloque", s);
+  annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
   majBiblioJeu(jeu);
   flashJusqua = Date.now() + 9000 * neufs.length;
   majVisibilite();
@@ -965,9 +966,9 @@ function demarrerSuivi() {
   setTimeout(() => ipcMain.emit("profil", {}, cfg.steamId), 15000); // prépare ton profil (caches Steam) en arrière-plan
   setTimeout(majAuto, Number(process.env.PSSN_MAJ_AUTO_MS) || 3 * 60000); // première mise à jour 3 min après le lancement
   setInterval(majAuto, 30 * 60000);
-  // présence sur l'app : un signal tout de suite puis toutes les 10 min (ou au changement de jeu), lecture chaque minute
-  signalerPresence(); lirePresenceApp();
-  setInterval(() => { signalerPresence(); lirePresenceApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
+  // présence sur l'app : un signal tout de suite puis toutes les 15 min (ou au changement de jeu), écoute en continu
+  signalerPresence(); ecouterPresence();
+  setInterval(() => { signalerPresence(); majSurApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
 }
 
 // ---------- Assistant de premier lancement ----------
@@ -1055,39 +1056,77 @@ ipcMain.on("maj-installer", installerMaj);
 ipcMain.on("maj-verifier", () => verifierMaj?.());
 
 // ---------- présence sur l'app ----------
-// Chaque app signale toutes les 10 minutes (et quand le jeu change) qu'elle est ouverte, sur un canal public du service
-// gratuit ntfy.sh, et lit chaque minute qui d'autre l'a ouverte. Envoyé : SteamID, version de l'app, jeu en cours,
+// Chaque app signale toutes les 15 minutes (et quand le jeu change) qu'elle est ouverte, sur un canal public du service
+// gratuit ntfy.sh, et écoute ce canal en continu (une seule connexion qui reste ouverte). Envoyé : SteamID, version de l'app, jeu en cours,
 // déjà visibles sur un profil Steam public. Réglages > Compte et données pour ne plus être visible.
 const CANAL_PRESENCE = process.env.PSSN_PRESENCE || "https://ntfy.sh/pssn-passione-presence-7f3a9c2e41";
-const FRAIS_MS = 22 * 60000; // au-delà, l'app est considérée fermée
+// Un signal toutes les 15 min (le relais gratuit limite le nombre de messages par jour) : au-delà de 33 min sans signal, l'app est considérée fermée.
+const SIGNAL_MS = 15 * 60000, FRAIS_MS = 33 * 60000;
 let dernierSignal = { t: 0, jeu: undefined };
 async function signalerPresence(ferme = false) {
   if (!pret() || (!R.visibleApp && !ferme)) return;
   const jeuNom = jeu?.nom || null;
-  if (!ferme && jeuNom === dernierSignal.jeu && Date.now() - dernierSignal.t < 10 * 60000) return;
+  if (!ferme && jeuNom === dernierSignal.jeu && Date.now() - dernierSignal.t < SIGNAL_MS) return;
   dernierSignal = { t: Date.now(), jeu: jeuNom };
   try {
     await fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(ferme ? 1500 : 10000), headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: ferme ? null : jeuNom, f: ferme || undefined }) });
   } catch {} // pas grave : on réessaiera au prochain signal
 }
-async function lirePresenceApp() {
-  if (!amis || !pret()) return;
+// Tes succès, annoncés tout de suite sur le même canal (regroupés s'il en tombe plusieurs en 2 secondes).
+let aAnnoncer = [], minuteurAnnonce = null;
+function annoncerSucces(j, neufs) {
+  if (!pret() || !R.visibleApp || j.de) return;
+  const fini = j.succes.length > 0 && j.succes.every((x) => x.fait); // platine : l'annonce le dit aussi
+  aAnnoncer.push(...neufs.map((x) => ({ a: j.id, i: x.id, n: x.nom, p: x.pct, q: x.quand || Math.floor(Date.now() / 1000) })));
+  clearTimeout(minuteurAnnonce);
+  minuteurAnnonce = setTimeout(() => {
+    const u = aAnnoncer.splice(0, 20);
+    fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: j.nom, u, ...(fini ? { f100: j.succes.length } : {}) }) }).catch(() => {});
+    dernierSignal = { t: Date.now(), jeu: j.nom }; // vaut aussi signal de présence
+  }, 2000);
+}
+// Lecture en continu du canal : présence de tes amis et leurs succès annoncés, à la seconde.
+const vusApp = {};
+function majSurApp() {
+  amis?.definirSurApp(Object.fromEntries(Object.entries(vusApp).filter(([, v]) => !v.ferme && Date.now() - v.t < FRAIS_MS).map(([k, v]) => [k, { depuis: v.t, version: v.version, jeu: v.jeu }])));
+}
+function traiterMessagePresence(m) {
+  if (m.id) dernierMessage = m.id; // reprise après une coupure : à partir de là, sans relire ce qu'on a déjà vu
+  if (m.event !== "message" || !amis) return;
+  let x; try { x = JSON.parse(m.message); } catch { return; }
+  if (!/^\d{17}$/.test(x?.s) || x.s === cfg.steamId || !amis.etat().membres.includes(x.s)) return; // seulement tes amis suivis
+  const t = (m.time || 0) * 1000;
+  if (!vusApp[x.s] || t >= vusApp[x.s].t) vusApp[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null };
+  if (Array.isArray(x.u)) amis.relayer(x.s, x.j ? String(x.j).slice(0, 80) : null, x.u.slice(0, 20).filter((u) => Number.isInteger(u?.a) && typeof u.i === "string")
+    .map((u) => ({ appid: u.a, id: u.i.slice(0, 120), succes: String(u.n || u.i).slice(0, 120), pct: Number.isFinite(u.p) ? u.p : null, quand: Number(u.q) || Math.floor(t / 1000) })),
+    Number.isInteger(x.f100) && x.f100 > 0 ? x.f100 : 0);
+  majSurApp();
+}
+let ecouteActive = false, dernierMessage = null;
+async function ecouterPresence() {
+  if (ecouteActive || !pret()) return;
+  ecouteActive = true;
+  // le relais envoie un signe de vie toutes les 45 s : 2 min de silence = connexion morte (PC sorti de veille…), on la refait
+  const arret = new AbortController();
+  let silence = setTimeout(() => arret.abort(), 120000);
   try {
-    const r = await fetch(`${CANAL_PRESENCE}/json?poll=1&since=25m`, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return;
-    const vus = {}, membres = new Set(amis.etat().membres);
-    for (const l of (await r.text()).split("\n")) {
-      try {
-        const m = JSON.parse(l); if (m.event !== "message") continue;
-        const x = JSON.parse(m.message);
-        if (!/^\d{17}$/.test(x.s) || !membres.has(x.s) || x.s === cfg.steamId) continue; // seulement tes amis suivis
-        const t = (m.time || 0) * 1000;
-        if (!vus[x.s] || t > vus[x.s].t) vus[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null };
-      } catch {}
+    const r = await fetch(`${CANAL_PRESENCE}/json?since=${dernierMessage || "35m"}`, { signal: arret.signal });
+    const lecteur = r.body.getReader(), decodeur = new TextDecoder();
+    let tampon = "";
+    for (;;) {
+      const { value, done } = await lecteur.read();
+      clearTimeout(silence); silence = setTimeout(() => arret.abort(), 120000);
+      if (done) break;
+      tampon += decodeur.decode(value, { stream: true });
+      let i;
+      while ((i = tampon.indexOf("\n")) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { traiterMessagePresence(JSON.parse(l)); } catch {} }
     }
-    amis.definirSurApp(Object.fromEntries(Object.entries(vus).filter(([, v]) => !v.ferme && Date.now() - v.t < FRAIS_MS).map(([k, v]) => [k, { depuis: v.t, version: v.version, jeu: v.jeu }])));
-  } catch {}
+  } catch {} // coupure réseau : on se reconnecte
+  clearTimeout(silence);
+  ecouteActive = false;
+  setTimeout(ecouterPresence, 20000);
 }
 
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
