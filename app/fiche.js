@@ -34,7 +34,10 @@ const RE = {
   contrainte: /\b(without|no (damage|deaths?|dying|healing|heals?|upgrades?|saves?|saving|kills?|continues?|items?|hits?)|never (die|dying|use|using|upgrad\w*|heal\w*|sav\w*|get hit)|only (using|with|use)|deathless|pacifist|flawless|in one sitting|single life|one life|permadeath|ironman|sans (mourir|mort|dégâts|soin|améliorer|amélioration|sauvegarder|tuer|utiliser)|une seule vie)\b/i,
   chrono: /\b(under|within|in less than|less than|en moins de)\s+\d+(\.\d+)?\s*(h|hrs?|hours?|minutes?|mins?|heures?)\b|\bspeed ?run\b/i,
   fin: /\b(endings?|routes?|(good|bad|true|secret|golden|normal|alternate|happy|sad|best|worst) end\b|la (bonne|mauvaise|vraie|véritable) fin|toutes les fins|les fins)\b/i,
-  ngplus: /\b(new game ?\+|ng ?\+|new game plus|nouvelle partie ?\+|second (playthrough|run|cycle)|another playthrough|deuxième partie|(2nd|3rd|second|third) (time|run|playthrough|cycle|journey))\b|\bjourney 2\b/i,
+  // « New Game + » écrit en toutes lettres : fiable même dans le nom du succès
+  ngplus: /\b(new game ?\+|ng ?\+|new game plus|nouvelle partie ?\+)|\bnew game plus\b/i,
+  // le reste seulement dans la description : les noms sont souvent des jeux de mots (« Third Time's a Charm » = améliorer 3 fois)
+  ngplusDesc: /\b(second|third|2nd|3rd|another) (playthrough|play-through|cycle|journey)\b|\b(complete|finish|beat|clear) the (game|story|campaign) (a |for the )?(second|third|2nd|3rd) time\b|\bjourney 2\b|\b(deuxième|seconde|troisième) partie\b|\bterminer le jeu (une )?(deuxième|seconde|troisième) fois\b/i,
   collection: /\b(all|every|each)\b[^.]{0,40}\b(collectibles?|secrets?|items?|chests?|cards?|pieces?|journals?|notes?|letters?|treasures?|tokens?|records?|outfits?|costumes?|weapons?|relics?|artifacts?|feathers?|orbs?|coins?|gems?|trophies|documents?|files?|photos?|figurines?|toys?)\b|\b(collect|find) (all|every)\b|\b(tous les|toutes les)\b[^.]{0,30}\b(objets|secrets|collectibles|trésors|documents|cartes|armes|tenues|lettres|notes)\b/i,
   histoire: /\b(chapter|act|episode|mission|prologue|epilogue|story|chapitre|acte|épisode|prologue|épilogue|histoire)\b|\b(defeat|beat|kill) (the )?(final )?boss\b/i,
   perso: /\b(?:as|with|en tant que|avec)\s+([A-Z][\w'-]+)\b/,
@@ -53,7 +56,8 @@ const rangNiveau = (n) => NIVEAUX.indexOf(n);
 function grandNombre(t) {
   for (const m of t.matchAll(/\b\d{1,3}(?:[,.\s]\d{3})+\b|\b\d{3,}\b/g)) {
     const n = Number(m[0].replace(/[,.\s]/g, ""));
-    if (n >= 100 && !(n >= 1900 && n <= 2100) && !/^\s*(%|points?|pts|score|xp)/i.test(t.slice(m.index + m[0].length))) return n;
+    const avant = t.slice(Math.max(0, m.index - 20), m.index); // « combo de 100 », « niveau 100 », « score de 500 » : un palier, pas du farm
+    if (n >= 100 && !(n >= 1900 && n <= 2100) && !/^\s*(%|points?|pts|score|xp)/i.test(t.slice(m.index + m[0].length)) && !/(combo|level|niveau|rank|rang|score|streak|série)( of| de)?\s*$/i.test(avant)) return n;
   }
   return 0;
 }
@@ -73,7 +77,7 @@ function analyser(succes, textes = {}, reglage = null) {
     if (RE.contrainte.test(desc)) e.add("contrainte");
     if (RE.chrono.test(desc)) e.add("chrono");
     if (RE.fin.test(t)) e.add("fin");
-    if (RE.ngplus.test(t)) e.add("ngplus");
+    if (RE.ngplus.test(t) || RE.ngplusDesc.test(desc)) e.add("ngplus");
     if (RE.collection.test(desc)) e.add("collection");
     if (grandNombre(desc) >= 100 && !e.has("collection")) e.add("grind");
     if (fini || RE.histoire.test(desc)) e.add("histoire");
@@ -195,6 +199,16 @@ if (require.main === module) {
   assert.deepStrictEqual(f.etiquettes.b.sort(), ["contrainte", "difficulte", "histoire"]);
   assert.ok(f.etiquettes.e.includes("grind") && f.etiquettes.d.includes("collection"));
   assert.strictEqual(f.prochain, "c");
+  // nouvelle partie + : jeux de mots dans le nom ignorés, vraies parties suivantes détectées
+  const ng = (nom, desc) => analyser([{ id: "x", desc }], { x: { nom, desc } }).etiquettes.x.includes("ngplus");
+  assert.ok(!ng("Third Time's a Charm", "Upgrade a piece of gear 3 times")); // Hogwarts Legacy
+  assert.ok(!ng("Second Time Around", "Win 2 races"));
+  assert.ok(ng("Again and Again", "Complete the game a second time"));
+  assert.ok(ng("Eternal", "Beat New Game+"));
+  assert.ok(ng("NG+ Master", "Finish the story on the highest difficulty"));
+  assert.ok(ng("Cycle", "Complete a second playthrough"));
+  assert.ok(!analyser([{ id: "c", desc: "Reach a combo of 100" }]).etiquettes.c.includes("grind"));
+  assert.ok(analyser([{ id: "k", desc: "Defeat 500 enemies" }]).etiquettes.k.includes("grind"));
   // ensembles : un seul, rien ; deux, le premier est le jeu de base ; « Base Game » en français
   const ss = [{ id: "a", fait: true }, { id: "b", fait: true }, { id: "c", fait: false }];
   assert.strictEqual(ensembles(ss, { a: { ens: 0 }, b: { ens: 0 }, c: { ens: 0 } }), null);

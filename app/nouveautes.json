@@ -6,7 +6,10 @@
     "Fenêtre pour le stream : tes notifications de trophées dans OBS (source Navigateur, fond transparent). Ajoute ?panneau pour montrer aussi tes objectifs. Seul ton PC peut l'ouvrir.",
     "Ne pas déranger : plus aucune notification à l'écran, depuis le menu de l'icône près de l'horloge ou les réglages. Tes succès comptent toujours, et un rappel s'affiche en bas de F6.",
     "Discord : les messages portent ton pseudo et ton avatar Steam (réglage « Messages à ton nom »).",
-    "Correction : la page Réglages, Discord ne s'ouvrait plus une fois un salon relié."
+    "Nouveaux trophées bronze, argent, or, saphir et diamant, avec un balancement et un reflet, et un trophée sombre pour les succès cachés.",
+    "Bibliothèque : le panneau du jeu prend toute la hauteur et plus de largeur, les affiches ne sont plus rognées, et le badge « Jeu du mois » se lit sur toutes les images.",
+    "En jeu, F6 s'ouvre en bas à côté de l'overlay au lieu de le couvrir.",
+    "Corrections : pastille « en ligne » énorme sur les avatars, contour coupé des affiches, étiquette « Nouvelle partie + » mise à tort (jeux de mots dans le nom d'un succès), page Réglages, Discord qui ne s'ouvrait plus une fois un salon relié."
   ],
   "1.0.1": [
     "Overlay retravaillé : titres de section plus clairs, rareté dans une pastille lisible, le compteur et la barre avancent quand un succès tombe, et les nouveaux objectifs glissent en place.",

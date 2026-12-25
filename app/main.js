@@ -655,7 +655,7 @@ function surveillerFichiers() {
 let serveur = null;
 const clientsCompagnon = new Set();
 const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/obs": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg" };
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 
 function ipLocale() {
   for (const liste of Object.values(os.networkInterfaces()))
@@ -689,7 +689,7 @@ function demarrerCompagnon() {
       res.writeHead(302, { Location: im[img[2]] });
       return res.end();
     }
-    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]\.png|paliers\/(diamant|saphir|or|argent|bronze)\.png)$/.test(url.pathname) ? url.pathname.slice(1) : null;
+    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]\.png|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
     const fichier = FICHIERS_WEB[url.pathname] || police;
     if (!fichier) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
@@ -817,9 +817,22 @@ function memoriserFenetre() {
   }, 600);
 }
 
+// En jeu, F6 s'ouvre en bas, du côté opposé à l'overlay, sans le couvrir (seulement si elle le chevauchait).
+// Elle rétrécit si besoin, jamais sous sa taille minimale. Une position choisie à la main qui ne gêne pas est gardée.
+function eviterOverlay() {
+  if (!details || !enJeu() || details.isMaximized() || !win || !win.isVisible()) return;
+  const o = win.getBounds(), f = details.getBounds(), z = screen.getDisplayMatching(o).workArea, m = 16;
+  const chevauche = f.x < o.x + o.width && f.x + f.width > o.x && f.y < o.y + o.height && f.y + f.height > o.y;
+  if (!chevauche) return;
+  const aDroite = o.x + o.width / 2 > z.x + z.width / 2;
+  const libre = aDroite ? o.x - z.x - 2 * m : z.x + z.width - (o.x + o.width) - 2 * m; // largeur à côté de l'overlay
+  const width = Math.max(860, Math.min(f.width, libre)), height = Math.min(f.height, z.height - 2 * m);
+  details.setBounds({ x: aDroite ? z.x + m : z.x + z.width - m - width, y: z.y + z.height - m - height, width, height });
+}
+
 function basculerDetails() {
   if (details && details.isVisible() && !details.isMinimized()) return details.hide();
-  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); details.show(); return details.focus(); }
+  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); eviterOverlay(); details.show(); return details.focus(); }
   creerDetails(true);
 }
 
@@ -843,6 +856,7 @@ function creerDetails(montrer) {
     modeFenetre();
     if (!montrer) return;
     if (cfg.fenetre?.maximise) details.maximize();
+    eviterOverlay();
     details.show();
     details.focus();
   });

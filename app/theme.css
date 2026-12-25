@@ -73,9 +73,18 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 /* badges de rang : pixel art, gardé net même agrandi */
 .badge-rang { display: inline-block; flex: none; vertical-align: middle; object-fit: contain; image-rendering: pixelated; }
 
-/* gemmes des paliers : pixel art net ; celles mises en avant flottent doucement */
-.gemme { display: inline-flex; flex: none; vertical-align: middle; }
-.gemme img { display: block; image-rendering: pixelated; }
-.gemme.anime { animation: flotte 2.8s ease-in-out infinite; }
-@keyframes flotte { 50% { transform: translateY(-6%); } }
-@media (prefers-reduced-motion: reduce) { .gemme.anime { animation: none; } }
+/* trophées des paliers (images de app/trophees/)
+/* trophées : légère ombre portée ; « anime » = balancement autour d'un axe vertical (effet 3D) et un reflet qui suit la forme du trophée */
+.gemme { position: relative; display: inline-flex; flex: none; vertical-align: middle; }
+.gemme img { display: block; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.gemme.anime { animation: balance-trophee 5.5s var(--ease-in-out) infinite; will-change: transform; }
+.gemme.anime::after { content: ""; position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .7) 50%, transparent 62%) 150% 0 / 300% 100% no-repeat; mix-blend-mode: screen; animation: reflet-trophee 5.5s var(--ease-in-out) infinite; }
+/* sans perspective : les deux moitiés rétrécissent pareil, le trophée reste symétrique à chaque instant ; de face la moitié du temps */
+@keyframes balance-trophee { 0%, 30%, 100% { transform: rotateY(0) translateY(0); } 50% { transform: rotateY(26deg) translateY(-2px); } 75% { transform: rotateY(-26deg) translateY(-1px); } }
+@keyframes reflet-trophee { 0%, 50% { background-position: 150% 0; } 80%, 100% { background-position: -50% 0; } }
+/* au survol d'un compteur de trophées : un tour complet, une fois */
+:is(.palier, .mini-paliers span, .socle):hover .gemme img { animation: tour-trophee 700ms var(--ease-out); }
+@keyframes tour-trophee { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+body.peu-anim .gemme.anime, body.peu-anim .gemme.anime::after, body.peu-anim .gemme img { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gemme.anime, .gemme.anime::after, .gemme img { animation: none; } }

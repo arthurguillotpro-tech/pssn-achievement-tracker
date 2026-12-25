@@ -41,7 +41,7 @@ etape("images de l'app", () => {
   const manque = [
     ...[...ui.MANETTE].flatMap((t) => [`touches/xbox/${t}.png`, `touches/playstation/${t}.png`]),
     ...[...ui.CLAVIER].map((t) => `touches/clavier/${t}.png`),
-    ...Object.keys(ui.PALIERS).map((p) => `paliers/${p}.png`),
+    ...[...Object.keys(ui.PALIERS), "cache"].flatMap((p) => [`trophees/${p}-128.webp`, `trophees/${p}-320.webp`]),
     ...[0, 1, 2, 3, 4, 5, 6].map((n) => `rangs/rang-${n}.png`),
   ].filter((f) => !fs.existsSync(path.join(app, f)));
   assert.deepStrictEqual(manque, []);

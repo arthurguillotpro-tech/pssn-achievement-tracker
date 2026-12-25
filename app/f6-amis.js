@@ -55,7 +55,7 @@ function pageAmis() {
     if (p?.statut > 0) return `<span class="statut en-ligne">En ligne sur Steam</span>`;
     return null;
   };
-  const avatar = (j, t = 40) => `<span class="avatar-ami" style="--t:${t}px"><img src="${esc(j.avatar || "")}" alt="">${pres[j.steamid]?.jeu ? `<i class="pastille jeu"></i>` : pres[j.steamid]?.statut > 0 ? `<i class="pastille ligne"></i>` : ""}</span>`;
+  const avatar = (j, t = 40) => `<span class="avatar-ami" style="--t:${t}px"><img src="${esc(j.avatar || "")}" alt="">${pres[j.steamid]?.jeu ? `<i class="pastille jeu"></i>` : pres[j.steamid]?.statut > 0 ? `<i class="pastille connecte"></i>` : ""}</span>`;
 
   // --- podium : les trois premiers, et ta place si tu n'y es pas ---
   const GEMMES = ["or", "argent", "bronze"];

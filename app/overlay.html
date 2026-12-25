@@ -80,8 +80,9 @@
   @keyframes entree { from { transform: translateX(18px) scale(.97); opacity: 0; } }
   @keyframes sortie { to { transform: translateX(14px) scale(.98); opacity: 0; } }
   .toast .corps { display: flex; gap: 12px; align-items: center; position: relative; }
-  .toast.joue .corps > .gemme img { animation: pop-gemme 520ms 200ms cubic-bezier(.2, 1.5, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
-  @keyframes pop-gemme { from { transform: translateY(-50%) scale(.7); opacity: 0; } }
+  /* le trophée arrive en faisant un demi-tour sur lui-même, puis se balance (voir .gemme.anime) */
+  .toast.joue .corps > .gemme img { animation: pop-trophee 700ms 180ms var(--ease-out) both; }
+  @keyframes pop-trophee { from { transform: rotateY(-180deg) translateY(-10px) scale(.7); opacity: 0; } 40% { opacity: 1; } }
   /* trophées or, saphir, diamant et 100 % : un reflet traverse la notification, une seule fois */
   .toast.joue.fete { overflow: hidden; position: relative; }
   .toast.joue.fete::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;

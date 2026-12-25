@@ -127,9 +127,9 @@ nav button.actif { color: var(--texte); background: color-mix(in srgb, var(--ble
 .entete-page { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 14px 10px 2px; flex: none; flex-wrap: wrap; }
 .entete-page h1 { margin: 0; font-size: 30px; }
 .entete-page p { margin: 6px 0 0; color: var(--texte-doux); }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); align-content: center; gap: 14px 24px; padding: 16px 22px; flex: none; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); align-content: center; gap: 14px 24px; padding: 16px 22px; flex: none; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
 .stats div { display: flex; flex-direction: column; gap: 3px; }
-.stats b { font-size: 24px; font-stretch: 118%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats b { font-size: clamp(18px, 1.65vw, 24px); font-stretch: 118%; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stats span { color: var(--texte-doux); font-size: 12.5px; }
 .stats .or b { color: var(--or); }
 .grille { overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 20px 16px; align-content: start;
@@ -139,8 +139,12 @@ nav button.actif { color: var(--texte); background: color-mix(in srgb, var(--ble
                     box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .9); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
 .capsule .affiche img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .capsule .affiche span { padding: 10px; text-align: center; font-weight: 600; font-size: 12.5px; color: var(--texte-doux); }
-.capsule:hover .affiche { transform: translateY(-3px); box-shadow: 0 16px 28px -14px rgba(0, 0, 0, .9); }
-.capsule.choisi .affiche { box-shadow: 0 0 0 2.5px var(--bleu), 0 14px 30px -14px rgba(0, 0, 0, .8); }
+/* les capsules sont « contenues » (content-visibility) : rien ne doit dépasser de leur boîte, sinon c'est coupé net.
+   Survol : l'affiche s'éclaire. Choix : un anneau dessiné à l'intérieur, séparé de l'image par un filet sombre. */
+.capsule:hover .affiche { filter: brightness(1.12); }
+.capsule .affiche::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); transition: box-shadow var(--t-court) ease; }
+.capsule.choisi .affiche::after { box-shadow: inset 0 0 0 2.5px var(--bleu), inset 0 0 0 4.5px rgba(0, 0, 0, .55); }
+
 .capsule .bas { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 12px; color: var(--texte-doux); }
 .capsule .bas .jauge { flex: 1; }
 .capsule.fini .bas { color: var(--or); }
@@ -233,10 +237,16 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .biblio-haut { flex: none; }
 .biblio-haut .stats { gap: 12px 28px; align-content: center; }
 /* bibliothèque : la recherche passe en tête de la barre, le panneau du jeu prend plus de place */
-.biblio-outils .recherche { order: -1; margin-left: 0; margin-right: 6px; }
-.biblio-colonnes { grid-template-columns: minmax(0, 1fr) clamp(340px, 44%, 600px); }
-/* grille cadrée par cadrerGrille() : colonnes et hauteur d'affiche exactes, défilement rangée par rangée */
-.biblio-colonnes .grille[style*="--cols"] { grid-template-columns: repeat(var(--cols), var(--larg)); justify-content: space-between; grid-auto-rows: calc(var(--affiche) + 26px);
+.biblio-outils { flex-wrap: nowrap; gap: 2px; }
+.biblio-outils .recherche { order: -1; margin-left: 0; margin-right: 4px; flex: 1 1 200px; min-width: 120px; max-width: 280px; }
+.biblio-outils .filtre { padding: 8px 10px; white-space: nowrap; flex: none; }
+.biblio-outils.plie { flex-wrap: wrap; }
+/* bibliothèque : à gauche les filtres et la grille, à droite le panneau du jeu sur toute la hauteur.
+   cadrerGrille() donne à la grille juste la largeur de ses affiches ; le reste va au panneau. */
+.biblio-colonnes { grid-template-columns: minmax(0, 1fr) clamp(380px, 44%, 640px); }
+.biblio-gauche { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--gouttiere); }
+.biblio-gauche .grille { flex: 1; min-height: 0; }
+.biblio-colonnes .grille[style*="--cols"] { grid-template-columns: repeat(var(--cols), var(--larg)); justify-content: start; grid-auto-rows: calc(var(--affiche) + 26px);
   scroll-snap-type: y mandatory; scroll-padding-block: 16px; }
 .biblio-colonnes .grille[style*="--cols"] > .capsule { scroll-snap-align: start; contain-intrinsic-size: auto calc(var(--affiche) + 26px); }
 .biblio-colonnes .grille[style*="--cols"] .affiche { aspect-ratio: auto; height: var(--affiche); }
@@ -250,7 +260,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .capsule .suspect svg { display: block; margin-top: -1px; }
 /* vitrine : pas de liseré ni de lueur dorée, juste la date sous l'affiche */
 .socle { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 9px; font-size: 12px; font-weight: 600; color: var(--texte-doux); white-space: nowrap; overflow: hidden; }
-.socle .gemme img { width: 18px; height: 18px; }
+.socle .gemme img { width: 17px; height: 17px; }
 
 /* ---------- amis ---------- */
 .entete-page .boutons { display: flex; gap: 8px; }
@@ -485,13 +495,13 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 /* avatar avec la pastille de présence (en ligne, en jeu) */
 .avatar-ami { position: relative; flex: none; width: var(--t); height: var(--t); }
 .avatar-ami img { width: 100%; height: 100%; border-radius: 30%; background: var(--marine); display: block; object-fit: cover; }
-/* pastille : petite, allumée (reflet + lueur) et un halo qui respire ; plus rapide quand l'ami joue */
-.avatar-ami .pastille { --c: #6ab8ff; position: absolute; right: -1px; bottom: -1px; width: clamp(8px, calc(var(--t) * .2), 12px); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--c) 45%); box-shadow: 0 0 0 2px var(--ardoise), 0 0 7px 1px color-mix(in srgb, var(--c) 75%, transparent); }
-.avatar-ami .pastille::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--c); opacity: 0; animation: halo-pastille 3.2s var(--ease-out, ease-out) infinite; pointer-events: none; }
-.pastille.jeu { --c: #4ef08a; background: #4ade80; } .pastille.ligne { background: #60a5fa; }
+/* pastille : petite et allumée (reflet + lueur) ; une onde fine en part, plus vite quand l'ami joue. Jamais de disque plein qui couvre l'avatar. */
+.avatar-ami .pastille { position: absolute; right: -1px; bottom: -1px; width: clamp(7px, calc(var(--t) * .19), 11px); height: clamp(7px, calc(var(--t) * .19), 11px); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 10%, var(--c) 48%); box-shadow: 0 0 0 2px var(--ardoise), 0 0 6px color-mix(in srgb, var(--c) 70%, transparent); }
+.avatar-ami .pastille::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1.5px solid var(--c); opacity: 0; animation: onde-pastille 3s var(--ease-out, ease-out) infinite; pointer-events: none; }
+.pastille.jeu { --c: #4ade80; } .pastille.connecte { --c: #60a5fa; } /* pas « ligne » : ce nom est pris par les lignes de la liste des succès */
 .avatar-ami .pastille.jeu::after { animation-duration: 1.8s; }
-@keyframes halo-pastille { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes onde-pastille { 0% { transform: scale(1); opacity: .7; } 60%, 100% { transform: scale(1.9); opacity: 0; } }
 body.peu-anim .avatar-ami .pastille::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .avatar-ami .pastille::after { animation: none; } }
 
@@ -722,8 +732,8 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
   transition: transform var(--t-appui) var(--ease-out), background-color var(--t-court) ease, color var(--t-court) ease, box-shadow var(--t-court) ease; }
 .filtre:active, nav button:active, .onglets-page button:active, .choix button:active, .entree:active, .coop:active, .podium-carte:active, .joue:active, .ctrl:active { transform: scale(.96); }
 .capsule:active .affiche { transform: scale(.98); }
-.capsule .affiche { transition: transform var(--t-moyen) var(--ease-out), box-shadow var(--t-moyen) ease; }
-@media not ((hover: hover) and (pointer: fine)) { .capsule:hover .affiche { transform: none; } }
+.capsule .affiche { transition: transform var(--t-moyen) var(--ease-out), filter var(--t-court) ease; }
+@media not ((hover: hover) and (pointer: fine)) { .capsule:hover .affiche { filter: none; } }
 .choix button.actif { transition: background-color var(--t-court) ease, color var(--t-court) ease; }
 
 /* arrivée d'une page : le contenu monte de quelques pixels, les premiers éléments l'un après l'autre */
@@ -745,8 +755,11 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 body.peu-anim .page.entre > *, body.peu-anim .page.entre *, body.peu-anim .detail.entre > * { animation-name: fondu !important; animation-delay: 0ms !important; }
 body.peu-anim .bouton:active, body.peu-anim .filtre:active, body.peu-anim nav button:active, body.peu-anim .onglets-page button:active, body.peu-anim .choix button:active { transform: none; }
 @keyframes fondu { from { opacity: 0; } }
-.badge-mois { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 700;
-              color: #1a1400; background: linear-gradient(135deg, var(--or), var(--or-clair)); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .7); }
+/* jeu du mois : pastille sombre et nette, lisible sur n'importe quelle affiche (même jaune), sur une seule ligne */
+.capsule .affiche .badge-mois { position: absolute; left: 6px; top: 6px; z-index: 2; max-width: calc(100% - 12px); display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 7px;
+  font-size: 10px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; color: #fff; text-align: left;
+  background: rgba(10, 12, 20, .84); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 55%, transparent), 0 4px 10px -4px rgba(0, 0, 0, .8); backdrop-filter: blur(6px); }
+.capsule .affiche .badge-mois .ic { flex: none; color: var(--or); }
 .coop-liste.colonne { flex-direction: column; overflow: visible; }
 .coop-liste.colonne .coop { width: 100%; grid-template-columns: 30px minmax(0, 1fr); }
 .coop-liste.colonne .coop b { max-width: none; }
@@ -786,3 +799,6 @@ body.peu-anim .contenu:active { transform: none; }
 .ndd { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; padding: 3px 10px; border: 0; border-radius: 99px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
   color: #ffb36b; background: color-mix(in srgb, #ff9a4d 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #ff9a4d 35%, transparent); }
 .ndd:hover { background: color-mix(in srgb, #ff9a4d 24%, transparent); }
+/* succès caché : le trophée sombre à la place de l'icône floutée */
+.trophee-cache { display: grid; place-items: center; padding: 6px 0 2px; }
+@media (max-height: 620px) { .biblio-haut { display: none; } } /* fenêtre minimale : la place va aux jeux */

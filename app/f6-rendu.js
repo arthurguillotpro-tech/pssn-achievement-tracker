@@ -217,19 +217,35 @@ function ajusterBarre() {
 let minuteurTaille = null;
 window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); cadrerGrille(); }); });
 
-// Bibliothèque : deux rangées entières remplissent la hauteur de la grille, 7 jeux par rangée quand la largeur le permet.
+// Bibliothèque : deux rangées entières remplissent la hauteur de la grille, affiches à leur vrai format (2:3, jamais rognées),
+// alignées à gauche. La grille prend juste la largeur de ses colonnes (7 au plus) et le panneau du jeu garde tout le reste.
 // Les rangées ont une hauteur exacte, ce qui garde le défilement au même endroit quand la page se redessine.
-const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 26, minAffiche: 150 };
+const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 26, barre: 11, minAffiche: 96, panneauMin: 460, panneauMax: 760 };
 function cadrerGrille() {
-  const g = document.querySelector(".biblio-colonnes .grille");
+  const c = document.querySelector(".biblio-colonnes"), g = c?.querySelector(".grille");
   if (!g) return;
-  const affiche = Math.max(GRILLE.minAffiche, (g.clientHeight - 2 * GRILLE.pad - GRILLE.ecartY) / 2 - GRILLE.bas);
-  const larg = affiche * 2 / 3, place = g.clientWidth - 2 * GRILLE.pad;
-  let cols = 7;
-  while (cols > 2 && (place - (cols - 1) * GRILLE.ecartX) / cols < larg * 0.8) cols--; // trop étroit : moins de colonnes plutôt que des affiches écrasées
-  g.style.setProperty("--cols", cols);
-  g.style.setProperty("--affiche", affiche + "px");
-  g.style.setProperty("--larg", Math.min(larg, (place - (cols - 1) * GRILLE.ecartX) / cols) + "px");
+  const ecart = parseFloat(getComputedStyle(c).columnGap) || 16;
+  for (let passe = 0, h = -1; passe < 3 && g.clientHeight !== h; passe++) { // on recommence si la barre de filtres a changé de hauteur
+    h = g.clientHeight;
+    const haut = (n) => (g.clientHeight - 2 * GRILLE.pad - (n - 1) * GRILLE.ecartY) / n - GRILLE.bas; // hauteur d'affiche pour n rangées entières
+    const rangs = haut(2) >= GRILLE.minAffiche ? 2 : 1; // petite fenêtre : une rangée entière plutôt que deux coupées
+    let affiche = Math.max(GRILLE.minAffiche, haut(rangs)), larg = affiche * 2 / 3;
+    const bord = 2 * GRILLE.pad + GRILLE.barre, largeur = (n) => bord + n * larg + (n - 1) * GRILLE.ecartX;
+    const place = c.clientWidth - ecart - GRILLE.panneauMin;
+    let cols = Math.min(7, Math.floor((place - bord + GRILLE.ecartX) / (larg + GRILLE.ecartX)));
+    while (cols < 10 && c.clientWidth - ecart - largeur(cols + 1) > GRILLE.panneauMax) cols++; // très grand écran : plus de jeux plutôt qu'un panneau géant
+    if (cols < 2) { cols = 2; larg = Math.max(80, (place - bord - GRILLE.ecartX) / 2); affiche = larg * 1.5; } // fenêtre étroite : affiches plus petites
+    // la colonne de gauche est au moins aussi large que la barre de filtres sur une ligne ; sinon (petite fenêtre) la barre passe sur deux lignes
+    const o = c.querySelector(".biblio-outils");
+    o?.classList.remove("plie");
+    let gauche = Math.max(largeur(cols), o ? o.scrollWidth : 0);
+    if (c.clientWidth - ecart - gauche < 300) { o?.classList.add("plie"); gauche = largeur(cols); }
+    c.style.gridTemplateColumns = `${Math.ceil(gauche)}px minmax(0, 1fr)`;
+    g.style.setProperty("--cols", cols);
+    g.style.setProperty("--rangs", rangs);
+    g.style.setProperty("--affiche", affiche + "px");
+    g.style.setProperty("--larg", larg + "px");
+  }
 }
 
 // Arrivée de la 1.0 : un bandeau unique qui montre les grandes nouveautés, jusqu'à ce qu'on le ferme.

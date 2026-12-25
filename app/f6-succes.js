@@ -67,7 +67,7 @@ function bandeCoop(j) {
 
 function detailSucces(s) {
   if (estFlou(s)) return `
-    <span class="icone-succes" style="filter:blur(6px)"><img src="${esc(s.icongray)}"></span>
+    <div class="trophee-cache">${gemme("cache", "grand", true)}</div>
     <div class="trophee-detail alerte-spoil">${icone("alerte", 14)} Attention, risque de spoil</div>
     <h2 class="large">Succès caché</h2>
     <p class="desc">Steam le garde secret : son nom et sa description peuvent dévoiler une partie de l'histoire ou une surprise du jeu. Tu veux le voir quand même ?</p>

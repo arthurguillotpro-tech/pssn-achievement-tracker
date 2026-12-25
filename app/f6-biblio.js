@@ -28,8 +28,8 @@ function pageBiblio() {
       ${stat(Math.round(moyenne) + " %", "complétion moyenne")}
       ${stat(nombre(heures) + " h", "de jeu")}
     </div></div>` : `<div class="stats"><div><span>Clique sur « Mettre à jour » pour calculer tes points, tes trophées et ton activité.</span></div></div>`}
-    ${outils(FILTRES_BIBLIO, etat.filtreBiblio, jeux, "data-filtre-biblio", "Chercher un jeu").replace('class="outils"', 'class="outils biblio-outils"')}
-    <div class="colonnes biblio-colonnes">
+    <div class="colonnes biblio-colonnes"><div class="biblio-gauche">
+      ${outils(FILTRES_BIBLIO, etat.filtreBiblio, jeux, "data-filtre-biblio", "Chercher").replace('class="outils"', 'class="outils biblio-outils"')}
       <div class="grille ${vitrine ? "vitrine" : ""}">${liste.map((x) => `
         <button class="capsule ${x.restants === 0 ? "fini" : ""} ${x.appid === etat.choixJeu ? "choisi" : ""}" data-jeu="${x.appid}" title="${esc(x.nom)}">
           <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" onerror="this.remove()">
@@ -37,7 +37,7 @@ function pageBiblio() {
             ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)} Jeu du mois</span>` : ""}</span>
           ${vitrine ? `<span class="socle" ${debutChasse(x) ? `title="Fini ${dureeChasse(finiLe(x) - debutChasse(x))}"` : ""}>${gemme("diamant")}${finiLe(x) ? `${new Date(finiLe(x) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span>`
             : `<span class="bas"><span class="jauge ${x.restants === 0 ? "or" : "progres"}"><i style="width:${x.pct}%"></i></span><span class="chiffres">${Math.floor(x.pct)} %</span></span>`}
-        </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div>
+        </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div></div>
       <aside class="detail jeu">${g ? `
         <img class="entete-jeu" src="${esc(g.images?.header || art(g.appid, "header.jpg"))}" onerror="this.remove()">
         <h2 class="large">${esc(g.nom)}</h2>
