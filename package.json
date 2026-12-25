@@ -1,7 +1,7 @@
 {
   "name": "pssn-achievement-tracker",
   "productName": "PSSN Achievement Tracker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tes succès Steam en direct, tes trophées et le classement de Passione",
   "author": "Passione",
   "private": true,

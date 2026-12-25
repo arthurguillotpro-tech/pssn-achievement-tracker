@@ -22,27 +22,42 @@
   .tete .nom { font-size: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tete .compte { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
   .tete .compte b { color: var(--texte); font-size: 15px; }
-  .jauge.progres { margin: 9px 0 2px; }
+  .tete .compte b { display: inline-block; }
+  .tete .compte b.monte { animation: monte 520ms var(--ease-out); } /* le compteur saute quand un succès tombe */
+  @keyframes monte { 30% { transform: translateY(-3px) scale(1.18); color: var(--bleu); } }
+  .avancee { display: flex; align-items: center; gap: 9px; margin: 9px 0 2px; font-size: 11px; color: var(--texte-doux); }
+  .avancee .jauge { flex: 1; height: 6px; }
+  .avancee .jauge > i { transition: width 900ms var(--ease-in-out); }
 
-  h2 { font-size: 12px; font-weight: 600; color: var(--texte-doux); margin: 13px 0 6px; display: flex; justify-content: space-between; }
-  h2 span { font-weight: 400; color: var(--texte-pale); }
-  h2.epingles { color: var(--bleu); justify-content: flex-start; gap: 6px; }
+  /* titres de section : même forme partout, la couleur dit de quoi il s'agit */
+  h2 { --c: var(--texte-doux); font-size: 12px; font-weight: 650; color: var(--c); margin: 14px 0 5px; display: flex; align-items: center; gap: 6px; }
+  h2 .ic { flex: none; }
+  h2 span { margin-left: auto; font-weight: 400; font-size: 10.5px; color: var(--texte-pale); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  h2.epingles { --c: var(--bleu); } h2.fini { --c: var(--bleu); }
   .s { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
   .s .icone-succes { width: 34px; height: 34px; }
   .s .txt { flex: 1; min-width: 0; }
   .s b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .s small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--texte-doux); font-size: 11px; line-height: 1.35; margin-top: 1px; }
-  .s .pct { font-size: 11px; color: var(--texte-doux); flex: none; }
+  /* rareté en pastille teintée du trophée : lisible même sur un décor clair */
+  .s .pct { --pc: var(--texte-doux); flex: none; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 8px; text-shadow: none;
+            color: color-mix(in srgb, var(--pc) 70%, #fff); background: color-mix(in srgb, var(--pc) 20%, rgba(0, 0, 0, .35)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 35%, transparent); }
+  .s.entre { animation: ligne-entre 320ms calc(var(--k, 0) * 45ms) var(--ease-out) both; }
+  @keyframes ligne-entre { from { opacity: 0; transform: translateY(5px); } }
+  .hud.arrive { animation: hud-arrive 360ms var(--ease-out) both; }
+  @keyframes hud-arrive { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
   .s .compteur { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 10.5px; color: var(--texte-doux); }
   .s .compteur .jauge { flex: 1; max-width: 120px; height: 3px; }
   .s .compteur em { font-style: normal; color: var(--bleu); }
-  h2.ratables { color: #ffa45c; justify-content: flex-start; gap: 6px; }
+  h2.ratables { --c: #ffa45c; } h2.rares { --c: var(--or); }
   .flou b, .flou small, .flou img { filter: blur(5px); }
-  .pied { display: flex; gap: 12px; margin-top: 9px; color: var(--texte-pale); font-size: 10.5px; text-shadow: none; }
-  .pied { flex-wrap: wrap; row-gap: 5px; }
+  /* pied : la série et ce qu'il reste à chasser, sous un filet (les raccourcis se règlent dans F6, pas besoin de les rappeler ici) */
+  .pied { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .07); color: var(--texte-pale); font-size: 10.5px; text-shadow: none; display: flex; flex-wrap: wrap; gap: 5px 12px; }
   body.seul-toast #hud { display: none; } /* overlay masqué ou hors jeu : la notification seule */
   .pied span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .vide { color: var(--texte-doux); }
+  .vide { color: var(--texte-doux); display: flex; align-items: center; gap: 9px; }
+  .vide::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--bleu); box-shadow: 0 0 8px var(--bleu); animation: attente 1.6s var(--ease-in-out) infinite alternate; flex: none; }
+  @keyframes attente { from { opacity: .35; transform: scale(.8); } }
   .err { color: #ff9b9b; }
 
   /* ---------- Déblocage ---------- */
@@ -76,6 +91,8 @@
   body.peu-anim .toast.joue::after, body.peu-anim .etincelles { display: none; }
   body.peu-anim .toast.joue, body.peu-anim .toast.sort { animation-name: fondu; animation-duration: 200ms; }
   body.peu-anim .toast.sort { animation-direction: reverse; }
+  body.peu-anim .s.entre, body.peu-anim .hud.arrive, body.peu-anim .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; }
+  @media (prefers-reduced-motion: reduce) { .s.entre, .hud.arrive, .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; } .vide::before { animation: none; } }
   @keyframes fondu { from { opacity: 0; } }
   .toast .icone-succes { width: 60px; height: 60px; }
   .toast.joue .icone-succes { animation: apparait 420ms 100ms cubic-bezier(.2, 1.3, .4, 1) both; }
@@ -88,6 +105,13 @@
   .toast .prog { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 11px; color: var(--texte-doux); }
   .toast .prog .jauge { flex: 1; }
   .toast .prog .jauge > i { transition: width 900ms var(--ease-in-out); }
+  /* filet qui se vide pendant que la notification reste affichée, et le nombre de notifications en attente */
+  .toast { position: relative; overflow: hidden; }
+  .toast .temps { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--p); opacity: .55; transform-origin: left; transform: scaleX(0); }
+  .toast.joue .temps { animation: temps var(--duree, 6s) linear both; }
+  @keyframes temps { from { transform: scaleX(1); } }
+  .toast .attente { position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 7px; background: rgba(255, 255, 255, .1); color: var(--texte-doux); text-shadow: none; }
+  .toast .attente:empty { display: none; }
   .bingo-mini { display: grid; grid-template-columns: repeat(3, 12px); gap: 3px; flex: none; }
   .bingo-mini i { width: 12px; height: 12px; border-radius: 3px; background: rgba(255, 255, 255, .12); }
   .bingo-mini i.on { background: var(--p); }
@@ -122,17 +146,21 @@ function compteur(s) {
     <span class="chiffres">${nombre(p.actuel)} / ${nombre(p.max)}</span>${p.session ? `<em class="chiffres">+${nombre(p.session)} cette session</em>` : ""}</div>`;
 }
 
+// Lignes déjà montrées : seules les nouvelles glissent en place (toutes, en cascade, quand un jeu démarre).
+let vus = new Set(), k = 0;
 function ligne(s) {
   const flou = s.cache && !s.fait && !revele;
-  return `<div class="s ${flou ? "flou" : ""}">${icoSucces(s, s.icongray)}
+  const neuve = !vus.has(s.id);
+  return `<div class="s ${flou ? "flou" : ""} ${neuve ? "entre" : ""}" ${neuve ? `style="--k:${k++}"` : ""}>${icoSucces(s, s.icongray)}
     <div class="txt"><b>${esc(s.nom)}</b><small>${esc(s.desc || "Succès caché")}</small>${compteur(s)}</div>
-    <span class="pct chiffres" style="color:${PALIERS[s.palier]?.couleur || "inherit"}">${pctTxt(s.pct)}</span></div>`;
+    <span class="pct chiffres" ${PALIERS[s.palier] ? `style="--pc:${PALIERS[s.palier].couleur}"` : ""}>${pctTxt(s.pct)}</span></div>`;
 }
+let avant = null; // { appid, faits } du dernier affichage, pour animer la jauge et le compteur
 
 function rendu() {
   const hud = document.getElementById("hud");
-  if (!jeu) return (hud.innerHTML = `<div class="vide">En attente d'un jeu Steam…</div>`);
-  const tous = jeu.succes, t = jeu.touches || {}; // raccourcis choisis dans les Réglages
+  if (!jeu) { avant = null; return (hud.innerHTML = `<div class="vide">En attente d'un jeu Steam…</div>`); }
+  const tous = jeu.succes;
   const restants = tous.filter((s) => !s.fait).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
   const faits = tous.length - restants.length;
   const epingles = new Set(jeu.epingles || []);
@@ -143,7 +171,12 @@ function rendu() {
   // prochains : l'ordre du plan de chasse (fiche 100 %), sinon les plus faciles
   const ordre = jeu.fiche ? new Map(jeu.fiche.plan.flatMap((e) => e.ids).map((id, i) => [id, i])) : null;
   const prochains = libres.filter((s) => !estRare(s, seuil)).sort((a, b) => (ordre ? (ordre.get(a.id) ?? 1e9) - (ordre.get(b.id) ?? 1e9) : 0)).slice(0, cibles.length ? 2 : 3);
-  const autres = restants.length - ratables.length - cibles.length - prochains.length - rares.length;
+  const affRatables = ratables.slice(0, 3);
+  const autres = restants.length - affRatables.length - cibles.length - prochains.length - rares.length;
+  const nouveauJeu = avant?.appid !== jeu.appid, monte = !nouveauJeu && faits > avant.faits;
+  const pctAvant = nouveauJeu ? (faits / tous.length) * 100 : (avant.faits / tous.length) * 100;
+  if (nouveauJeu) vus = new Set();
+  k = 0;
   // Logo officiel du jeu ; si Steam n'en a pas, on affiche le nom.
   hud.innerHTML = `
     <div class="tete">
@@ -151,14 +184,21 @@ function rendu() {
       <span class="nom large" hidden>${esc(jeu.nom)}</span>
       <span class="compte chiffres"><b>${faits}</b> / ${tous.length}</span>
     </div>
-    <div class="jauge progres"><i style="width:${(faits / tous.length) * 100}%"></i></div>
-    ${!restants.length ? `<h2 style="color:var(--bleu)">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
-    ${ratables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater</h2>${ratables.slice(0, 3).map(ligne).join("")}` : ""}
+    <div class="avancee"><div class="jauge progres"><i style="width:${pctAvant}%"></i></div><span class="chiffres">${Math.floor((faits / tous.length) * 100)} %</span></div>
+    ${!restants.length ? `<h2 class="fini">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
+    ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans F6</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
-    ${prochains.length ? `<h2>Prochains objectifs<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
-    ${rares.length ? `<h2>Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
-    <div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autres restants</span>` : ""}
-      <span><span class="touche">${esc(t.details || "F6")}</span>détails</span><span><span class="touche">${esc(t.overlay || "F9")}</span>masquer</span><span><span class="touche">${esc(t.reveler || "F10")}</span>${revele ? "flouter" : "succès cachés"}</span></div>`;
+    ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains objectifs<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
+    ${rares.length ? `<h2 class="rares">${icone("etoile", 13)} Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
+    ${maSerie?.actuelle > 1 || autres > 0 ? `<div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`;
+  for (const s of [...affRatables, ...cibles, ...prochains, ...rares]) vus.add(s.id);
+  // entrée du panneau à l'arrivée d'un jeu ; jauge et compteur qui avancent quand un succès tombe
+  if (nouveauJeu) { hud.classList.remove("arrive"); void hud.offsetWidth; hud.classList.add("arrive"); }
+  if (monte) {
+    hud.querySelector(".compte b")?.classList.add("monte");
+    requestAnimationFrame(() => requestAnimationFrame(() => { const b = hud.querySelector(".avancee .jauge > i"); if (b) b.style.width = (faits / tous.length) * 100 + "%"; }));
+  }
+  avant = { appid: jeu.appid, faits };
 }
 
 // ---------- Déblocages : joués un par un ----------
@@ -216,7 +256,9 @@ function suivant() {
   t.className = "toast";
   t.style.setProperty("--p", c.couleur);
   // étincelles : 10 petits points en cercle autour de la gemme (diamant, saphir, 100 %)
-  t.innerHTML = c.html + (c.etincelles ? `<span class="etincelles">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : "");
+  const duree = c.duree * ({ court: 0.6, long: 1.6 }[reglages.dureeNotifs] || 1);
+  t.style.setProperty("--duree", duree + "ms");
+  t.innerHTML = `<span class="attente">${file.length ? "+" + file.length : ""}</span><span class="temps"></span>` + c.html + (c.etincelles ? `<span class="etincelles">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : "");
   if (reglages.son !== false) jouerSon(c.son);
   void t.offsetWidth; // relance l'animation
   t.className = `toast joue ${c.fete ? "fete" : ""}`;
@@ -224,9 +266,10 @@ function suivant() {
   setTimeout(() => {
     t.className = "toast sort";
     setTimeout(() => { t.className = "toast"; suivant(); }, 230);
-  }, c.duree * ({ court: 0.6, long: 1.6 }[reglages.dureeNotifs] || 1));
+  }, duree);
 }
-const notifier = (n) => { file.push(n); if (!enCours) suivant(); };
+// une notification qui arrive pendant qu'une autre est affichée : le compteur « +N » se met à jour
+const notifier = (n) => { file.push(n); if (!enCours) suivant(); else { const a = document.querySelector("#toast .attente"); if (a) a.textContent = "+" + file.length; } };
 
 ipcRenderer.on("jeu", (_, j) => {
   jeu = j;

@@ -3,7 +3,7 @@
 // ---------- Succès ----------
 function ligneSucces(s) {
   const p = PALIERS[s.palier] || PALIERS.bronze;
-  return `<button class="ligne ${estFlou(s) ? "flou" : ""} ${etat.choix === s.id ? "choisi" : ""}" data-succes="${esc(s.id)}" style="--p:${p.couleur}">
+  return `<button class="ligne ${estFlou(s) ? "flou" : ""} ${etat.choix === s.id ? "choisi" : ""}" data-succes="${esc(s.id)}" style="--p:${p.couleur}"${estFlou(s) ? ` title="Succès caché : clic droit pour l'afficher"` : ""}>
     <span class="icone-succes p-${s.palier}"><img src="${esc(s.fait ? s.icon : s.icongray)}" loading="lazy"></span>
     <span class="txt"><b>${s.fait ? icone("ok", 14) : ""}${s.ratable && !s.fait ? `<span class="ratable">${icone("alerte", 13)}</span>` : ""}${estEpingle(s) && !s.fait ? `<span class="epingle">${icone("epingle", 13)}</span>` : ""}${esc(s.nom)}</b>
       <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${esc(s.desc || "Pas de description chez Steam")}</small>
@@ -72,7 +72,8 @@ function detailSucces(s) {
     <h2 class="large">Succès caché</h2>
     <p class="desc">Steam le garde secret : son nom et sa description peuvent dévoiler une partie de l'histoire ou une surprise du jeu. Tu veux le voir quand même ?</p>
     <div class="actions"><button class="bouton" data-reveler="${esc(s.id)}">${icone("oeil", 15)} Voir quand même</button>
-      ${hist.avant.length ? `<button class="bouton second" data-revenir>${icone("retour", 15)} Revenir</button>` : ""}</div>`;
+      ${hist.avant.length ? `<button class="bouton second" data-revenir>${icone("retour", 15)} Revenir</button>` : ""}</div>
+    <p class="desc-petite">Astuce : un clic droit sur un succès caché de la liste l'affiche aussi, et un second clic droit le cache à nouveau.</p>`;
   const p = PALIERS[s.palier] || PALIERS.bronze;
   const pr = s.progres;
   return `

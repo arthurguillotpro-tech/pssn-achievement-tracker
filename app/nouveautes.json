@@ -1,4 +1,14 @@
 {
+  "1.0.1": [
+    "Overlay retravaillé : titres de section plus clairs, rareté dans une pastille lisible, le compteur et la barre avancent quand un succès tombe, et les nouveaux objectifs glissent en place.",
+    "Overlay plus léger : les raccourcis clavier ne sont plus rappelés en bas (ils se règlent dans F6, Réglages).",
+    "Notifications : un filet montre combien de temps elles restent affichées, et « +2 » indique celles qui attendent leur tour.",
+    "Bibliothèque : le graphique des 14 jours laisse la place, la recherche passe en tête, le panneau du jeu est plus large et la grille montre deux rangées entières.",
+    "Bibliothèque : cliquer sur un jeu ne fait plus défiler la grille.",
+    "Clic droit sur un succès caché pour l'afficher, un second clic droit pour le cacher à nouveau.",
+    "Pastille de présence des amis plus discrète, allumée, avec un halo qui respire (plus rapide quand l'ami joue).",
+    "Barres de défilement plus fines et plus propres dans toute l'app."
+  ],
   "1.0.0": [
     "Fiche 100 % sur chaque jeu : le nombre de parties qu'il faut probablement (difficultés, parties avec contraintes, fins multiples, nouvelle partie +), avec les succès qui l'expliquent, une difficulté estimée sur 10 et le temps que les membres de Passione ont mis pour le finir.",
     "Plan de chasse : un nouveau filtre range ce qu'il te reste dans le bon ordre (à ne pas rater, première partie, collections, parties suivantes, long terme, en ligne). L'overlay te propose les prochains objectifs dans cet ordre.",

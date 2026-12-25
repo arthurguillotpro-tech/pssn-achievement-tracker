@@ -48,6 +48,7 @@ function rendre() {
   $("page").innerHTML = bienvenue10() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
   if (nouvellePage) { derniereEntree = cleEntree; rejouer($("page"), "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
+  cadrerGrille(); // tailles exactes avant de remettre le défilement, sinon la grille « saute »
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
   if (etat.page === "profil") brancherVideos();
   derniereVue = vue; dernierChoix = `${etat.choix}|${etat.choixJeu}`;
@@ -213,7 +214,22 @@ function ajusterBarre() {
   for (const n of SERRAGES) { if (b.scrollWidth <= b.clientWidth + 1) break; b.classList.add(n); }
 }
 let minuteurTaille = null;
-window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); }); });
+window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); cadrerGrille(); }); });
+
+// Bibliothèque : deux rangées entières remplissent la hauteur de la grille, 7 jeux par rangée quand la largeur le permet.
+// Les rangées ont une hauteur exacte, ce qui garde le défilement au même endroit quand la page se redessine.
+const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 26, minAffiche: 150 };
+function cadrerGrille() {
+  const g = document.querySelector(".biblio-colonnes .grille");
+  if (!g) return;
+  const affiche = Math.max(GRILLE.minAffiche, (g.clientHeight - 2 * GRILLE.pad - GRILLE.ecartY) / 2 - GRILLE.bas);
+  const larg = affiche * 2 / 3, place = g.clientWidth - 2 * GRILLE.pad;
+  let cols = 7;
+  while (cols > 2 && (place - (cols - 1) * GRILLE.ecartX) / cols < larg * 0.8) cols--; // trop étroit : moins de colonnes plutôt que des affiches écrasées
+  g.style.setProperty("--cols", cols);
+  g.style.setProperty("--affiche", affiche + "px");
+  g.style.setProperty("--larg", Math.min(larg, (place - (cols - 1) * GRILLE.ecartX) / cols) + "px");
+}
 
 // Arrivée de la 1.0 : un bandeau unique qui montre les grandes nouveautés, jusqu'à ce qu'on le ferme.
 function bienvenue10() {

@@ -267,6 +267,15 @@ $("fermer").innerHTML = icone("fermer", 16);
 $("precedent").innerHTML = icone("retour", 16);
 $("suivant").innerHTML = `<span style="display:inline-flex;transform:scaleX(-1)">${icone("retour", 16)}</span>`;
 // boutons latéraux de la souris (arrière / avant)
+// Clic droit sur un succès caché : il s'affiche (un second clic droit le refloute). Rien ne change pour les autres succès.
+document.addEventListener("contextmenu", (e) => {
+  const el = e.target.closest("[data-succes]");
+  const s = el && jeuAffiche()?.succes.find((x) => x.id === el.dataset.succes);
+  if (!s?.cache || s.fait || etat.revele) return;
+  e.preventDefault();
+  if (etat.reveles.has(s.id)) etat.reveles.delete(s.id); else etat.reveles.add(s.id);
+  rendre();
+});
 document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); naviguer(e.button === 3 ? -1 : 1); } });
 ipcRenderer.on("naviguer", (_, sens) => naviguer(sens)); // la même chose envoyée par Windows
 $("reduire").innerHTML = icone("reduire", 16);
