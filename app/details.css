@@ -127,10 +127,12 @@ nav button.actif { color: var(--texte); background: color-mix(in srgb, var(--ble
 .entete-page { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 14px 10px 2px; flex: none; flex-wrap: wrap; }
 .entete-page h1 { margin: 0; font-size: 30px; }
 .entete-page p { margin: 6px 0 0; color: var(--texte-doux); }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); align-content: center; gap: 14px 24px; padding: 16px 22px; flex: none; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
-.stats div { display: flex; flex-direction: column; gap: 3px; }
-.stats b { font-size: clamp(18px, 1.65vw, 24px); font-stretch: 118%; font-weight: 700; font-variant-numeric: tabular-nums; }
-.stats span { color: var(--texte-doux); font-size: 12.5px; }
+/* chiffres clés : toujours une seule rangée, colonnes égales, tout centré dans sa colonne, un filet entre deux */
+.stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 14px 6px; flex: none; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.stats div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 6px; text-align: center; }
+.stats div + div { box-shadow: -1px 0 0 var(--bord); }
+.stats b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; white-space: nowrap; font-size: clamp(15px, 1.65vw, 24px); font-stretch: 118%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats div > span { color: var(--texte-doux); font-size: clamp(11px, .95vw, 12.5px); line-height: 1.3; }
 .stats .or b { color: var(--or); }
 .grille { overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 20px 16px; align-content: start;
           border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
@@ -228,6 +230,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .stats .palier b { color: var(--p); }
 
 /* ---------- graphique ---------- */
+.graph { padding: 16px 18px 14px; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); flex: none; }
+.graph-titre { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; margin-bottom: 12px; }
 .barres { display: flex; gap: 8px; height: 64px; align-items: flex-end; }
 .barre-jour { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
 .barre-jour i { width: 100%; min-height: 4px; border-radius: 5px; background: var(--degrade); opacity: .9; }
@@ -235,7 +239,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .barre-jour span { font-size: 10.5px; color: var(--texte-pale); text-transform: capitalize; }
 .barres.mois { height: 100px; }
 .biblio-haut { flex: none; }
-.biblio-haut .stats { gap: 12px 28px; align-content: center; }
 /* bibliothèque : la recherche passe en tête de la barre, le panneau du jeu prend plus de place */
 .biblio-outils { flex-wrap: nowrap; gap: 2px; }
 .biblio-outils .recherche { order: -1; margin-left: 0; margin-right: 4px; flex: 1 1 200px; min-width: 120px; max-width: 280px; }
@@ -376,7 +379,6 @@ button.capsule { font: inherit; }
 
 /* ---------- gemmes ---------- */
 .pct-palier { display: inline-flex; align-items: center; gap: 6px; }
-.stats .palier b { display: inline-flex; align-items: center; gap: 7px; }
 .mini-paliers span { display: inline-flex; align-items: center; gap: 3px; }
 .socle-trophee .gemme { position: absolute; left: calc(50% + 28px); bottom: -10px; }
 .ligne-profil .medaille .gemme { margin: 0; }
@@ -697,11 +699,17 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 .calendrier i.j1 { background: color-mix(in srgb, var(--bleu) 35%, transparent); } .calendrier i.j2 { background: color-mix(in srgb, var(--bleu) 60%, transparent); }
 .calendrier i.j3 { background: var(--bleu); } .calendrier i.j4 { background: var(--or); }
 .calendrier-legende { display: block; margin: 8px 6px 2px; color: var(--texte-pale); font-size: 11.5px; }
-.badges-saison { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 6px; }
-.badge-saison { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 12px; background: rgba(255, 255, 255, .04); }
-.badge-saison .gemme { grid-row: 1 / 3; }
-.badge-saison b { font-size: 13px; } .badge-saison small { color: var(--texte-pale); font-size: 11px; text-transform: capitalize; }
-.badge-saison.p1 { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 45%, transparent); }
+.carte-badges { container-type: inline-size; display: flex; flex-direction: column; }
+.carte-badges h3 small { margin-left: auto; font-weight: 500; font-size: 11.5px; color: var(--texte-pale); }
+.badges-saison { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(84px, 1fr); gap: 8px; margin: 4px 6px 6px; }
+@container (min-width: 640px) { .badges-saison { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (max-width: 330px) { .badges-saison { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.badge-saison { --c: transparent; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 9px 4px 8px; border-radius: 12px; text-align: center;
+  background: linear-gradient(color-mix(in srgb, var(--c) 13%, transparent), transparent 75%), rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent); }
+.badge-saison .gemme { margin-bottom: 3px; }
+.badge-saison b { font-size: 13.5px; line-height: 1.2; } .badge-saison small { color: var(--texte-pale); font-size: 11px; white-space: nowrap; }
+.badge-saison.p1 { --c: var(--or); } .badge-saison.p2 { --c: #c8d0d8; } .badge-saison.p3 { --c: #d08a4f; }
+.badge-saison.hors b { color: var(--texte-pale); font-weight: 600; } .badge-saison.hors .gemme { opacity: .55; }
 .carte-duo .desc { margin: 2px 6px 8px; }
 .carte-duo .n { color: var(--texte-pale); font-weight: 500; font-size: 12px; margin-left: 4px; }
 .duo-liste { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
@@ -737,10 +745,14 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 .choix button.actif { transition: background-color var(--t-court) ease, color var(--t-court) ease; }
 
 /* arrivée d'une page : le contenu monte de quelques pixels, les premiers éléments l'un après l'autre */
-.page.entre > * { animation: arrivee 300ms var(--ease-out) both; }
-.page.entre > :nth-child(2) { animation-delay: 30ms; } .page.entre > :nth-child(3) { animation-delay: 60ms; } .page.entre > :nth-child(n+4) { animation-delay: 90ms; }
+.page.entre > * { animation: arrivee 190ms var(--ease-out) both; }
+/* boutons arrière et avant : la page est lisible dès la première image, elle glisse à peine dans le sens du geste */
+.page.recule > * { animation: recule 130ms var(--ease-out) both; } .page.avance > * { animation: avance 130ms var(--ease-out) both; }
+@keyframes recule { from { opacity: .75; transform: translateX(-10px); } } @keyframes avance { from { opacity: .75; transform: translateX(10px); } }
+body.peu-anim .page.recule > *, body.peu-anim .page.avance > * { animation: none; }
+.page.entre > :nth-child(n+2) { animation-delay: 20ms; } .page.entre > :nth-child(n+4) { animation-delay: 40ms; }
 .page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(-n+10) {
-  animation: arrivee 280ms var(--ease-out) both; animation-delay: calc(60ms + var(--n, 0) * 35ms); }
+  animation: arrivee 190ms var(--ease-out) both; animation-delay: calc(20ms + var(--n, 0) * 18ms); }
 .page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(2) { --n: 1; }
 .page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(3) { --n: 2; }
 .page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(4) { --n: 3; }

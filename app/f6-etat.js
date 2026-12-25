@@ -12,7 +12,7 @@ const memoriser = () => {
 };
 const etat = {
   page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
-  modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilCharge: null,
+  modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilsEnRoute: new Set(),
   courant: null, vu: null, biblio: null, analyse: null,
   reglages: { opacite: 0.6, position: "haut-droite", seuil: 5, palette: "auto" },
   choix: null, choixJeu: null, revele: false, reveles: new Set(), chargement: null, themesOuverts: false,

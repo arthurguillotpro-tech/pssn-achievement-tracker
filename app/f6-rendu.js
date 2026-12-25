@@ -4,12 +4,63 @@
 const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
 const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil";
+let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
 function rejouer(el, classe) {
   if (!el) return;
   el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe);
   clearTimeout(el._finAnim); el._finAnim = setTimeout(() => el.classList.remove(classe), 700);
+}
+
+// ---------- retouche de la page ----------
+// Pose le nouveau contenu en gardant les éléments qui n'ont pas changé : l'icône sous la souris reste la même pendant une mise à jour
+// (sinon son effet de survol repartait de zéro à chaque fois), les images ne clignotent pas et une saisie en cours est gardée.
+// Images que Steam n'a pas : notées, pour ne pas les redemander à chaque retouche (elles le sont en rouvrant la page).
+const imagesAbsentes = new WeakSet(), adressesAbsentes = new Set();
+const moule = document.createElement("template"); // contenu inerte : rien ne se charge avant d'être posé
+const cleNoeud = (e) => (e.nodeType !== 1 ? "" : e.id || e.dataset.jeu || e.dataset.succes || e.dataset.profil || e.dataset.ami || e.dataset.voirSucces || e.dataset.reglage || e.dataset.bascule || "");
+function memeNoeud(a, b) {
+  if (a.nodeType !== b.nodeType) return false;
+  if (a.nodeName === "VIDEO" && b.dataset?.video) return a.dataset.video === b.dataset.video; // arrière-plan animé déjà branché
+  if (a.nodeName !== b.nodeName || cleNoeud(a) !== cleNoeud(b)) return false;
+  // une autre image (ou une image en échec) est remplacée : sinon l'ancienne resterait affichée le temps que la nouvelle arrive
+  return a.nodeName !== "IMG" || (a.dataset.origine || a.getAttribute("src")) === b.getAttribute("src");
+}
+function accorder(a, b) {
+  if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a.nodeName === "VIDEO" || a.dataset.origine) return;
+  if (imagesAbsentes.has(a)) { aRemasquer.push(a); return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if (a.nodeName === "INPUT" && b.hasAttribute("value") && a !== document.activeElement && a.value !== b.getAttribute("value")) a.value = b.getAttribute("value");
+  accorderEnfants(a, b);
+}
+function accorderEnfants(a, b) {
+  const libres = [...a.childNodes], parCle = new Map();
+  const voulus = [...b.childNodes].filter((v) => !(v.nodeName === "IMG" && adressesAbsentes.has(v.getAttribute("src")) && v.getAttribute("onerror") === "this.remove()"));
+  for (const n of libres) { const c = cleNoeud(n); if (c) (parCle.get(c) || parCle.set(c, []).get(c)).push(n); }
+  const pris = new Set();
+  let i = 0;
+  const trouves = voulus.map((v) => {
+    const c = cleNoeud(v);
+    let n = null;
+    if (c) n = (parCle.get(c) || []).find((x) => !pris.has(x) && memeNoeud(x, v));
+    else for (let k = i, essais = 0; k < libres.length && essais < 6; k++) { if (pris.has(libres[k])) continue; if (memeNoeud(libres[k], v)) { n = libres[k]; i = k + 1; break; } essais++; }
+    if (n) pris.add(n);
+    return n || null;
+  });
+  for (const n of libres) if (!pris.has(n)) n.remove(); // d'abord ce qui part : le reste n'a presque jamais besoin de bouger
+  voulus.forEach((v, k) => {
+    const n = trouves[k], place = a.childNodes[k] || null;
+    if (n) { if (n !== place) a.insertBefore(n, place); accorder(n, v); } else a.insertBefore(document.importNode(v, true), place);
+  });
+}
+let aRemasquer = [];
+function poser(el, html) {
+  moule.innerHTML = html; aRemasquer = [];
+  accorderEnfants(el, moule.content);
+  for (const i of aRemasquer) if (i.isConnected) { if (i.onerror) i.onerror(); else i.style.visibility = "hidden"; } // le nom à la place du logo, etc.
 }
 
 let aRendre = false;
@@ -33,7 +84,7 @@ function rendre() {
     $("ambiance").style.setProperty("--art", fondArt ? `url('${fondArt}')` : "none");
     $("ambiance").classList.toggle("leger", !!j?.fond);
   }
-  $("menu").innerHTML = Object.entries(PAGES).map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join("");
+  poser($("menu"), Object.entries(PAGES).map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join(""));
   // champ de saisie en cours (recherche, ami, réglage) : il garde le curseur même si une mise à jour en direct redessine la page
   const champ = document.activeElement?.matches?.("input[id]") ? document.activeElement : null;
   const focus = champ ? { id: champ.id, pos: champ.type === "range" ? null : champ.selectionStart } : null;
@@ -45,12 +96,14 @@ function rendre() {
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
   const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
-  $("page").innerHTML = bienvenue() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
-  if (nouvellePage) { derniereEntree = cleEntree; rejouer($("page"), "entre"); }
+  const contenu = bienvenue() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
+  if (nouvellePage) { adressesAbsentes.clear(); $("page").innerHTML = contenu; } else poser($("page"), contenu);
+  if (nouvellePage) { derniereEntree = cleEntree; $("page").classList.remove("entre", "recule", "avance"); rejouer($("page"), sensArrivee < 0 ? "recule" : sensArrivee > 0 ? "avance" : "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
   cadrerGrille(); // tailles exactes avant de remettre le défilement, sinon la grille « saute »
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
   if (etat.page === "profil") brancherVideos();
+  if (etat.page === "profil" || etat.page === "amis") preparerProfils();
   derniereVue = vue; dernierChoix = `${etat.choix}|${etat.choixJeu}`;
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
   ajusterBarre();
@@ -58,15 +111,15 @@ function rendre() {
   memoriser();
   const moi = etat.amis?.moi;
   $("rang").title = moi?.rang?.suivant ? `Voir mon profil · ${moi.rang.nomSuivant} à ${nombre(moi.rang.suivant)} points` : "Voir mon profil";
-  $("rang").innerHTML = moi && aDesPoints() ? `${badgeRang(moi.rang.niveau, 30)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
-    ${moi.rang.suivant ? `<span class="jauge progres"><i style="width:${((moi.points - moi.rang.min) / (moi.rang.suivant - moi.rang.min)) * 100}%"></i></span>` : ""}` : "";
-  if (focus && $(focus.id)) { $(focus.id).focus(); if (focus.pos != null) try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
+  poser($("rang"), moi && aDesPoints() ? `${badgeRang(moi.rang.niveau, 30)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
+    ${moi.rang.suivant ? `<span class="jauge progres"><i style="width:${((moi.points - moi.rang.min) / (moi.rang.suivant - moi.rang.min)) * 100}%"></i></span>` : ""}` : "");
+  if (focus && $(focus.id) && $(focus.id) !== document.activeElement) { $(focus.id).focus(); if (focus.pos != null) try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
   const c = etat.courant;
-  $("etat").innerHTML = (c ? `<span class="point"></span><span class="texte-etat">Suivi en direct : ${esc(c.nom)}, ${c.succes.filter((s) => s.fait).length} succès sur ${c.succes.length}</span>`
+  poser($("etat"), (c ? `<span class="point"></span><span class="texte-etat">Suivi en direct : ${esc(c.nom)}, ${c.succes.filter((s) => s.fait).length} succès sur ${c.succes.length}</span>`
     : `<span class="point off"></span><span class="texte-etat">Aucun jeu Steam lancé pour l'instant</span>`) +
     (etat.reglages.nePasDeranger ? `<button class="ndd" data-bascule="nePasDeranger" title="Clique pour réactiver les notifications">${icone("cloche", 13)} Ne pas déranger</button>` : "") +
     (etat.reglages.majPrete ? `<button class="bouton petit maj" data-maj>${icone("actualiser", 13)} Version ${esc(etat.reglages.majPrete)} prête : redémarrer</button>` : "") +
-    `<span class="version"><img class="steam" src="steam.svg" alt=""> Données Steam · PSSN Achievement Tracker ${esc(etat.reglages.version || "0.9")}</span>`;
+    `<span class="version"><img class="steam" src="steam.svg" alt=""> Données Steam · PSSN Achievement Tracker ${esc(etat.reglages.version || "0.9")}</span>`);
 }
 
 function ouvrirSoluce(type) {
@@ -156,7 +209,7 @@ function sauver(cle, valeur) {
 // ---------- historique : bouton retour, boutons latéraux de la souris, Alt+← et Alt+→ ----------
 // Une position = page + profil ouvert + jeu affiché. Changer de filtre ou de succès sélectionné ne compte pas.
 const hist = { avant: [], apres: [], pos: null, attendu: null };
-const positionActuelle = () => ({ page: etat.page, profilId: etat.profilId, vu: etat.vu ? { appid: etat.vu.appid, de: etat.vu.de?.steamid || null, nom: etat.vu.nom } : null });
+const positionActuelle = () => ({ page: etat.page, profilId: etat.profilId, donnees: etat.vu, t: Date.now(), vu: etat.vu ? { appid: etat.vu.appid, de: etat.vu.de?.steamid || null, nom: etat.vu.nom } : null });
 const clePos = (p) => JSON.stringify([p.page, p.profilId, p.vu?.appid, p.vu?.de]);
 function noterPosition() {
   if (etat.page === "accueil") return;
@@ -171,25 +224,31 @@ function noterPosition() {
   if (!hist.pos || k !== clePos(hist.pos)) hist.pos = p;
   majBoutonsHist();
 }
-let dernierSaut = 0;
-function naviguer(sens) {
-  if (Date.now() - dernierSaut < 150) return; // un même clic peut arriver deux fois (souris + Windows)
-  dernierSaut = Date.now();
+let dernierSaut = { t: 0, source: "" };
+function naviguer(sens, source = "app") {
+  // un même clic arrive parfois deux fois, par la souris puis par Windows : le doublon est ignoré, pas les clics rapides
+  if (source !== dernierSaut.source && Date.now() - dernierSaut.t < 300) return;
+  dernierSaut = { t: Date.now(), source };
   const pile = sens < 0 ? hist.avant : hist.apres, autre = sens < 0 ? hist.apres : hist.avant;
   const cible = pile.pop();
   if (!cible) return;
   hist.pos.defil = [...$("page").querySelectorAll(DEFILABLES)].map((e) => e.scrollTop);
+  if (etat.vu && etat.vu.appid === hist.pos.vu?.appid) Object.assign(hist.pos, { donnees: etat.vu });
   autre.push(hist.pos);
   hist.pos = cible;
   arreterCapture();
   Object.assign(etat, { page: cible.page, profilId: cible.profilId, recherche: "", choix: null });
-  if (cible.vu) {
+  if (cible.donnees && Date.now() - cible.t < 1800000) { // jeu déjà vu il y a moins de 30 min : affiché tout de suite, sans repasser par Steam
+    etat.vu = !cible.vu.de && etat.courant?.appid === cible.vu.appid ? null : cible.donnees; etat.chargement = null; hist.attendu = null;
+  } else if (cible.vu) {
     hist.attendu = { k: clePos(cible), t: Date.now() };
     etat.chargement = cible.vu.appid;
     ipcRenderer.send("voir-jeu", { appid: cible.vu.appid, steamid: cible.vu.de || undefined });
   } else etat.vu = null;
+  sensArrivee = sens;
   rendre();
-  if (cible.defil) requestAnimationFrame(() => [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (cible.defil[i]) e.scrollTop = cible.defil[i]; }));
+  sensArrivee = 0;
+  if (cible.defil) [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (cible.defil[i]) e.scrollTop = cible.defil[i]; }); // avant le premier affichage : aucun saut
 }
 const nomPos = (p) => !p ? "" : p.vu ? `les succès de ${p.vu.nom || "ce jeu"}` : p.page === "profil" && p.profilId && p.profilId !== moiId()
   ? `le profil de ${etat.amis?.profils?.[p.profilId]?.nom || "ton ami"}` : PAGES[p.page] || "";

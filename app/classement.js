@@ -56,6 +56,10 @@ async function pourcentsDe(appid) {
   return cachePourcents.get(appid);
 }
 
+// Certains jeux sans aucun succès font répondre 500 à Steam au lieu de « pas de succès » : la liste officielle du jeu tranche.
+const sansSucces = (appid) => get(`${API}/IPlayerService/GetGameAchievements/v1/?appid=${appid}&language=french`)
+  .then((r) => !!r?.response && !r.response.achievements?.length, () => false);
+
 async function jeu(cfg, g, steamId, exceptions) {
   let a;
   try { a = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamId}&appid=${g.appid}&l=french`); }
@@ -118,6 +122,7 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
           if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
           deSuite = 0;
         } catch (e) {
+          if (/^Steam a répondu 5/.test(e.message) && (await sansSucces(g.appid))) { videsApres[g.appid] = g.playtime_forever; progres(++faits, jeux.length); continue; }
           reporter(g); dernier = e;
           if (definitive(e) || ++deSuite >= PANNE) arret ||= e;
         }

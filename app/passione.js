@@ -47,15 +47,16 @@ function saisons(membres, maintenant = Date.now()) {
     return membres.map((m) => ({ id: m.id, nom: m.nom, avatar: m.avatar, ...bilanMois(m, cle) }))
       .filter((r) => r.succes > 0).sort((a, b) => b.points - a.points || b.succes - a.succes);
   };
-  const passees = [];
+  const passees = [], mois = []; // mois : les 12 derniers, même vides, avec la place de chacun
   for (let k = 0, cle = moisPrecedent(actuelle); k < 12; k++, cle = moisPrecedent(cle)) {
     const c = classer(cle);
+    mois.push({ cle, nom: nomMois(cle), places: Object.fromEntries(c.map((r, i) => [r.id, i + 1])) });
     if (c.length) passees.push({ cle, nom: nomMois(cle), podium: c.slice(0, 3) });
   }
   const badges = {};
   for (const s of passees) s.podium.forEach((r, i) => (badges[r.id] ||= []).push({ cle: s.cle, nom: s.nom, place: i + 1 }));
   const fin = debutMois(moisSuivant(actuelle)) * 1000;
-  return { cle: actuelle, nom: nomMois(actuelle), fin, joursRestants: Math.ceil((fin - maintenant) / 86400000), classement: classer(actuelle), passees, badges };
+  return { cle: actuelle, nom: nomMois(actuelle), fin, joursRestants: Math.ceil((fin - maintenant) / 86400000), classement: classer(actuelle), passees, mois, badges };
 }
 
 // ---------- séries : jours d'affilée avec au moins un succès ----------
@@ -185,6 +186,7 @@ if (require.main === module) {
   assert.deepStrictEqual(s.classement.map((r) => [r.id, r.points]), [["B", 250], ["A", 110]]); // le jeu suspect ne compte pas
   assert.deepStrictEqual(s.passees[0].podium.map((r) => r.id), ["A", "B"]); // novembre : diamant de A (250) > argent de B (25)
   assert.deepStrictEqual(s.badges.A[0], { cle: "2026-11", nom: "novembre 2026", place: 1 });
+  assert.deepStrictEqual([s.mois.length, s.mois[0].places, s.mois[1].places], [12, { A: 1, B: 2 }, {}]);
   assert.strictEqual(s.joursRestants, 8);
 
   // série : 22, 23, 24 décembre = 3 jours ; record 3

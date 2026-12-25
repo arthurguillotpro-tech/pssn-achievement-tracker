@@ -1,4 +1,14 @@
 {
+  "1.1.3": [
+    "Profil : tes saisons Passione tiennent dans une grille régulière des 12 derniers mois, avec ta place même hors podium.",
+    "Barres de chiffres (profil, bibliothèque, bilan) : une seule rangée, colonnes égales et tout centré.",
+    "Trophées : nouvelle animation au survol (il se soulève, pivote et prend la lumière), seulement quand la souris est sur le trophée.",
+    "Profils : passer d'un ami à l'autre est immédiat. Ils se préparent d'avance, et rien ne disparaît pendant le rafraîchissement.",
+    "Boutons arrière et avant (souris et flèches en haut à gauche) : la page revient d'un coup, à l'endroit où tu l'avais laissée, et un jeu déjà ouvert n'est plus rechargé.",
+    "Correction : pendant une mise à jour, les icônes sous la souris ne clignotent plus en boucle. La page est retouchée au lieu d'être recréée.",
+    "Correction : un jeu sans aucun succès pour lequel Steam répond une erreur (Spring Dash) n'est plus signalé.",
+    "Correction : le graphique « Mois par mois » du Bilan retrouve son cadre."
+  ],
   "1.1.2": [
     "Correction : l'app disait « clé API refusée » alors que la clé était bonne et que Steam gardait les succès privés. Elle dit maintenant la vraie cause, avec un bouton pour ouvrir la page Confidentialité de Steam.",
     "Nouveau dans Réglages, Compte et données : change ta clé API dans l'app. Elle est vérifiée avant d'être enregistrée, sans toucher à config.json ni redémarrer.",

@@ -5,9 +5,28 @@ const moiId = () => etat.amis?.moi?.steamid || etat.reglages.steamId;
 const idProfil = () => etat.profilId || moiId();
 function demanderProfil(id) {
   const p = etat.profils[id];
-  if (!id || etat.profilCharge === id || (p && Date.now() - p.date < 120000)) return; // gardé 2 min : le statut Steam bouge peu
-  etat.profilCharge = id;
+  if (!id || etat.profilsEnRoute.has(id) || (p?.complet && Date.now() - p.date < 120000)) return; // gardé 2 min : le statut Steam bouge peu
+  etat.profilsEnRoute.add(id);
   ipcRenderer.send("profil", id);
+}
+// Sur Amis et Profil, les profils des autres se préparent d'avance, un par un : au clic, tout est déjà là.
+let preparation = false;
+function preparerProfils() {
+  if (preparation || etat.profilsEnRoute.size) return;
+  const id = (etat.amis?.membres || []).find((m) => !etat.profils[m]);
+  if (!id) return;
+  preparation = true;
+  setTimeout(() => { preparation = false; if (etat.page === "amis" || etat.page === "profil") { if (!etat.profils[id] && !etat.profilsEnRoute.has(id)) { etat.profilsEnRoute.add(id); ipcRenderer.send("profil", { steamid: id, leger: true }); } } }, 350);
+}
+// Un profil arrive en plusieurs fois (ce qu'on sait, puis Steam, puis les icônes) : une étape n'efface jamais ce qu'on avait déjà de mieux.
+function recevoirProfil(d) {
+  const a = etat.profils[d.steamid];
+  if (a) {
+    if (!d.infosOk && a.infosOk) Object.assign(d, { infos: a.infos, infosOk: true });
+    if (!d.complet && a.complet) { const connus = (l) => { const m = new Map(l.map((x) => [`${x.appid}:${x.quand}:${x.pct}`, x])); return (n) => m.get(`${n.appid}:${n.quand}:${n.pct}`) || n; };
+      d.rares = d.rares.map(connus(a.rares)); d.derniers = d.derniers.map(connus(a.derniers)); }
+  }
+  etat.profils[d.steamid] = d;
 }
 function ouvrirProfil(id) { arreterCapture(); etat.page = "profil"; etat.profilId = id; etat.recherche = ""; rendre(); }
 
@@ -49,7 +68,7 @@ function pageProfil() {
         ${o?.cadre ? imageSecours(o.cadre, "cadre-avatar") : ""}</span>
       <div class="identite">
         <h1 class="large">${esc(nom)}</h1>
-        <div class="statut-profil s-${cs}"><span class="pastille"></span>${d.complet === false && !i.statut && !i.enJeu ? "Mise à jour depuis Steam…" : txtStatut}</div>
+        <div class="statut-profil s-${cs}"><span class="pastille"></span>${!d.infosOk && !i.statut && !i.enJeu ? "Mise à jour depuis Steam…" : txtStatut}</div>
         <div class="infos-profil">${i.niveau != null ? `<span class="niveau" title="${b ? `${nombre(b.reste)} XP avant le niveau ${i.niveau + 1}` : ""}"><span class="niveau-steam" style="--n:${(b ? b.avance : 0) * 360}deg">${i.niveau}</span>Niveau Steam</span>` : ""}
           ${b?.nb ? `<span>${nb(b.nb, "badge")}</span>` : ""}
           ${i.cree ? `<span>Sur Steam depuis ${new Date(i.cree * 1000).getFullYear()}</span>` : ""}</div>
@@ -112,6 +131,7 @@ function imageSecours(liste, classe) {
 }
 function imageSuivante(img) {
   const [suivante, ...reste] = img.dataset.secours.split("|").filter(Boolean);
+  img.dataset.origine ||= img.getAttribute("src");
   if (suivante) { img.dataset.secours = reste.join("|"); img.src = suivante; return; }
   img.parentNode?.classList.remove("avec-fond", "avec-cadre"); // plus d'image : on revient à l'affichage habituel
   img.remove();
@@ -120,14 +140,14 @@ const mouvementReduit = () => matchMedia("(prefers-reduced-motion: reduce)").mat
 // Arrière-plan animé : une seule vidéo par profil, gardée entre deux rendus pour qu'elle ne recommence pas à chaque mise à jour.
 const videosProfil = new Map();
 function brancherVideos() {
-  for (const place of document.querySelectorAll(".fond-steam[data-video]")) {
+  for (const place of document.querySelectorAll("span.fond-steam[data-video]")) {
     const cle = place.dataset.video;
     let v = videosProfil.get(cle);
     if (!v) {
       const f = JSON.parse(cle);
       v = document.createElement("video");
       Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: f.image?.[0] || "" });
-      v.className = "fond-steam";
+      v.className = "fond-steam"; v.dataset.video = cle;
       v.innerHTML = [...(f.webm || []).map((u) => `<source src="${esc(u)}" type="video/webm">`), ...(f.mp4 || []).map((u) => `<source src="${esc(u)}" type="video/mp4">`)].join("");
       // aucune source lisible : on revient à l'affichage habituel
       v.lastElementChild?.addEventListener("error", () => { v.parentNode?.classList.remove("avec-fond"); v.remove(); videosProfil.delete(cle); });
@@ -150,10 +170,18 @@ function blocPassione(id, moi, jeux) {
       <div class="serie-chiffres"><span><b class="chiffres ${sr.actuelle ? "" : "eteinte"}">${sr.actuelle}</b><small>${sr.actuelle > 1 ? "jours d'affilée" : "jour"}${sr.actuelle && !sr.aujourdhui ? ", à prolonger aujourd'hui" : ""}</small></span>
         <span><b class="chiffres">${sr.record}</b><small>record</small></span></div>
       ${calendrier(sr.jours)}</div>` : ""}
-    ${badges.length ? `<div class="carte-profil carte-badges"><h3>${icone("ruban", 15)} Saisons Passione</h3><div class="badges-saison">${badges.slice(0, 8).map((b) => `
-      <span class="badge-saison p${b.place}" title="${b.place === 1 ? "1re" : `${b.place}e`} place en ${esc(b.nom)}">${gemme(PLACES[b.place - 1], "mini")}<b>${b.place === 1 ? "1re" : `${b.place}e`}</b><small>${esc(b.nom)}</small></span>`).join("")}</div></div>` : ""}
+    ${badges.length ? saisonsProfil(id, P.saison.mois || []) : ""}
     ${comparaison}
   </div>`;
+}
+
+// Les 12 derniers mois, une case de même taille chacun : la grille est toujours pleine (12 se divise par 6, 4 et 3).
+function saisonsProfil(id, mois) {
+  const rang = (n) => (n === 1 ? "1re" : `${n}e`);
+  return `<div class="carte-profil carte-badges"><h3>${icone("ruban", 15)} Saisons Passione<small>12 derniers mois</small></h3><div class="badges-saison">${mois.map((m) => {
+    const p = m.places[id], podium = p <= 3, court = new Date(`${m.cle}-15T12:00`).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
+    return `<span class="badge-saison ${podium ? `p${p}` : "hors"}" title="${p ? `${rang(p)} place en ${esc(m.nom)}` : `Aucun succès en ${esc(m.nom)}`}">${gemme(podium ? PLACES[p - 1] : "cache", "mini")}<b>${p ? rang(p) : "–"}</b><small>${esc(court)}</small></span>`;
+  }).join("")}</div></div>`;
 }
 
 // Calendrier de chasse : une case par jour sur un an, plus claire les jours sans succès.

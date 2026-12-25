@@ -87,11 +87,12 @@ const testSansSucces = (async () => {
 
     // un jeu que Steam refuse de donner (500) : le reste est analysé, le compteur va au bout, puis plus rien n'est envoyé
     const f2 = path.join(dossier, "b2.json"), jeux = Array.from({ length: 33 }, (_, k) => ({ appid: 100 + k, name: `Jeu ${100 + k}`, playtime_forever: 60 }));
-    let panne = (id) => id === 105, essais = 0, refus = false;
+    let panne = (id) => id === 105, essais = 0, refus = false, vide = false;
     global.fetch = async (url) => {
       const u = String(url), rep = (status, corps) => ({ status, ok: status < 400, json: async () => corps });
       if (u.includes("GetOwnedGames")) return refus ? rep(401, {}) : rep(200, { response: { games: jeux } });
       if (u.includes("GetPlayerAchievements")) { const id = Number(u.match(/appid=(\d+)/)[1]); if (panne(id)) { essais++; return rep(panne.code || 500, {}); } return rep(200, { playerstats: { achievements: [{ apiname: "A", achieved: 1, unlocktime: 10 }] } }); }
+      if (u.includes("GetGameAchievements")) return rep(200, { response: vide ? {} : { achievements: [{ internal_name: "A" }] } });
       return rep(200, { achievementpercentages: { achievements: [{ name: "A", percent: 50 }] } });
     };
     const lancer = (o = {}) => { const p = []; return scanner(cfg, (n, t) => p.push(`${n}/${t}`), { fichier: f2, pauses: [1, 1], ...o }).then((r) => ({ r, p })); };
@@ -103,6 +104,10 @@ const testSansSucces = (async () => {
     assert.strictEqual(r.find((x) => x.appid === 105).aRefaire, true);
     panne = () => false; ({ r, p } = await lancer());
     assert.deepStrictEqual([r.find((x) => x.appid === 105).aRefaire, p], [undefined, ["1/1"]]);
+    // jeu sans aucun succès qui répond 500 (Spring Dash) : classé « sans succès », ni signalé ni redemandé
+    vide = true; panne = (id) => id === 105; jeux[5].playtime_forever = 95; ({ r } = await lancer());
+    assert.deepStrictEqual([r.reportes, r.some((x) => x.appid === 105)], [[], false]);
+    ({ p } = await lancer()); assert.deepStrictEqual(p, ["0/0"]); vide = false;
     // Steam entièrement en panne, ou clé refusée : une erreur claire et le fichier d'avant intact
     const intact = fs.readFileSync(f2, "utf8");
     panne = () => true; await assert.rejects(lancer({ complet: true }), /500/);

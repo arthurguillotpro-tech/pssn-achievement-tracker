@@ -278,17 +278,17 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     return v;
   }
   async function profilSteam(steamid) {
-    const r = await get(`${API}/ISteamUser/GetPlayerSummaries/v2/?key=${cfg.apiKey}&steamids=${steamid}`);
-    const p = r.response?.players?.[0];
-    if (!p) throw new Error("Profil Steam introuvable");
-    d.profils[steamid] = { ...d.profils[steamid], nom: p.personaname, avatar: p.avatarmedium, avatarGrand: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
-    sauver();
-    const [niveau, recents, badges, objets] = await Promise.all([
+    const [r, niveau, recents, badges, objets] = await Promise.all([ // tout en même temps : le profil arrive en une seule attente
+      get(`${API}/ISteamUser/GetPlayerSummaries/v2/?key=${cfg.apiKey}&steamids=${steamid}`),
       get(`${API}/IPlayerService/GetSteamLevel/v1/?key=${cfg.apiKey}&steamid=${steamid}`).then((x) => x.response?.player_level ?? null).catch(() => null),
       get(`${API}/IPlayerService/GetRecentlyPlayedGames/v1/?key=${cfg.apiKey}&steamid=${steamid}&count=4`).then((x) => x.response?.games || []).catch(() => []),
       get(`${API}/IPlayerService/GetBadges/v1/?key=${cfg.apiKey}&steamid=${steamid}`).then((x) => badgesSteam(x.response)).catch(() => null),
       get(`${API}/IPlayerService/GetProfileItemsEquipped/v1/?steamid=${steamid}`).then((x) => objetsSteam(x.response)).catch(() => null),
     ]);
+    const p = r.response?.players?.[0];
+    if (!p) throw new Error("Profil Steam introuvable");
+    d.profils[steamid] = { ...d.profils[steamid], nom: p.personaname, avatar: p.avatarmedium, avatarGrand: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
+    sauver();
     return {
       nom: p.personaname, avatar: p.avatarfull, url: p.profileurl, statut: p.personastate, enJeu: p.gameextrainfo || null, enJeuId: Number(p.gameid) || null,
       cree: p.timecreated || null, vuLe: p.lastlogoff || null, prive: p.communityvisibilitystate !== 3, niveau, badges, objets,

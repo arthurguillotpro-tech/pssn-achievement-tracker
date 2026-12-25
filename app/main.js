@@ -1046,7 +1046,9 @@ async function detaillerSucces(steamid, liste) {
 }
 
 // Page Profil : le tien (ta bibliothèque) ou celui d'un ami (sa bibliothèque analysée), avec son profil Steam en direct.
-ipcMain.on("profil", async (_, steamid) => {
+// leger : préparé d'avance, sans chercher les icônes des succès (beaucoup de demandes à Steam) ; elles viennent quand on ouvre le profil.
+ipcMain.on("profil", async (_, demande) => {
+  const { steamid, leger = false } = typeof demande === "object" ? demande : { steamid: demande };
   const moi = steamid === cfg.steamId;
   const jeux = moi ? biblio : amis.appliquer(steamid, lireJson(path.join(DONNEES, "amis", `${steamid}.json`), null));
   let rares = [], derniers = [];
@@ -1055,18 +1057,15 @@ ipcMain.on("profil", async (_, steamid) => {
     rares = jeux.flatMap((g) => (g.suspect ? [] : (g.deblocages || []).filter((x) => x[2]).map((x) => entree(g, x)))).sort((a, b) => a.pct - b.pct).slice(0, 8);
     derniers = jeux.flatMap((g) => (g.deblocages || []).map((x) => entree(g, x))).sort((a, b) => b.quand - a.quand).slice(0, 8);
   }
-  const envoyerProfil = (infos, complet) => details?.webContents.send("profil", { steamid, moi, infos, rares, derniers, complet, date: Date.now(),
+  const envoyerProfil = (infos, etape = {}) => details?.webContents.send("profil", { steamid, moi, infos, rares, derniers, infosOk: false, complet: false, fini: false, ...etape, date: Date.now(),
     jeux: Array.isArray(jeux) ? jeux.map(({ images, ...g }) => g) : null, totaux: Array.isArray(jeux) ? totaux(jeux) : null });
   // 1) tout de suite : ce qu'on sait déjà (bibliothèque, pseudo et avatar connus) ; 2) puis complété par Steam (statut, icônes…).
-  envoyerProfil(amis.profilEnCache(steamid) || { ...amis.etat().profils[steamid], avatar: amis.etat().profils[steamid]?.avatarGrand }, false);
-  let infos;
-  [infos, rares, derniers] = await Promise.all([
-    amis.profilComplet(steamid).catch((e) => ({ erreur: e.message, ...amis.etat().profils[steamid] })),
-    detaillerSucces(steamid, rares).catch(() => rares),
-    detaillerSucces(steamid, derniers).catch(() => derniers),
-  ]);
+  envoyerProfil(amis.profilEnCache(steamid) || { ...amis.etat().profils[steamid], avatar: amis.etat().profils[steamid]?.avatarGrand });
+  const succes = leger ? null : Promise.all([detaillerSucces(steamid, rares).catch(() => rares), detaillerSucces(steamid, derniers).catch(() => derniers)]);
+  const infos = await amis.profilComplet(steamid).catch((e) => ({ erreur: e.message, ...amis.etat().profils[steamid] }));
   for (const g of infos.recents || []) g.image = imagesJeu(dossierSteam, g.appid).header; // copie locale de Steam si le jeu est installé
-  envoyerProfil(infos, true);
+  envoyerProfil(infos, { infosOk: true, fini: leger }); // statut, niveau et fond n'attendent pas les icônes des succès
+  if (succes) { [rares, derniers] = await succes; envoyerProfil(infos, { infosOk: true, complet: true, fini: true }); }
   amis.publier(); // pseudo et avatar peut-être mis à jour
 });
 // Afficher les succès d'un autre jeu de la bibliothèque (sans suivi en direct).

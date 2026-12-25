@@ -3,7 +3,7 @@
 // ---------- évènements ----------
 // Image de Steam qui ne charge pas (hors ligne, jeu retiré…) : on la cache au lieu d'afficher l'icône d'image cassée.
 // Les images qui ont leur propre secours (onerror) s'en occupent seules.
-document.addEventListener("error", (e) => { const i = e.target; if (i.tagName === "IMG" && !i.hasAttribute("onerror")) i.style.visibility = "hidden"; }, true);
+document.addEventListener("error", (e) => { const i = e.target; if (i.tagName === "IMG") { imagesAbsentes.add(i); adressesAbsentes.add(i.getAttribute("src")); } if (i.tagName === "IMG" && !i.hasAttribute("onerror")) i.style.visibility = "hidden"; }, true);
 document.addEventListener("click", async (e) => {
   const t = (sel) => e.target.closest(sel);
   let el;
@@ -254,9 +254,9 @@ ipcRenderer.on("reveler", () => { etat.revele = !etat.revele; rendre(); });
 ipcRenderer.on("page", (_, p) => { if (p === "profil") etat.profilId = null; etat.page = p; rendre(); });
 ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (etat.page === "amis") rendre(); });
 ipcRenderer.on("profil", (_, d) => {
-  etat.profils[d.steamid] = d;
-  if (etat.profilCharge === d.steamid) etat.profilCharge = null;
-  if (etat.page === "profil") rendre();
+  recevoirProfil(d);
+  if (d.fini) etat.profilsEnRoute.delete(d.steamid);
+  if (etat.page === "profil" && d.steamid === idProfil()) rendre(); else if (d.fini) preparerProfils();
 });
 ipcRenderer.on("mode-jeu", (_, v) => { etat.modeJeu = v; document.body.classList.toggle("en-jeu", v); });
 ipcRenderer.on("agrandie", (_, v) => { $("agrandir").innerHTML = icone(v ? "restaurer" : "agrandir", 14); $("agrandir").title = v ? "Restaurer" : "Agrandir"; });
@@ -265,6 +265,8 @@ ipcRenderer.on("touche-changee", (_, { action, erreur }) => {
   if (!erreur) bulle("Raccourci enregistré", "clavier");
   rendre();
 });
+// la souris arrive sur un ami : son profil commence à se charger, avant même le clic
+document.addEventListener("mouseover", (e) => { const id = e.target.closest?.("[data-profil]")?.dataset.profil; if (id && !etat.profils[id]?.complet) demanderProfil(id); });
 window.addEventListener("blur", () => { if (etat.capture) { arreterCapture(); rendre(); } });
 ipcRenderer.on("passione", (_, p) => { etat.passione = p; if (etat.page === "amis" || etat.page === "profil") rendre(); });
 ipcRenderer.on("amis", (_, a) => {
@@ -289,8 +291,8 @@ document.addEventListener("contextmenu", (e) => {
   if (etat.reveles.has(s.id)) etat.reveles.delete(s.id); else etat.reveles.add(s.id);
   rendre();
 });
-document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); naviguer(e.button === 3 ? -1 : 1); } });
-ipcRenderer.on("naviguer", (_, sens) => naviguer(sens)); // la même chose envoyée par Windows
+document.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); naviguer(e.button === 3 ? -1 : 1, "souris"); } });
+ipcRenderer.on("naviguer", (_, sens) => naviguer(sens, "windows")); // la même chose envoyée par Windows
 $("reduire").innerHTML = icone("reduire", 16);
 $("agrandir").innerHTML = icone("agrandir", 14);
 appliquerZoom();
