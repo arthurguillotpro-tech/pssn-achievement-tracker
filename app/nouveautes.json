@@ -2,7 +2,8 @@
   "1.3.0": [
     "12 rangs au lieu de 7 : Initié, Pisteur, Éclaireur, Champion et Grand Maître arrivent entre les anciens. Les seuils de points des 7 premiers ne bougent pas.",
     "Chaque rang a ses effets : immobile au début, un reflet ensuite, puis étincelles et halo pour Maître, Grand Maître et Légende.",
-    "Tous les badges et leurs points sont dans Réglages, À propos."
+    "Tous les badges et leurs points sont dans Réglages, À propos.",
+    "Jeu déjà à 100 % : l'overlay ne s'ouvre plus tout seul au lancement. F9 l'affiche si tu le veux, et les notifications de tes amis marchent toujours."
   ],
   "1.2.1": [
     "Accueil : tes amis en jeu et leurs derniers succès ont chacun leur cadre.",

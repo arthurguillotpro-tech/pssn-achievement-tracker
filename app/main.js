@@ -109,6 +109,7 @@ const DEMO = process.argv.includes("demo");
 
 let win, details, tray, dossierSteam, dossierStats, appid = 0, jeu = null, dernierRefresh = 0, occupe = false;
 let jeuDevant = false; // le jeu était la fenêtre active (avant qu'on ouvre F6) : sert au « mode jeu » de F6
+let masqueFini = false; // jeu déjà à 100 % quand tu le lances : l'overlay ne s'ouvre pas tout seul, F9 l'affiche quand même
 let masque = false, premierPlan = true, flashJusqua = 0, powershell = null, appidRegistre = null, exclusif = false;
 let epingles = {}, biblio = null, biblioDate = 0, exceptions = new Set(), amis = null;
 try { epingles = JSON.parse(fs.readFileSync(FICHIER_EPINGLES, "utf8")); } catch {}
@@ -407,13 +408,13 @@ function dire(texte, ic) {
 function basculerRares() {
   changerReglages({ overlayRares: !R.overlayRares });
   const n = jeu ? jeu.succes.filter((s) => !s.fait && s.pct != null && s.pct < R.seuil).length : 0;
-  if (masque) dire(`Succès rares ${R.overlayRares ? "affichés" : "cachés"}, mais l'overlay est masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "etoile");
+  if (overlayMasque()) dire(`Succès rares ${R.overlayRares ? "affichés" : "cachés"}, mais l'overlay est masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "etoile");
   else if (!n) dire("Plus aucun succès rare à débloquer dans ce jeu", "etoile");
   else if (R.overlayReduit) dire(`Succès rares ${R.overlayRares ? "affichés" : "cachés"} quand l'overlay n'est pas réduit`, "etoile");
 }
 function basculerReduit() {
   changerReglages({ overlayReduit: !R.overlayReduit });
-  if (masque) dire(`Overlay ${R.overlayReduit ? "réduit" : "complet"}, mais masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "ecran");
+  if (overlayMasque()) dire(`Overlay ${R.overlayReduit ? "réduit" : "complet"}, mais masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "ecran");
 }
 function basculerSilence() {
   changerReglages({ nePasDeranger: !R.nePasDeranger });
@@ -565,8 +566,8 @@ let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois l
 function majVisibilite() {
   const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua && !silence();
   majTouchesJeu(!!enAvant);
-  const hud = enAvant && !masque;
-  const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !masque)));
+  const hud = enAvant && !overlayMasque();
+  const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !overlayMasque())));
   if (flash) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, flashJusqua - Date.now() + 300); }
   if (hud && manquees.toi + manquees.amis) { // de retour dans le jeu : ce qui est tombé pendant que tu étais ailleurs
     const { toi, amis: chezEux } = manquees; manquees = { toi: 0, amis: 0 };
@@ -590,8 +591,9 @@ function montrerOverlay(hud, toast = false) {
 
 const absent = () => !!jeu && !premierPlan && !FORCE && R.notifs !== "partout"; // un jeu tourne, mais tu es sur une autre fenêtre : la notification ne s'affiche pas
 
+const overlayMasque = () => masque || masqueFini;
 function basculerOverlay() {
-  masque = !masque;
+  masque = !overlayMasque(); masqueFini = false;
   flashJusqua = 0;
   majVisibilite();
   menuTray();
@@ -826,11 +828,11 @@ async function tick() {
     const id = await jeuLance();
     if (id !== appid) {
       appid = id;
-      jeu = null; manquees = { toi: 0, amis: 0 };
+      jeu = null; manquees = { toi: 0, amis: 0 }; masqueFini = false;
       if (id) {
         const j = await charger(id);
         if (j.defs.length) { // jeu avec succès
-          jeu = j;
+          jeu = j; masqueFini = j.succes.every((s) => s.fait);
           dernierRefresh = Date.now();
           Promise.all([couleursDuJeu(id), fondDuJeu(id)]).then(([c, f]) => { if (jeu?.id === id) { jeu.couleurs = c; jeu.fond = f; envoyerJeu(); } });
           if (DEMO) demo();
@@ -839,6 +841,7 @@ async function tick() {
       derniereErreur = null;
       envoyerJeu();
       majVisibilite();
+      menuTray();
       modeFenetre();
     } else if (jeu && Date.now() - dernierRefresh > SECOURS_API_MS) {
       dernierRefresh = Date.now();
@@ -951,7 +954,7 @@ function menuTray() {
     { label: "Amis Passione", click: () => ouvrirPage("amis") },
     { label: "Bilan de l'année", click: () => ouvrirPage("bilan") },
     { type: "separator" },
-    { label: `${masque ? "Afficher" : "Masquer"} l'overlay${entre(touches.overlay)}`, click: basculerOverlay },
+    { label: `${overlayMasque() ? "Afficher" : "Masquer"} l'overlay${entre(touches.overlay)}`, click: basculerOverlay },
     { label: `Succès rares dans l'overlay${entre(touches.rares)}`, type: "checkbox", checked: R.overlayRares, click: (i) => changerReglages({ overlayRares: i.checked }) },
     { label: `Overlay réduit${entre(touches.reduit)}`, type: "checkbox", checked: R.overlayReduit, click: (i) => changerReglages({ overlayReduit: i.checked }) },
     { label: `Révéler les succès cachés${entre(touches.reveler)}`, click: () => envoyer("reveler") },
@@ -1453,7 +1456,7 @@ function diagnostic() {
     `PSSN Achievement Tracker ${app.getVersion()}${EMBALLEE ? "" : " (mode dossier)"} · Windows ${os.release()} · ${new Date().toLocaleString("fr-FR")}`,
     `Compte : ${steamId || "aucun"} · clé API ${cfg.apiKey ? "présente" : "absente"} · dossier Steam ${dossierStats && fs.existsSync(dossierStats) ? "trouvé" : "introuvable"}`,
     `Jeu : ${jeu ? `${jeu.nom} (${jeu.id}), ${jeu.succes.filter((x) => x.fait).length}/${jeu.succes.length}` : appid ? `appid ${appid} sans succès` : "aucun"} · surveillance ${powershell && powershell.exitCode === null ? "active" : "par reg query"}${relancesPs ? ` (${relancesPs} relance(s))` : ""}`,
-    `Overlay : ${masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
+    `Overlay : ${masqueFini ? "fermé (jeu déjà à 100 %)" : masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
     `Discord : ${discord.valide(cfg.discord) ? "salon relié" : "pas relié"} · Passione : ${dernierPassione ? "calculé" : "pas encore calculé"}`,
     `Relais : écoute ${ecouteActive ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
     `Mise à jour : ${majPrete ? `${majPrete} prête` : majEtat ? `${majEtat.quoi} ${ilYa(majEtat.date)}` : "pas vérifiée"}`,
