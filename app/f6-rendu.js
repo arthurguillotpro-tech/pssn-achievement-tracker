@@ -231,7 +231,7 @@ function cadrerGrille() {
     const rangs = haut(2) >= GRILLE.minAffiche ? 2 : 1; // petite fenêtre : une rangée entière plutôt que deux coupées
     let affiche = Math.max(GRILLE.minAffiche, haut(rangs)), larg = affiche * 2 / 3;
     const bord = 2 * GRILLE.pad + GRILLE.barre, largeur = (n) => bord + n * larg + (n - 1) * GRILLE.ecartX;
-    const place = c.clientWidth - ecart - GRILLE.panneauMin;
+    const place = c.clientWidth - ecart - Math.max(300, Math.min(GRILLE.panneauMin, c.clientWidth * 0.4)); // petite fenêtre : panneau plus étroit
     let cols = Math.min(7, Math.floor((place - bord + GRILLE.ecartX) / (larg + GRILLE.ecartX)));
     while (cols < 10 && c.clientWidth - ecart - largeur(cols + 1) > GRILLE.panneauMax) cols++; // très grand écran : plus de jeux plutôt qu'un panneau géant
     if (cols < 2) { cols = 2; larg = Math.max(80, (place - bord - GRILLE.ecartX) / 2); affiche = larg * 1.5; } // fenêtre étroite : affiches plus petites
