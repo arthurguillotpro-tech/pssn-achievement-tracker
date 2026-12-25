@@ -87,9 +87,14 @@ function pageAmis() {
         <b class="succes-evenement">${esc(e.succes || `Un trophée ${p.article}`)}</b>
         <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small></span></div>`; }).join("");
 
+  const vue = etat.vueAmis || "classement";
+  const ongletsAmis = `<div class="onglets-page" role="tablist">${[["classement", "trophee", "Classement"], ["saison", "calendrier", "Saison"], ["bingo", "grille", "Bingo"]]
+    .map(([k, ic, lib]) => `<button role="tab" aria-selected="${vue === k}" class="${vue === k ? "actif" : ""}" data-vue-amis="${k}">${icone(ic, 14)} ${lib}</button>`).join("")}</div>`;
   const nApp = membres.filter((id) => app[id]).length;
   const sousTitre = `${nb(membres.length, "membre suivi", "membres suivis")}${nApp ? ` · ${nApp} sur l'app` : ""}${enJeu.length ? ` · ${nb(enJeu.length, "joue", "jouent")} en ce moment` : ""}. Clique sur quelqu'un pour voir son profil.`;
-  return entete(sousTitre, actions) + `
+  if (vue === "saison") return entete(sousTitre, actions) + ongletsAmis + vueSaison(avatar, marqueApp);
+  if (vue === "bingo") return entete(sousTitre, actions) + ongletsAmis + vueBingo(avatar);
+  return entete(sousTitre, actions) + ongletsAmis + `
     <section class="podium">${podium}${carteMoi}</section>
     <div class="amis-corps">
       <div class="panneau-amis">
@@ -129,3 +134,76 @@ function raisonTriche(g) {
   }[g.raison] || "Presque tous ses succès sont tombés en quelques minutes";
 }
 
+
+// ---------- Saison Passione : le classement du mois, les séries et les saisons passées ----------
+const PLACES = ["or", "argent", "bronze"];
+function vueSaison(avatar, marqueApp) {
+  const P = etat.passione;
+  if (!P) return `<div class="vide">Calcul de la saison…<br><small>Il faut que ta bibliothèque et celles de tes amis aient été analysées une fois.</small></div>`;
+  const s = P.saison, jm = P.bingo?.jeuMois, moi = P.moi;
+  const tete = s.classement[0]?.points || 1;
+  const serie = (id) => P.series[id] || { actuelle: 0, record: 0 };
+  const series = Object.entries(P.series).map(([id, x]) => ({ id, ...x, nom: id === moi ? "Toi" : etat.amis?.profils[id]?.nom || id, avatar: etat.amis?.profils[id]?.avatar }))
+    .filter((x) => x.actuelle > 0 || x.record > 0).sort((a, b) => b.actuelle - a.actuelle || b.record - a.record).slice(0, 8);
+  return `
+    <section class="saison-tete" ${jm ? `style="--art:url('${art(jm.appid, "header.jpg")}')"` : ""}>
+      <div><span class="sur-titre">${icone("calendrier", 13)} Saison en cours</span><h2 class="large">${esc(s.nom.replace(/^./, (c) => c.toUpperCase()))}</h2>
+        <p>Les points gagnés ce mois-ci seulement. Tout le monde repart de zéro le 1<sup>er</sup> : fin dans <b class="chiffres">${nb(s.joursRestants, "jour")}</b>.</p></div>
+      ${jm ? `<button class="jeu-du-mois" data-voir-jeu="${jm.appid}" title="Voir ce jeu"><span class="sur-titre">${icone("etoile", 13)} Jeu du mois</span><b>${esc(jm.nom || "")}</b>
+        <small>${nb(jm.joueurs, "membre a", "membres ont")} avancé dessus le mois dernier</small></button>` : ""}
+    </section>
+    <div class="amis-corps">
+      <div class="panneau-amis">
+        <div class="tete-panneau"><h3 class="section">${icone("trophee", 15)} Classement du mois</h3></div>
+        <div class="liste-classement">${s.classement.length ? s.classement.map((r, i) => `
+          <div class="joueur cliquable ${r.id === moi ? "moi" : ""}" data-profil="${r.id}" title="Voir le profil de ${esc(r.nom)}">
+            <span class="place chiffres ${i < 3 ? `p${i + 1}` : ""}">${i + 1}</span>${avatar({ steamid: r.id, avatar: r.avatar })}
+            <span class="qui"><b>${esc(r.id === moi ? `${r.nom} (toi)` : r.nom)}${marqueApp(r.id)}</b>
+              <small class="chiffres">${nb(r.succes, "succès").replace("succèss", "succès")}${r.rares ? ` · ${nb(r.rares, "rare")}` : ""}${r.finis ? ` · ${nb(r.finis, "jeu fini", "jeux finis")}` : ""}${serie(r.id).actuelle > 1 ? ` · ${icone("flamme", 11)} ${serie(r.id).actuelle} j` : ""}</small></span>
+            <span class="barre-score"><i style="width:${Math.max(2, (r.points / tete) * 100)}%"></i></span>
+            <span class="pts chiffres">${nombre(r.points)} pts</span></div>`).join("")
+          : `<p class="desc">Personne n'a encore débloqué de succès ce mois-ci. Le premier prend la tête !</p>`}</div>
+      </div>
+      <aside class="panneau-amis">
+        <div class="tete-panneau"><h3 class="section">${icone("flamme", 15)} Séries</h3></div>
+        <p class="desc petite">Jours d'affilée avec au moins un succès. Pas encore de succès aujourd'hui ? La série tient jusqu'à minuit.</p>
+        <div class="series">${series.map((x) => `<div class="serie ${x.id === moi ? "moi" : ""} ${x.aujourdhui ? "" : "en-danger"}">
+          ${avatar({ steamid: x.id, avatar: x.avatar }, 28)}<b>${esc(x.nom)}</b>
+          <span class="flamme-n chiffres" title="Série en cours">${icone("flamme", 13)} ${x.actuelle}</span>
+          <small class="chiffres" title="Plus longue série">record ${x.record}</small></div>`).join("") || `<p class="desc">Aucune série en cours.</p>`}</div>
+        <div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} Saisons passées</h3></div>
+        <div class="saisons-passees">${s.passees.slice(0, 6).map((x) => `<div class="saison-passee"><b>${esc(x.nom)}</b>
+          <span class="podium-mini">${x.podium.map((r, i) => `<span class="mini-place" title="${i + 1}${i ? "e" : "er"} : ${esc(r.nom)}, ${nombre(r.points)} points">${gemme(PLACES[i], "mini")}<span>${esc(r.id === moi ? "Toi" : r.nom)}</span></span>`).join("")}</span></div>`).join("")
+          || `<p class="desc">Les saisons passées s'afficheront ici.</p>`}</div>
+      </aside>
+    </div>`;
+}
+
+// ---------- Bingo Passione : la carte de la semaine ----------
+function vueBingo(avatar) {
+  const P = etat.passione;
+  if (!P) return `<div class="vide">Préparation de la carte de Bingo…</div>`;
+  const b = P.bingo, moi = b.joueurs.find((j) => j.id === P.moi) || { coches: [], lignes: 0, nb: 0 };
+  const lignesFaites = new Set();
+  for (const l of [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]) if (l.every((i) => moi.coches[i])) l.forEach((i) => lignesFaites.add(i));
+  const NIV = ["", "Facile", "Moyen", "Difficile"];
+  return `
+    <section class="bingo-corps">
+      <div class="bingo-carte-zone">
+        <div class="bingo-tete"><div><span class="sur-titre">${icone("grille", 13)} Semaine ${b.semaine.num}</span><h2 class="large">Ta carte de Bingo</h2>
+          <p>La même carte pour tout Passione. Les cases se cochent toutes seules avec tes succès de la semaine. Fin ${b.semaine.joursRestants <= 1 ? "ce soir à minuit" : `dans <b class="chiffres">${nb(b.semaine.joursRestants, "jour")}</b>`}.</p></div>
+          <div class="bingo-score"><b class="chiffres">${moi.lignes}</b><small>${moi.lignes > 1 ? "lignes" : "ligne"}</small>${moi.plein ? `<span class="plein">Carton plein !</span>` : ""}</div></div>
+        <div class="bingo-grille">${b.cases.map((c, i) => `<div class="bingo-case n${c.niveau} ${moi.coches[i] ? "cochee" : ""} ${lignesFaites.has(i) ? "en-ligne" : ""} ${c.id === "jeumois" ? "centre" : ""}" style="--i:${i}" title="${esc(c.aide || NIV[c.niveau])}">
+          <span class="bingo-texte">${esc(c.texte)}${c.id === "jeumois" && b.jeuMois ? `<small>${esc(b.jeuMois.nom || "")}</small>` : ""}</span>
+          <span class="bingo-marque">${moi.coches[i] ? icone("ok", 18) : `<small>${NIV[c.niveau]}</small>`}</span></div>`).join("")}</div>
+      </div>
+      <aside class="panneau-amis bingo-joueurs">
+        <div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Où en est Passione</h3></div>
+        ${b.joueurs.map((j) => `<div class="bingo-joueur ${j.id === P.moi ? "moi" : ""} cliquable" data-profil="${j.id}">
+          ${avatar({ steamid: j.id, avatar: j.avatar }, 30)}
+          <span class="qui"><b>${esc(j.id === P.moi ? "Toi" : j.nom)}</b><small class="chiffres">${j.plein ? "Carton plein" : `${nb(j.lignes, "ligne")} · ${j.nb}/9 cases`}</small></span>
+          <span class="mini-grille">${j.coches.map((c) => `<i class="${c ? "on" : ""}"></i>`).join("")}</span></div>`).join("")}
+        <p class="desc petite">Une ligne, une colonne ou une diagonale complète compte. Chaque ligne est annoncée à tes amis${etat.reglages.discordOk ? " et sur Discord" : ""}.</p>
+      </aside>
+    </section>`;
+}

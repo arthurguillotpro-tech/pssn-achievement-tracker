@@ -6,8 +6,63 @@ function ligneSucces(s) {
   return `<button class="ligne ${estFlou(s) ? "flou" : ""} ${etat.choix === s.id ? "choisi" : ""}" data-succes="${esc(s.id)}" style="--p:${p.couleur}">
     <span class="icone-succes p-${s.palier}"><img src="${esc(s.fait ? s.icon : s.icongray)}" loading="lazy"></span>
     <span class="txt"><b>${s.fait ? icone("ok", 14) : ""}${s.ratable && !s.fait ? `<span class="ratable">${icone("alerte", 13)}</span>` : ""}${estEpingle(s) && !s.fait ? `<span class="epingle">${icone("epingle", 13)}</span>` : ""}${esc(s.nom)}</b>
-      <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${esc(s.desc || "Pas de description chez Steam")}</small></span>
+      <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${esc(s.desc || "Pas de description chez Steam")}</small>
+      ${!s.fait && !estFlou(s) ? etiquettesDe(s, 2) : ""}</span>
     <span class="rarete"><span class="chiffres pct-palier">${gemme(s.palier)}${pctTxt(s.pct)}</span><span class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></span></span></button>`;
+}
+
+// Étiquettes de la fiche 100 % (en ligne, difficulté, contrainte…) : sur les lignes, les plus utiles seulement.
+const ORDRE_ETIQUETTES = ["ligne", "contrainte", "ngplus", "fin", "chrono", "difficulte", "collection", "grind"];
+function etiquettesDe(s, max, detail = false) {
+  const e = (jeuAffiche()?.fiche?.etiquettes?.[s.id] || []).filter((x) => ORDRE_ETIQUETTES.includes(x)).sort((a, b) => ORDRE_ETIQUETTES.indexOf(a) - ORDRE_ETIQUETTES.indexOf(b)).slice(0, max);
+  if (!e.length) return "";
+  return `<span class="etiquettes ${detail ? "grandes" : ""}">${e.map((x) => `<span class="etiquette e-${x}" title="${esc(ETIQUETTES[x].aide)}">${esc(ETIQUETTES[x].nom)}</span>`).join("")}</span>`;
+}
+const ETIQUETTES = {
+  ligne: { nom: "En ligne", aide: "Demande de jouer en ligne ou avec d'autres joueurs" },
+  difficulte: { nom: "Difficulté", aide: "Demande une difficulté précise" },
+  contrainte: { nom: "Contrainte", aide: "Partie avec une restriction : sans mourir, sans améliorer, sans soin…" },
+  chrono: { nom: "Chrono", aide: "À faire en un temps limité" },
+  fin: { nom: "Fin", aide: "Lié à une fin ou à une route de l'histoire" },
+  ngplus: { nom: "Nouvelle partie +", aide: "Demande de recommencer le jeu" },
+  collection: { nom: "Collection", aide: "Trouver ou ramasser tous les objets d'un type" },
+  grind: { nom: "Long", aide: "Demande de répéter une action de nombreuses fois" },
+};
+
+// Fiche 100 % : parties, difficulté, rareté du 100 %, temps des amis. Sous l'en-tête du jeu.
+function ficheJeu(j) {
+  const f = j.fiche;
+  if (!f || !j.succes.length) return "";
+  const rarest = Math.min(...j.succes.map((s) => s.pct ?? 100));
+  const temps = (j.coop || []).filter((x) => x.total && x.faits === x.total && x.minutes).map((x) => x.minutes).sort((a, b) => a - b);
+  const mediane = temps.length ? Math.round(temps[Math.floor(temps.length / 2)] / 60) : null;
+  const p = f.parties;
+  const ouvert = etat.ficheOuverte;
+  return `<section class="fiche ${ouvert ? "ouverte" : ""}">
+    <button class="fiche-resume" data-fiche aria-expanded="${!!ouvert}">
+      <span class="fiche-case ${p.min > 1 ? "attention" : ""}"><b class="chiffres">${p.sur ? "" : "≈ "}${p.min}</b><small>${p.min > 1 ? "parties" : "partie"} pour le 100 %</small></span>
+      ${f.difficulte != null ? `<span class="fiche-case"><b class="chiffres">${String(f.difficulte).replace(".", ",")}<small>/10</small></b><small>difficulté estimée</small></span>` : ""}
+      ${rarest < 100 ? `<span class="fiche-case"><b class="chiffres">${esc(pctTxt(rarest))}</b><small>au plus ont tout</small></span>` : ""}
+      ${mediane != null ? `<span class="fiche-case"><b class="chiffres">${mediane} h</b><small>pour le 100 % chez Passione</small></span>` : ""}
+      <span class="fiche-plus">${ouvert ? "Masquer" : "Pourquoi ?"}${icone("fleche", 12)}</span>
+    </button>
+    ${ouvert ? `<div class="fiche-detail">
+      ${p.raisons.length ? p.raisons.map((r) => `<p>${icone("info", 13)} ${esc(r.texte)} <span class="fiche-ids">${r.ids.slice(0, 4).map((id) => { const s = j.succes.find((x) => x.id === id); return s ? `<button class="lien" data-aller-succes="${esc(id)}">${esc(estFlou(s) ? "Succès caché" : s.nom)}</button>` : ""; }).join(" · ")}</span></p>`).join("")
+        : `<p>${icone("ok", 13)} Rien dans les succès n'indique qu'il faille refaire le jeu.</p>`}
+      ${p.sur ? `<p class="desc">Nombre de parties vérifié dans un guide${p.note ? ` : ${esc(p.note)}` : ""}.</p>` : `<p class="desc">Estimé d'après les textes des succès : vérifie dans un guide avant de te lancer.</p>`}
+      ${f.difficulte != null ? `<p class="desc">La difficulté vient de la rareté des succès : le plus rare compte le plus.</p>` : ""}
+    </div>` : ""}
+  </section>`;
+}
+
+// Qui, dans Passione, a ce jeu : pour s'entraider sur les succès en coop, ou comparer.
+function bandeCoop(j) {
+  const l = (j.coop || []).filter((x) => !x.suspect);
+  if (!l.length) return "";
+  return `<section class="bande-coop"><h3 class="section">${icone("amis", 14)} Dans Passione</h3><div class="coop-liste">${l.slice(0, 8).map((x) => `
+    <button class="coop" data-profil="${x.steamid}" title="Voir le profil de ${esc(x.nom)}">
+      <img src="${esc(x.avatar || "")}" alt=""><span><b>${esc(x.nom)}</b><small class="chiffres">${x.faits}/${x.total}${x.enJeu ? " · joue en ce moment" : x.dernier ? ` · ${ilYa(x.dernier)}` : ""}</small></span>
+      <i class="mini-jauge"><i style="width:${x.total ? (x.faits / x.total) * 100 : 0}%"></i></i></button>`).join("")}</div></section>`;
 }
 
 function detailSucces(s) {
@@ -30,6 +85,7 @@ function detailSucces(s) {
         : s.traduit === false ? `<p class="en">Texte en anglais : le jeu n'a pas de version française sur Steam. ${etat.reglages.traduire ? (etat.reglages.tradPause ? "La traduction gratuite a atteint sa limite du jour : elle reprendra toute seule dans quelques heures." : "Traduction en cours…") : `<button class="lien" data-aller-reglage="traduction">Activer la traduction automatique</button>`}</p>` : ""}
       <div class="statut ${s.fait ? "fait" : ""}">${s.fait ? `${icone("ok", 14)} Débloqué${s.quand ? " le " + dateFr(s.quand) : ""}` : `${icone("cadenas", 13)} Pas encore débloqué`}</div>
     </div>
+    ${etiquettesDe(s, 9, true)}
     ${s.ratable && !s.fait ? `<div class="bloc ratable-bloc"><h3>${icone("alerte", 14)} À ne pas rater</h3><p>${s.ratablePerso ? "Tu l'as marqué toi-même comme ratable." : "Ce succès peut devenir impossible à obtenir si tu avances trop dans le jeu sans le faire."}</p></div>` : ""}
     ${pr && !s.fait ? `<div class="bloc"><p>Compteur : <b class="chiffres">${nombre(pr.actuel)} / ${nombre(pr.max)}</b>, encore ${nombre(pr.max - pr.actuel)}${pr.session ? ` · <span class="session">+${nombre(pr.session)} pendant cette session</span>` : ""}</p>
       <div class="jauge progres"><i style="width:${(pr.actuel / pr.max) * 100}%"></i></div></div>` : ""}
@@ -47,6 +103,13 @@ function detailSucces(s) {
 const anneau = (part) => { const c = 2 * Math.PI * 34;
   return `<div class="anneau"><svg viewBox="0 0 78 78"><circle class="fond" cx="39" cy="39" r="34"/><circle class="val" cx="39" cy="39" r="34" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - part)}"/></svg>
     <b class="chiffres"><span>${Math.floor(part * 100)}<small>%</small></span></b></div>`; };
+
+// Plan de chasse : les étapes conseillées, chacune avec son explication.
+function listePlan(j, liste) {
+  const visibles = new Set(liste.map((s) => s.id));
+  return j.fiche.plan.map((e) => { const l = e.ids.filter((id) => visibles.has(id)).map((id) => j.succes.find((s) => s.id === id)).filter(Boolean);
+    return l.length ? `<h4 class="etape-plan"><span>${esc(e.titre)} <span class="n chiffres">${l.length}</span></span>${e.aide ? `<small>${esc(e.aide)}</small>` : ""}</h4>${l.map(ligneSucces).join("")}` : ""; }).join("");
+}
 
 function pageSucces() {
   const j = jeuAffiche();
@@ -75,9 +138,10 @@ function pageSucces() {
     </section>
     ${j.de ? `<div class="bandeau-ami">${icone("amis", 15)}<span>Tu regardes les succès de <b>${esc(j.de.nom)}</b> : les dates de déblocage aident à repérer une triche.</span>
       <button class="bouton second petit" data-triche="${j.appid}" data-de="${j.de.steamid}">${(etat.amis?.triche?.[j.de.steamid] || []).includes(j.appid) ? "Retirer le signalement" : `${icone("alerte", 14)} Signaler comme triché`}</button></div>` : ""}
+    ${j.fiche || j.coop?.length ? `<div class="fiche-et-coop">${ficheJeu(j)}${bandeCoop(j)}</div>` : ""}
     ${outils(FILTRES_SUCCES, etat.filtreSucces, tous, "data-filtre", "Chercher un succès")}
     <div class="colonnes">
-      <div class="liste">${liste.map(ligneSucces).join("") || (etat.recherche ? videRecherche() : etat.filtreSucces === "ratables" ? videRatables(j) : `<div class="vide">${etat.filtreSucces === "afaire" ? "<strong>Tout est débloqué</strong>Ce jeu est terminé à 100 %." : "Aucun succès ici."}</div>`)}</div>
+      <div class="liste">${(etat.filtreSucces === "plan" && j.fiche && !etat.recherche ? listePlan(j, liste) : liste.map(ligneSucces).join("")) || (etat.recherche ? videRecherche() : etat.filtreSucces === "ratables" ? videRatables(j) : `<div class="vide">${etat.filtreSucces === "afaire" ? "<strong>Tout est débloqué</strong>Ce jeu est terminé à 100 %." : "Aucun succès ici."}</div>`)}</div>
       <aside class="detail">${choisi ? detailSucces(choisi) : ""}</aside>
     </div>`;
 }

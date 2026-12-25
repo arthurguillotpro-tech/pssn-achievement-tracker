@@ -1,10 +1,12 @@
 // PSSN Achievement Tracker (serveur Discord Passione) : détecte le jeu Steam lancé et affiche ses succès en direct.
 // F6 grande fenêtre de détails · F9 afficher/masquer l'overlay · F10 révéler/flouter les succès cachés
-const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, clipboard } = require("electron");
+const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, clipboard, ClipboardItem } = require("electron");
 const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const ecrireSur = require("./ecrire");
+const { analyser: analyserFiche } = require("./fiche");
+const passione = require("./passione");
 const http = require("http");
 const os = require("os");
 const { fusion, nouveaux } = require("./fusion");
@@ -51,7 +53,8 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
+  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -64,7 +67,14 @@ const R = {
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
   alerteTous: cfg.alerteTous ?? true, alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
+  alerteBingo: cfg.alerteBingo ?? true, // un ami fait une ligne au Bingo
+  // ce que l'app publie sur le salon Discord (si un webhook est collé dans les réglages)
+  discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true, discordBingo: cfg.discordBingo ?? true,
+  discordRecap: cfg.discordRecap ?? false, // récap de fin de saison : une seule personne du serveur doit l'activer
+  animations: cfg.animations ?? "normal", // normal · reduit (moins de mouvements)
 };
+const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l) });
+const moiPourDiscord = () => ({ nom: amis?.etat().profils[cfg.steamId]?.nom, avatar: amis?.etat().profils[cfg.steamId]?.avatarGrand || amis?.etat().profils[cfg.steamId]?.avatar });
 const PORT_COMPAGNON = 7777;
 const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
 const SECOURS_API_MS = 60000; // l'API Web ne sert plus que de filet de sécurité
@@ -188,10 +198,12 @@ function lireLocal(j) {
 
 // steamid : un ami (succès lus chez Steam seulement, pas de fichiers locaux ni de suivi en direct)
 async function charger(id, steamid = cfg.steamId) {
-  const [defs, stats, aides] = await Promise.all([defsJeu(id), statsJoueur(id, steamid), resoudreAides(id, lireAides(id))]);
+  // textes anglais : langue d'origine des succès, la plus sûre pour la fiche 100 % (nombre de parties, étiquettes)
+  const [defs, stats, aides, anglais] = await Promise.all([defsJeu(id), statsJoueur(id, steamid), resoudreAides(id, lireAides(id)), defsJeu(id, "english").catch(() => [])]);
   const j = {
     id, nom: stats.gameName || `Jeu ${id}`, images: imagesJeu(dossierSteam, id), defs, joueur: stats.achievements || [],
     local: [], locaux: new Map(), progression: new Map(), depart: null, infos: {}, aides,
+    textesEn: Object.fromEntries(anglais.map((d) => [d.internal_name, { nom: d.localized_name, desc: d.localized_desc }])),
     fJoueur: path.join(dossierStats, `UserGameStats_${compte()}_${id}.bin`), de: steamid === cfg.steamId ? null : steamid,
   };
   if (!j.de) lireLocal(j);
@@ -202,7 +214,11 @@ async function charger(id, steamid = cfg.steamId) {
 }
 
 function calculer(j) {
-  return appliquerTraductions(fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined }));
+  const succes = appliquerTraductions(fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined }));
+  // textes anglais : ceux du fichier local de Steam si l'API n'a pas répondu
+  const textes = Object.keys(j.textesEn || {}).length ? j.textesEn : Object.fromEntries(Object.entries(j.infos || {}).map(([k, v]) => [k, { nom: v.nomEn, desc: v.desc }]));
+  j.fiche = analyserFiche(succes, textes, j.aides?._parties);
+  return succes;
 }
 
 // ---------- traduction automatique des succès que Steam n'a qu'en anglais ----------
@@ -252,6 +268,8 @@ function envoyer(canal, donnee) {
 const paquet = (j) => j && {
   appid: j.id, nom: j.nom, succes: j.succes, reglages: R, touches: { ...touches }, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
   ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
+  fiche: j.fiche || null, // fiche 100 % : parties, étiquettes, difficulté, plan de chasse
+  coop: amis?.quiAJeu(j.id).filter((x) => x.steamid !== j.de) || [], // qui, dans Passione, a ce jeu
   de: j.de ? { steamid: j.de, nom: amis?.etat().profils[j.de]?.nom || "Ton ami" } : null, // succès d'un ami (aperçu)
 };
 
@@ -342,7 +360,7 @@ let nouvelleVersion = null;
 function reglagesPublics() {
   return {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
-    pret: pret(), tradPause: Date.now() < quotaTradJusqua, dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    pret: pret(), tradPause: Date.now() < quotaTradJusqua, discordOk: discord.valide(cfg.discord), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
 }
@@ -385,13 +403,61 @@ function majBiblioJeu(j) {
   envoyer("biblio", lireBiblio());
   amis?.publier();
   const apres = totauxMoi().rang, ptsApres = totauxMoi().points;
-  if (apres.niveau > avant.niveau) envoyer("rang", apres);
+  if (apres.niveau > avant.niveau) { envoyer("rang", apres); if (R.discordRang) discord.rang(moiPourDiscord(), apres); }
+  majPassione();
   // Tu passes devant un ami au classement.
   const e = amis?.etat();
   for (const id of e?.membres || []) {
     const s = e.scores[id];
     if (R.alerteClassement && s?.points != null && ptsAvant <= s.points && ptsApres > s.points) envoyer("depasse", { sens: "moi", nom: e.profils[id]?.nom || "un ami", avatar: e.profils[id]?.avatar, points: s.points, moi: ptsApres });
   }
+}
+
+// ---------- Passione : saisons, séries, Bingo ----------
+// Calculé à partir de ta bibliothèque et de celles de tes amis (aucun serveur) ; renvoyé à F6 quand ça change.
+const FICHIER_PASSIONE = path.join(DONNEES, "passione.json");
+const memoPassione = lireJson(FICHIER_PASSIONE, { bingo: {}, saisonPostee: null });
+let dernierPassione = "", attentePassione = null;
+function etatPassione() {
+  if (!biblio || !amis) return null;
+  const e = amis.etat(), p = e.profils[cfg.steamId] || {};
+  const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...amis.bibliotheques()];
+  const saison = passione.saisons(membres);
+  const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m.jeux)]));
+  const bingo = passione.bingo(membres);
+  return { saison, series, bingo, moi: cfg.steamId };
+}
+// throttle : au plus une fois toutes les 5 s (plusieurs succès d'affilée, plusieurs amis analysés)
+function majPassione() {
+  clearTimeout(attentePassione);
+  attentePassione = setTimeout(() => {
+    let v;
+    try { v = etatPassione(); } catch (e) { noter(`Passione : calcul impossible (${e.message})`); return; }
+    if (!v) return;
+    evenementsPassione(v);
+    const t = JSON.stringify(v);
+    if (t !== dernierPassione) { dernierPassione = t; envoyer("passione", v); }
+  }, 5000);
+}
+// Nouvelles lignes au Bingo (toi : Discord ; tes amis : petite alerte) et récap de fin de saison sur Discord.
+function evenementsPassione(v) {
+  const b = v.bingo, cle = b.semaine.cle;
+  if (memoPassione.bingo.semaine !== cle) memoPassione.bingo = { semaine: cle, lignes: Object.fromEntries(b.joueurs.map((j) => [j.id, j.lignes])) }; // nouvelle semaine : on part de l'état actuel
+  let change = false;
+  for (const j of b.joueurs) {
+    const avant = memoPassione.bingo.lignes[j.id] ?? j.lignes;
+    if (j.lignes > avant) {
+      if (j.id === cfg.steamId) { if (R.discordBingo) discord.bingo(moiPourDiscord(), j.lignes, j.plein, b.semaine); envoyer("bingo", { moi: true, nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein }); flashJusqua = Math.max(flashJusqua, Date.now()) + 9000; majVisibilite(); }
+      else if (R.alerteBingo) envoyerAmis("bingo", { nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein });
+    }
+    if (memoPassione.bingo.lignes[j.id] !== j.lignes) { memoPassione.bingo.lignes[j.id] = j.lignes; change = true; }
+  }
+  // récap de la saison passée : le 1er du mois à partir de midi (les bibliothèques de chacun ont eu le temps d'être relues)
+  const passee = v.saison.passees[0], hier = passione.cleMois(new Date(Date.now() - 86400000 * new Date().getDate()));
+  if (R.discordRecap && passee?.cle === hier && memoPassione.saisonPostee !== hier && (new Date().getDate() > 1 || new Date().getHours() >= 12)) {
+    if (discord.saison(passee)) { memoPassione.saisonPostee = hier; change = true; }
+  }
+  if (change) try { ecrireSur(FICHIER_PASSIONE, JSON.stringify(memoPassione)); } catch {}
 }
 
 // Écran de l'overlay : celui choisi dans les Réglages ; pendant un jeu en plein écran exclusif, le 2e écran s'il y en a un
@@ -419,6 +485,7 @@ function placerOverlay() {
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
 // (sauf quelques secondes après un déblocage).
 let seulToast = false, minuteurFlash = null, testJusqua = 0;
+let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois les fenêtres créées)
 function majVisibilite() {
   const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua;
   const hud = enAvant && !masque;
@@ -451,6 +518,9 @@ function recalculer() {
   if (!neufs.length) return;
   for (const s of neufs) envoyer("debloque", s);
   annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
+  // Discord : trophées diamant et 100 % (seulement en direct, jamais pour un vieux succès retrouvé)
+  if (R.discordDiamant) for (const s of neufs.filter((x) => x.palier === "diamant" && Date.now() / 1000 - (x.quand || 0) < 3600)) discord.diamant(moiPourDiscord(), jeu, s);
+  if (R.discordCent && jeu.succes.every((x) => x.fait)) discord.cent(moiPourDiscord(), jeu, jeu.succes.length, Math.round((biblio?.find((g) => g.appid === jeu.id)?.minutes || 0) / 60));
   majBiblioJeu(jeu);
   flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * neufs.length * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
   majVisibilite();
@@ -528,7 +598,7 @@ function surveillerFichiers() {
   try {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
-  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire)\.js$|^premier-plan\.ps1$/;
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord)\.js$|^premier-plan\.ps1$/;
   const VUES = /\.(html|css)$|^(ui|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
@@ -806,6 +876,7 @@ ipcMain.on("details-pret", () => {
   details.webContents.send("reglages", reglagesPublics());
   details.webContents.send("jeu", paquet(jeu));
   details.webContents.send("biblio", lireBiblio());
+  if (dernierPassione) details.webContents.send("passione", JSON.parse(dernierPassione));
   details.webContents.send("amis", amis.etat());
 });
 // Anti-triche : compter quand même un jeu marqué suspect (ou revenir en arrière).
@@ -995,6 +1066,9 @@ function demarrerSuivi() {
   // présence sur l'app : un signal tout de suite puis toutes les 15 min (ou au changement de jeu), écoute en continu
   signalerPresence(); ecouterPresence();
   setInterval(() => { signalerPresence(); majSurApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
+  // saisons et Bingo : recalculés quand les bibliothèques changent, et toutes les 2 min (changement de jour, de semaine)
+  majPassione();
+  setInterval(majPassione, Number(process.env.PSSN_PASSIONE_MS) || 120000);
 }
 
 // ---------- Assistant de premier lancement ----------
@@ -1161,6 +1235,7 @@ async function ecouterPresence() {
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
 function alerteVoulue(canal, e) {
   if (canal === "depasse") return R.alerteClassement;
+  if (canal === "bingo") return R.alerteBingo;
   if (canal !== "ami-rare") return true;
   if (e.platine) return R.alertePlatine;
   const rare = e.pct != null && e.pct < R.seuil && !e.groupe;
@@ -1168,6 +1243,33 @@ function alerteVoulue(canal, e) {
   return R.alerteTous; // trophée ordinaire (ou plusieurs d'un coup)
 }
 ipcMain.on("dossier-donnees", () => shell.openPath(BASE));
+// Réglages > Discord : le lien du webhook est vérifié, gardé dans config.json, puis un message de test est publié.
+ipcMain.handle("discord-lier", async (_, url) => {
+  const u = String(url || "").trim();
+  if (!discord.valide(u)) return { erreur: "Ce n'est pas un lien de webhook Discord. Il commence par https://discord.com/api/webhooks/ suivi de deux codes." };
+  try {
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); // un webhook valide se lit sans rien publier
+    if (r.status === 404 || r.status === 401) return { erreur: "Discord ne connaît pas ce webhook : il a peut-être été supprimé. Demandes-en un nouveau." };
+    if (!r.ok) return { erreur: `Discord a répondu ${r.status}. Réessaie dans un instant.` };
+  } catch { return { erreur: "Discord est injoignable pour l'instant. Vérifie ta connexion internet." }; }
+  cfg.discord = u;
+  ecrireConfig({ discord: u });
+  discord.test(moiPourDiscord());
+  envoyer("reglages", reglagesPublics());
+  return { ok: true };
+});
+// Bilan en image : copié dans le presse-papiers ou publié sur Discord.
+ipcMain.handle("partager-image", async (_, { mode, image, titre }) => {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(image || ""));
+  if (!m || m[1].length > 8e6) return false;
+  const donnees = Buffer.from(m[1], "base64");
+  if (mode === "discord") return discord.image(moiPourDiscord(), String(titre || "Mon bilan").slice(0, 100), donnees);
+  // presse-papiers d'Electron 45 : comme celui des navigateurs (asynchrone, avec des ClipboardItem)
+  return clipboard.write([new ClipboardItem({ "image/png": new Blob([donnees], { type: "image/png" }) })]).then(() => true, (e) => { noter(`Image non copiée : ${e.message}`); return false; });
+});
+ipcMain.handle("discord-test", () => discord.test(moiPourDiscord()));
+ipcMain.handle("discord-retirer", () => { delete cfg.discord; ecrireConfig({ discord: null }); envoyer("reglages", reglagesPublics()); return true; });
+
 // Réglages > Notifications > Tester : un exemple de chaque, affiché même hors jeu.
 ipcMain.on("tester-notif", () => {
   const ex = jeu?.succes.find((s) => !s.fait) || jeu?.succes[0];
@@ -1190,6 +1292,7 @@ function diagnostic() {
     `Compte : ${steamId || "aucun"} · clé API ${cfg.apiKey ? "présente" : "absente"} · dossier Steam ${dossierStats && fs.existsSync(dossierStats) ? "trouvé" : "introuvable"}`,
     `Jeu : ${jeu ? `${jeu.nom} (${jeu.id}), ${jeu.succes.filter((x) => x.fait).length}/${jeu.succes.length}` : appid ? `appid ${appid} sans succès` : "aucun"} · surveillance ${powershell && powershell.exitCode === null ? "active" : "par reg query"}${relancesPs ? ` (${relancesPs} relance(s))` : ""}`,
     `Overlay : ${masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
+    `Discord : ${discord.valide(cfg.discord) ? "salon relié" : "pas relié"} · Passione : ${dernierPassione ? "calculé" : "pas encore calculé"}`,
     `Relais : écoute ${ecouteActive ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
     `Mise à jour : ${majPrete ? `${majPrete} prête` : majEtat ? `${majEtat.quoi} ${ilYa(majEtat.date)}` : "pas vérifiée"}`,
     `Réglages : ${JSON.stringify(R)}`,
@@ -1202,10 +1305,10 @@ function diagnostic() {
     "Journal de l'app :", finDe(JOURNAL_APP, 40), "",
     "Journal des amis :", finDe(path.join(DONNEES, "journal-amis.txt"), 40),
   ];
-  return lignes.join("\n").replaceAll(cfg.apiKey || "\u0000", "[clé masquée]");
+  return lignes.join("\n").replaceAll(cfg.apiKey || "\u0000", "[clé masquée]").replaceAll(cfg.discord || "\u0000", "[lien Discord masqué]");
 }
-ipcMain.on("copier", (_, texte) => clipboard.writeText(String(texte).slice(0, 2000)));
-ipcMain.handle("diagnostic", () => { try { const t = diagnostic(); clipboard.writeText(t); return t; } catch (e) { noter(`Rapport impossible : ${e.message}`); return false; } });
+ipcMain.on("copier", (_, texte) => Promise.resolve(clipboard.writeText(String(texte).slice(0, 2000))).catch((e) => noter(`Copie impossible : ${e.message}`)));
+ipcMain.handle("diagnostic", async () => { try { const t = diagnostic(); await clipboard.writeText(t); return t; } catch (e) { noter(`Rapport impossible : ${e.message}`); return false; } });
 
 // Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
 // Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
@@ -1252,11 +1355,11 @@ app.whenReady().then(async () => {
   tray.on("click", basculerDetails);
   menuTray();
   // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
-  const envoyerAmis = (canal, donnee) => {
+  envoyerAmis = (canal, donnee) => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     envoyer(canal, donnee);
     // chaque alerte ajoute son temps d'affichage : plusieurs d'un coup passent toutes, l'une après l'autre
-    if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1); majVisibilite(); }
+    if (canal === "ami-rare" || canal === "depasse" || canal === "bingo") { flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1); majVisibilite(); }
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();

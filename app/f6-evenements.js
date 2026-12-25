@@ -53,16 +53,32 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-ouvrir]"))) return ipcRenderer.send("ouvrir", el.dataset.ouvrir);
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
   if ((el = t("[data-filtre]"))) { etat.filtreSucces = el.dataset.filtre; return rendre(); }
+  if (t("[data-fiche]")) { etat.ficheOuverte = !etat.ficheOuverte; return rendre(); }
+  if ((el = t("[data-aller-succes]"))) { etat.filtreSucces = "tous"; etat.recherche = ""; etat.choix = el.dataset.allerSucces; return rendre(); }
   if ((el = t("[data-filtre-biblio]"))) { etat.filtreBiblio = el.dataset.filtreBiblio; return rendre(); }
   if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
+  if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
   if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
   if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
+  if (t("[data-discord-lier]")) {
+    const r = await ipcRenderer.invoke("discord-lier", $("lien-discord")?.value || "");
+    etat.erreurDiscord = r.erreur || null;
+    if (r.ok) bulle("Salon relié : un message de test vient d'y être publié", "ok", 3500);
+    return rendre();
+  }
+  if (t("[data-discord-test]")) { const ok = await ipcRenderer.invoke("discord-test"); return bulle(ok ? "Message de test envoyé sur le salon" : "Impossible de publier sur le salon", ok ? "ok" : "alerte", 3000); }
+  if (t("[data-discord-retirer]")) { await ipcRenderer.invoke("discord-retirer"); return bulle("Salon Discord retiré", "ok", 2500); }
+  if ((el = t("[data-partager-bilan]")) && etat.carteBilan) {
+    const mode = el.dataset.partagerBilan, image = await dessinerBilan(etat.carteBilan);
+    const ok = await ipcRenderer.invoke("partager-image", { mode, image, titre: `Mon année ${etat.carteBilan.an} sur Steam` });
+    return bulle(ok ? (mode === "discord" ? "Bilan publié sur le salon Discord" : "Image copiée : colle-la où tu veux") : "Impossible de partager le bilan", ok ? "ok" : "alerte", 3000);
+  }
   if (t("[data-tester-notif]")) { ipcRenderer.send("tester-notif"); return bulle("Regarde le coin de ton écran", "cloche", 2500); }
   if (t("[data-diagnostic]")) { const ok = await ipcRenderer.invoke("diagnostic"); return bulle(ok ? "Rapport copié : colle-le sur Discord" : "Impossible de préparer le rapport", ok ? "copier" : "alerte", 3000); }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
@@ -208,6 +224,7 @@ ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (etat.page ===
 ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
   etat.reglages = { ...etat.reglages, ...r };
+  document.body.classList.toggle("peu-anim", etat.reglages.animations === "reduit");
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
   if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont dans Réglages, À propos`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé
   // assistant à ouvrir ou à fermer, mise à jour prête : ça se voit sur toutes les pages
@@ -230,6 +247,7 @@ ipcRenderer.on("touche-changee", (_, { action, erreur }) => {
   rendre();
 });
 window.addEventListener("blur", () => { if (etat.capture) { arreterCapture(); rendre(); } });
+ipcRenderer.on("passione", (_, p) => { etat.passione = p; if (etat.page === "amis" || etat.page === "profil") rendre(); });
 ipcRenderer.on("amis", (_, a) => {
   etat.amis = a;
   // nouvelles données d'amis : activité rafraîchie (au plus toutes les 5 s)

@@ -59,6 +59,29 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     publier();
   }
 
+  // Bibliothèques analysées de tes amis, relues seulement si le fichier a changé (saisons, Bingo, activité, qui a ce jeu).
+  const cacheBiblios = new Map();
+  function bibliotheque(id) {
+    try {
+      const f = fichierAmi(id), m = fs.statSync(f).mtimeMs, c = cacheBiblios.get(id);
+      if (!c || c.m !== m) cacheBiblios.set(id, { m, j: JSON.parse(fs.readFileSync(f, "utf8")) });
+      return appliquer(id, cacheBiblios.get(id).j);
+    } catch { return null; }
+  }
+  const bibliotheques = () => d.membres.map((id) => ({ id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeux: bibliotheque(id) })).filter((m) => m.jeux);
+  // Qui, dans Passione, a ce jeu et où il en est (chasse à plusieurs, temps pour le 100 %).
+  function quiAJeu(appid) {
+    const l = [];
+    for (const m of bibliotheques()) {
+      const g = m.jeux.find((x) => x.appid === appid);
+      if (!g) continue;
+      const dernier = Math.max(0, ...(g.deblocages || []).map((x) => x[0]));
+      l.push({ steamid: m.id, nom: m.nom, avatar: m.avatar, faits: g.faits, total: g.total, minutes: g.minutes ?? (g.heures != null ? g.heures * 60 : null), dernier, suspect: !!g.suspect,
+        enJeu: Number(presence[m.id]?.jeuId) === appid });
+    }
+    return l.sort((a, b) => b.faits / (b.total || 1) - a.faits / (a.total || 1));
+  }
+
   // Activité de tes amis : le fil en direct + leurs déblocages des 14 derniers jours (bibliothèques déjà analysées).
   function activite() {
     const limite = Date.now() / 1000 - 14 * 86400, vu = new Set(), liste = [];
@@ -66,8 +89,9 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     const ajouter = (e) => { const k = `${e.steamid}:${e.appid}:${e.quand}:${e.pct == null ? e.succes : Math.round(e.pct * 10)}`; if (!vu.has(k)) { vu.add(k); liste.push(e); } };
     d.fil.forEach(ajouter);
     for (const id of d.membres) {
-      let jeux; try { jeux = JSON.parse(fs.readFileSync(fichierAmi(id), "utf8")); } catch { continue; }
-      for (const g of appliquer(id, jeux)) {
+      const jeux = bibliotheque(id);
+      if (!jeux) continue;
+      for (const g of jeux) {
         if (g.suspect) continue; // un jeu triché n'a rien à faire dans le fil
         for (const x of g.deblocages || []) if (x[0] > limite)
           ajouter({ quand: x[0], steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, appid: g.appid, jeu: g.nom, succes: x[2] || null, pct: x[1], palier: palierDe(x[1]) });
@@ -298,5 +322,5 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     setInterval(surveillerEnJeu, Number(process.env.PSSN_AMIS_RAPIDE_MS) || 60000);
   }
 
-  return { etat, definirSurApp, relayer, liste, profilComplet, profilEnCache, appliquer, basculerTriche, activite, definirMembres, analyser, surveiller, demarrer, publier };
+  return { etat, definirSurApp, relayer, bibliotheques, quiAJeu, liste, profilComplet, profilEnCache, appliquer, basculerTriche, activite, definirMembres, analyser, surveiller, demarrer, publier };
 };

@@ -533,3 +533,197 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 .joueur .place.p1 { color: #ffd24a; } .joueur .place.p2 { color: #c9d3de; } .joueur .place.p3 { color: #e8955a; }
 .podium-carte { padding: 14px 14px 12px; } .podium-carte.p1 { padding-top: 18px; }
 .podium { max-width: 1400px; }
+
+/* ---------- 1.0 : fiche 100 %, plan de chasse, qui a ce jeu ---------- */
+.fiche-et-coop { display: flex; gap: var(--gouttiere); flex: none; min-width: 0; align-items: flex-start; }
+.fiche { flex: 1 1 auto; min-width: 0; border-radius: var(--r-carte); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.fiche-resume { width: 100%; display: flex; align-items: center; gap: 6px; padding: 8px; border: 0; background: none; cursor: pointer; text-align: left; border-radius: inherit; }
+.fiche-resume:hover { background: rgba(255, 255, 255, .03); }
+.fiche-case { display: flex; flex-direction: column; gap: 1px; padding: 4px 14px; min-width: 0; border-right: 1px solid var(--bord); }
+.fiche-case:last-of-type { border-right: 0; }
+.fiche-case b { font-size: 18px; font-stretch: 112%; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.fiche-case b small { font-size: 11px; color: var(--texte-pale); margin-left: 1px; }
+.fiche-case > small { color: var(--texte-doux); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fiche-case.attention b { color: var(--or); }
+.fiche-plus { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 10px; color: var(--bleu); font-size: 12.5px; white-space: nowrap; }
+.fiche-plus .ic { transition: transform .2s var(--ease-out); }
+.fiche.ouverte .fiche-plus .ic { transform: rotate(90deg); }
+.fiche-detail { padding: 2px 18px 14px; max-height: 190px; overflow-y: auto; animation: deplier .25s var(--ease-out); }
+.fiche-detail p { margin: 8px 0 0; line-height: 1.5; color: var(--texte); }
+.fiche-detail p .ic { color: var(--bleu); margin-right: 4px; }
+.fiche-detail p.desc { color: var(--texte-pale); font-size: 12px; }
+.fiche-ids { display: block; margin-top: 2px; color: var(--texte-pale); }
+.lien { background: none; border: 0; padding: 0; color: var(--bleu); cursor: pointer; font: inherit; }
+.lien:hover { text-decoration: underline; }
+
+.bande-coop { flex: 0 1 auto; min-width: 0; max-width: 46%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--r-carte); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.bande-coop h3.section { margin: 0; white-space: nowrap; font-size: 12.5px; }
+.coop-liste { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.coop-liste::-webkit-scrollbar { display: none; }
+.coop { display: grid; grid-template-columns: 30px auto; grid-template-rows: auto 3px; column-gap: 8px; align-items: center; padding: 6px 10px 6px 6px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .04); cursor: pointer; text-align: left; flex: none; }
+.coop:hover { background: rgba(255, 255, 255, .08); }
+.coop img { grid-row: 1 / 3; width: 30px; height: 30px; border-radius: 50%; }
+.coop b { display: block; font-size: 12.5px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coop small { display: block; font-size: 11px; color: var(--texte-pale); white-space: nowrap; }
+.mini-jauge { display: block; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.mini-jauge > i { display: block; height: 100%; background: var(--degrade); border-radius: inherit; }
+
+.etiquettes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.etiquettes.grandes { margin: 0; }
+.etiquette { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+             color: var(--c, var(--texte-doux)); background: color-mix(in srgb, var(--c, #fff) 14%, transparent); white-space: nowrap; }
+.etiquettes.grandes .etiquette { height: 22px; font-size: 11.5px; padding: 0 9px; }
+.e-ligne { --c: #7cc4ff; } .e-contrainte { --c: #ff8f8f; } .e-ngplus { --c: #c792ff; } .e-fin { --c: #ffb86b; }
+.e-chrono { --c: #ffd86b; } .e-difficulte { --c: #ff9fd0; } .e-collection { --c: #8ee6b0; } .e-grind { --c: #b3bccf; }
+
+.etape-plan { position: sticky; top: -8px; z-index: 1; margin: 10px 0 4px; padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 2px;
+              background: linear-gradient(180deg, var(--ardoise) 70%, transparent); font-size: 13px; }
+.etape-plan:first-child { margin-top: 0; }
+.etape-plan > span { display: flex; align-items: center; gap: 8px; font-weight: 700; font-stretch: 110%; }
+.etape-plan .n { color: var(--bleu); font-weight: 600; }
+.etape-plan small { color: var(--texte-pale); font-weight: 400; font-size: 12px; }
+@keyframes deplier { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 1.0 : onglets de la page Amis, Saison, Bingo ---------- */
+.onglets-page { flex: none; display: inline-flex; align-self: flex-start; gap: 2px; padding: 4px; border-radius: 15px; background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.onglets-page button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; cursor: pointer; color: var(--texte-doux); font-weight: 600; padding: 8px 15px; border-radius: 11px;
+                       transition: background var(--t-court) ease, color var(--t-court) ease; }
+.onglets-page button:hover { color: var(--texte); background: rgba(255, 255, 255, .05); }
+.onglets-page button.actif { color: var(--texte); background: color-mix(in srgb, var(--bleu) 22%, rgba(255, 255, 255, .06)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+.sur-titre { display: inline-flex; align-items: center; gap: 6px; color: var(--texte-pale); font-size: 12px; font-weight: 600; }
+.desc.petite, p.desc.petite { color: var(--texte-pale); font-size: 12px; margin: 0 4px 10px; line-height: 1.45; }
+
+.saison-tete { position: relative; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 22px; border-radius: var(--r-panneau);
+               background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); isolation: isolate; }
+.saison-tete::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--art, none) right center / auto 160% no-repeat; opacity: .22;
+                       mask-image: linear-gradient(90deg, transparent 35%, #000 85%); }
+.saison-tete h2 { margin: 4px 0 4px; font-size: 26px; }
+.saison-tete p { margin: 0; color: var(--texte-doux); max-width: 60ch; line-height: 1.5; }
+.jeu-du-mois { flex: none; max-width: 300px; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 16px; border: 0; border-radius: var(--r-carte); cursor: pointer;
+               background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 35%, transparent); transition: transform var(--t-appui) var(--ease-out), background var(--t-court) ease; }
+.jeu-du-mois:hover { background: rgba(0, 0, 0, .5); }
+.jeu-du-mois:active { transform: scale(.97); }
+.jeu-du-mois .sur-titre { color: var(--or); }
+.jeu-du-mois b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jeu-du-mois small { color: var(--texte-doux); font-size: 12px; }
+
+.series { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.serie { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; }
+.serie.moi { background: color-mix(in srgb, var(--bleu) 12%, transparent); }
+.serie b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.serie .flamme-n { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #ff9a4d; }
+.serie.en-danger .flamme-n { color: var(--texte-pale); }
+.serie small { color: var(--texte-pale); font-size: 11.5px; }
+.saisons-passees { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.saison-passee { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .03); min-width: 0; }
+.saison-passee > b { text-transform: capitalize; white-space: nowrap; font-size: 12.5px; }
+.podium-mini { display: flex; gap: 10px; min-width: 0; }
+.mini-place { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--texte-doux); }
+.mini-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; }
+
+.bingo-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: var(--gouttiere); padding-bottom: var(--gouttiere); }
+.bingo-carte-zone { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.bingo-tete { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.bingo-tete h2 { margin: 4px 0; font-size: 24px; }
+.bingo-tete p { margin: 0; color: var(--texte-doux); line-height: 1.5; max-width: 56ch; }
+.bingo-score { flex: none; display: flex; flex-direction: column; align-items: center; padding: 8px 16px; border-radius: 14px; background: rgba(255, 255, 255, .04); }
+.bingo-score b { font-size: 32px; font-stretch: 115%; line-height: 1; }
+.bingo-score small { color: var(--texte-doux); }
+.bingo-score .plein { margin-top: 6px; color: var(--or); font-weight: 700; font-size: 12px; }
+.bingo-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bingo-case { position: relative; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; border-radius: 16px;
+              background: rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px var(--bord); transition: background var(--t-moyen) ease, box-shadow var(--t-moyen) ease; }
+.bingo-case.centre { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 40%, transparent); }
+.bingo-texte { font-weight: 600; font-size: 13.5px; line-height: 1.3; text-wrap: balance; }
+.bingo-texte small { display: block; margin-top: 3px; font-weight: 500; font-size: 11.5px; color: var(--or); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bingo-marque { align-self: flex-end; color: var(--texte-pale); font-size: 11px; }
+.bingo-case.n3 .bingo-marque small { color: #ff9fd0; } .bingo-case.n2 .bingo-marque small { color: var(--bleu); }
+.bingo-case.cochee { background: color-mix(in srgb, var(--bleu) 16%, rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bleu) 55%, transparent); }
+.bingo-case.cochee .bingo-marque { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--texte-bouton); background: var(--degrade);
+                                    animation: coche var(--t-moyen) var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+.bingo-case.en-ligne { background: color-mix(in srgb, var(--or) 16%, rgba(255, 255, 255, .03)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--or) 70%, transparent); }
+.bingo-case.en-ligne .bingo-marque { background: linear-gradient(135deg, var(--or), var(--or-clair)); }
+@keyframes coche { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.bingo-joueurs { overflow-y: auto; }
+.bingo-joueur { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; }
+.bingo-joueur:hover { background: rgba(255, 255, 255, .035); }
+.bingo-joueur.moi { background: color-mix(in srgb, var(--bleu) 12%, transparent); }
+.bingo-joueur .qui { flex: 1; min-width: 0; }
+.bingo-joueur .qui b, .bingo-joueur .qui small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bingo-joueur .qui small { color: var(--texte-pale); font-size: 11.5px; }
+.mini-grille { flex: none; display: grid; grid-template-columns: repeat(3, 7px); gap: 2px; }
+.mini-grille i { width: 7px; height: 7px; border-radius: 2px; background: rgba(255, 255, 255, .1); }
+.mini-grille i.on { background: var(--bleu); }
+@media (max-width: 1000px) { .bingo-corps { grid-template-columns: minmax(0, 1fr); } .bingo-joueurs { max-height: 260px; } .saison-tete { flex-wrap: wrap; } }
+
+/* ---------- 1.0 : Passione sur le profil ---------- */
+.profil-passione { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gouttiere); margin: 0 0 var(--gouttiere); }
+.carte-serie .serie-chiffres { display: flex; gap: 26px; margin: 4px 6px 12px; }
+.serie-chiffres span { display: flex; flex-direction: column; }
+.serie-chiffres b { font-size: 30px; font-stretch: 115%; line-height: 1; color: #ff9a4d; }
+.serie-chiffres b.eteinte { color: var(--texte-pale); }
+.serie-chiffres span + span b { color: var(--texte); }
+.serie-chiffres small { color: var(--texte-doux); font-size: 12px; margin-top: 3px; }
+.calendrier { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0 6px; }
+.calendrier i { aspect-ratio: 1; max-width: 11px; border-radius: 2px; background: rgba(255, 255, 255, .06); }
+.calendrier i.j1 { background: color-mix(in srgb, var(--bleu) 35%, transparent); } .calendrier i.j2 { background: color-mix(in srgb, var(--bleu) 60%, transparent); }
+.calendrier i.j3 { background: var(--bleu); } .calendrier i.j4 { background: var(--or); }
+.calendrier-legende { display: block; margin: 8px 6px 2px; color: var(--texte-pale); font-size: 11.5px; }
+.badges-saison { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 6px; }
+.badge-saison { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 12px; background: rgba(255, 255, 255, .04); }
+.badge-saison .gemme { grid-row: 1 / 3; }
+.badge-saison b { font-size: 13px; } .badge-saison small { color: var(--texte-pale); font-size: 11px; text-transform: capitalize; }
+.badge-saison.p1 { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--or) 45%, transparent); }
+.carte-duo .desc { margin: 2px 6px 8px; }
+.carte-duo .n { color: var(--texte-pale); font-weight: 500; font-size: 12px; margin-left: 4px; }
+.duo-liste { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.duo-jeu { display: grid; grid-template-columns: minmax(0, 1fr) 120px 58px; gap: 12px; align-items: center; padding: 7px 8px; border: 0; border-radius: 10px; background: none; cursor: pointer; text-align: left; }
+.duo-jeu:hover { background: rgba(255, 255, 255, .04); }
+.duo-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.duo-barres { display: flex; flex-direction: column; gap: 3px; }
+.duo-barre { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.duo-barre i { display: block; height: 100%; border-radius: inherit; }
+.duo-barre.moi i { background: var(--bleu); } .duo-barre.lui i { background: var(--texte-pale); }
+.duo-pct { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.duo-pct b { font-size: 12.5px; color: var(--texte-doux); } .duo-pct b.devant { color: var(--bleu); }
+.duo-pct small { font-size: 11px; color: var(--texte-pale); }
+.entete-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.entete-actions .boutons { display: flex; gap: 8px; }
+/* réglages : champ de saisie du lien Discord */
+.ligne-saisie { display: flex; gap: 8px; margin-top: 10px; width: 100%; }
+.ligne-saisie input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(0, 0, 0, .3); color: var(--texte); font: inherit;
+                      box-shadow: inset 0 0 0 1px var(--bord); outline: 0; transition: box-shadow var(--t-court) ease; }
+.ligne-saisie input:focus { box-shadow: inset 0 0 0 1.5px var(--bleu), 0 0 0 4px color-mix(in srgb, var(--bleu) 15%, transparent); }
+.etapes-discord small.ko { display: block; margin-top: 8px; }
+
+/* ---------- 1.0 : mouvement ----------
+   Règles : une animation dit ce qui change (arrivée d'une page, choix d'un succès, appui), jamais pour décorer.
+   Arrivées en ease-out, 180 à 300 ms ; rien de plus de 300 ms en dehors des notifications ; seulement transform et opacity ;
+   jamais de scale(0) ; les effets au survol seulement avec une vraie souris. */
+.filtre, nav button, .onglets-page button, .choix button, .entree, .coop, .duo-jeu, .podium-carte, .joue, .jeu-du-mois, .ctrl, .retour, .lien, .fiche-resume {
+  transition: transform var(--t-appui) var(--ease-out), background-color var(--t-court) ease, color var(--t-court) ease, box-shadow var(--t-court) ease; }
+.filtre:active, nav button:active, .onglets-page button:active, .choix button:active, .entree:active, .coop:active, .podium-carte:active, .joue:active, .ctrl:active { transform: scale(.96); }
+.capsule:active .affiche { transform: scale(.98); }
+.capsule .affiche { transition: transform var(--t-moyen) var(--ease-out), box-shadow var(--t-moyen) ease; }
+@media not ((hover: hover) and (pointer: fine)) { .capsule:hover .affiche { transform: none; } }
+.choix button.actif { transition: background-color var(--t-court) ease, color var(--t-court) ease; }
+
+/* arrivée d'une page : le contenu monte de quelques pixels, les premiers éléments l'un après l'autre */
+.page.entre > * { animation: arrivee 300ms var(--ease-out) both; }
+.page.entre > :nth-child(2) { animation-delay: 30ms; } .page.entre > :nth-child(3) { animation-delay: 60ms; } .page.entre > :nth-child(n+4) { animation-delay: 90ms; }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(-n+10) {
+  animation: arrivee 280ms var(--ease-out) both; animation-delay: calc(60ms + var(--n, 0) * 35ms); }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(2) { --n: 1; }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(3) { --n: 2; }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(4) { --n: 3; }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(5) { --n: 4; }
+.page.entre :is(.liste > .ligne, .liste-classement > .joueur, .grille > .capsule, .bingo-grille > .bingo-case, .series > .serie, .profil-colonnes > *):nth-child(n+6) { --n: 5; }
+@keyframes arrivee { from { opacity: 0; transform: translateY(8px); } }
+/* choix d'un autre succès ou d'un autre jeu : le panneau de détail se remplace en douceur */
+.detail.entre > * { animation: arrivee-courte 220ms var(--ease-out) both; }
+@keyframes arrivee-courte { from { opacity: 0; transform: translateY(4px); } }
+.bulle { transition: opacity 180ms ease, transform 260ms var(--ease-out); }
+/* animations réduites (Réglages > Apparence) : de simples fondus */
+body.peu-anim .page.entre > *, body.peu-anim .page.entre *, body.peu-anim .detail.entre > * { animation-name: fondu !important; animation-delay: 0ms !important; }
+body.peu-anim .bouton:active, body.peu-anim .filtre:active, body.peu-anim nav button:active, body.peu-anim .onglets-page button:active, body.peu-anim .choix button:active { transform: none; }
+@keyframes fondu { from { opacity: 0; } }

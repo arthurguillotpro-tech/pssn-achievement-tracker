@@ -72,6 +72,12 @@ const testSansSucces = (async () => {
   } finally { global.fetch = vraiFetch; fs.rmSync(dossier, { recursive: true, force: true }); }
 })();
 
+// modules de la 1.0, chacun avec ses propres vérifications (fiche 100 %, saisons et Bingo, Discord)
+etape("fiche 100 %, saisons, Bingo, Discord", () => {
+  for (const m of ["fiche.js", "passione.js", "discord.js"])
+    require("child_process").execFileSync(process.execPath, [path.join(app, m)], { env: { ...process.env, TZ: "Europe/Paris" }, stdio: "pipe" });
+});
+
 // textes des nouveautés : la version de package.json a les siennes
 etape("nouveautés de la version", () => {
   const v = require("../package.json").version;

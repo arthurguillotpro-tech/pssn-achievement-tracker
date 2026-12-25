@@ -41,13 +41,16 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
+  const ligneVisible = ligne("Visible sur l'app", "Tes amis Passione voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app, le jeu en cours et les succès débloqués sont envoyés, déjà visibles sur ton profil Steam. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
         `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
           `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`),
       ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), tout grandit avec elle au lieu de laisser du vide.",
-        `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`)] },
+        `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`),
+      ligne("Animations", "Normales : les boutons, les pages et les notifications bougent un peu pour te montrer ce qui change. Réduites : de simples fondus, sans mouvement.",
+        choix("animations", [["normal", "Normales"], ["reduit", "Réduites"]]))] },
     { id: "overlay", nom: "Overlay en jeu", ic: "ecran", intro: "La petite fenêtre qui s'affiche par-dessus ton jeu.", lignes: [
       ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
         `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`),
@@ -68,13 +71,18 @@ function pageReglages() {
         choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
       ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
       ligne("Essayer", "Affiche tout de suite un exemple de ton succès puis d'une alerte d'ami, avec le son, pour vérifier que tout marche sur ton écran.", `<button class="bouton second petit" data-tester-notif>${icone("cloche", 13)} Tester les notifications</button>`),
-      ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son")),
-      `<h3 class="sous-titre">Alertes de tes amis Passione</h3>`,
+      ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son"))] },
+    { id: "passione", nom: "Amis Passione", ic: "amis", intro: "Ce que tes amis voient de toi, et ce que tu reçois d'eux.", lignes: [
+      `<h3 class="sous-titre">Alertes de tes amis</h3>`,
       ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
       ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont (même si « Tous leurs trophées » est coupé).`, bascule("alerteRares")),
       ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
       ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
-      ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement"))] },
+      ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement")),
+      ligne("Bingo", "Un ami fait une ligne ou un carton plein au Bingo de la semaine.", bascule("alerteBingo")),
+      `<h3 class="sous-titre">Ce que tes amis voient</h3>`,
+      ligneVisible] },
+    { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon du serveur Passione.", lignes: lignesDiscord(r) },
     { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
       ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
       ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
@@ -91,7 +99,6 @@ function pageReglages() {
     { id: "compte", nom: "Compte et données", ic: "dossier", intro: "Ton compte Steam et l'endroit où l'app range ses données.", lignes: [
       ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
       ligne("Clé API Steam", "Stockée sur ton PC uniquement (config.json). Ne partage jamais ce fichier.", r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`),
-      ligne("Visible sur l'app", "Tes amis Passione voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app, le jeu en cours et les succès débloqués sont envoyés, déjà visibles sur ton profil Steam. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp")),
       ligne("Mes données", "Scores, amis, épingles, traductions… tout est rangé dans ce dossier.", `<button class="bouton second petit" data-dossier-donnees>${icone("dossier", 13)} Ouvrir le dossier</button>`),
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
     { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [
@@ -127,3 +134,23 @@ const videRatables = (j) => j.ratables?.aucun
 const videRecherche = () => `<div class="vide"><strong>Rien ne correspond à « ${esc(etat.recherche)} »</strong>Vérifie l'orthographe ou cherche dans un autre filtre.
   <br><button class="bouton second" data-effacer>${icone("fermer", 14)} Effacer la recherche</button></div>`;
 
+
+// Réglages > Discord : relier un salon par son webhook, puis choisir ce qui y est publié.
+function lignesDiscord(r) {
+  if (!r.discordOk) return [
+    `<div class="reglage colonne etapes-discord"><div class="lib"><b>Relier un salon</b>
+      <small>Le propriétaire du serveur crée le lien une fois : Paramètres du salon, Intégrations, Webhooks, Nouveau webhook, puis Copier l'URL du webhook. Il le partage aux membres en privé (pas dans un salon public : n'importe qui pourrait publier avec).</small></div>
+      <div class="ligne-saisie"><input id="lien-discord" type="password" placeholder="Colle ici l'URL du webhook (https://discord.com/api/webhooks/…)" spellcheck="false" autocomplete="off">
+        <button class="bouton petit" data-discord-lier>${icone("lien", 13)} Relier</button></div>
+      ${etat.erreurDiscord ? `<small class="ko">${esc(etat.erreurDiscord)}</small>` : ""}</div>`];
+  return [
+    ligne("Salon relié", "Le lien reste sur ton PC (config.json). Un petit message de test confirme que tout marche.",
+      `<span class="ok">${icone("ok", 14)} Relié</span><button class="bouton second petit" data-discord-test>Tester</button><button class="bouton second petit" data-discord-retirer>Retirer</button>`),
+    `<h3 class="sous-titre">Ce que l'app publie pour toi</h3>`,
+    ligne("Jeux finis à 100 %", "Une carte avec l'image du jeu et ton temps de jeu.", bascule("discordCent")),
+    ligne("Trophées diamant", "Les succès que moins de 1 % des joueurs ont.", bascule("discordDiamant")),
+    ligne("Nouveau rang", "Quand tu passes au rang suivant.", bascule("discordRang")),
+    ligne("Bingo", "Tes lignes et ton carton plein au Bingo de la semaine.", bascule("discordBingo")),
+    ligne("Récap de fin de saison", "Le podium du mois, publié le 1er. Une seule personne du serveur doit l'activer, sinon il sera publié plusieurs fois.", bascule("discordRecap")),
+  ];
+}

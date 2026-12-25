@@ -4,7 +4,13 @@
 const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
 const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil";
-let derniereVue = "", dernierChoix = "";
+let derniereVue = "", dernierChoix = "", derniereEntree = "";
+// relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
+function rejouer(el, classe) {
+  if (!el) return;
+  el.classList.remove(classe); void el.offsetWidth; el.classList.add(classe);
+  clearTimeout(el._finAnim); el._finAnim = setTimeout(() => el.classList.remove(classe), 700);
+}
 
 let aRendre = false;
 document.addEventListener("visibilitychange", () => { if (!document.hidden && aRendre) rendre(); });
@@ -36,7 +42,12 @@ function rendre() {
   noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
   if (etat.page === "amis" && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
+  // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
+  const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
+  const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
   $("page").innerHTML = { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
+  if (nouvellePage) { derniereEntree = cleEntree; rejouer($("page"), "entre"); }
+  else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
   if (etat.page === "profil") brancherVideos();
   derniereVue = vue; dernierChoix = `${etat.choix}|${etat.choixJeu}`;

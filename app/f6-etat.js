@@ -29,8 +29,11 @@ const estFlou = (s) => s.cache && !s.fait && !etat.revele && !etat.reveles.has(s
 const nb = (n, mot, pluriel) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pluriel || mot + "s" : mot}`;
 const dateFr = (ts) => new Date(ts * 1000).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
+// ordre du plan de chasse (fiche 100 % calculée par le moteur) ; sans fiche, les succès à faire
+const ordrePlan = (t) => { const f = jeuAffiche()?.fiche; if (!f) return t.filter((s) => !s.fait); const m = new Map(t.map((s) => [s.id, s])); return f.plan.flatMap((e) => e.ids).map((id) => m.get(id)).filter(Boolean); };
 const FILTRES_SUCCES = {
   afaire: ["À faire", (t) => t.filter((s) => !s.fait).sort((a, b) => b.ratable - a.ratable || (b.pct ?? 0) - (a.pct ?? 0))],
+  plan: ["Plan de chasse", ordrePlan],
   ratables: ["Ratables", (t) => t.filter((s) => s.ratable && !s.fait)],
   rares: ["Rares", (t) => t.filter((s) => !s.fait && estRare(s, seuil())).sort((a, b) => a.pct - b.pct)],
   caches: ["Cachés", (t) => t.filter((s) => s.cache && !s.fait)],

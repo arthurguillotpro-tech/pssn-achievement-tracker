@@ -42,8 +42,12 @@ function pageBilan() {
   const paliers = Object.fromEntries(Object.keys(PALIERS).map((id) => [id, annee.filter((d) => palierDuPct(d[1]) === id).length]));
   const [type, pourquoi] = typeDeChasseur(annee, parJeu, finisAnnee.length, annee.length, cetteAnnee);
   const jeuAn = parJeu[0].g;
+  // de quoi dessiner la carte à partager (bouton Partager)
+  etat.carteBilan = { an, succes: annee.length, points, jours: jours.size, finis: finisAnnee.length, jeuAn: jeuAn.nom, nJeuAn: parJeu[0].n, type, rare: plusRare ? { nom: plusRare[2], pct: plusRare[1], jeu: plusRare[3].nom } : null, paliers };
+  const partage = `<div class="boutons">${etat.reglages.discordOk ? `<button class="bouton" data-partager-bilan="discord">${icone("message", 14)} Publier sur Discord</button>` : ""}
+    <button class="bouton second" data-partager-bilan="copier" title="Copie une image de ton bilan, à coller où tu veux">${icone("image", 14)} Copier l'image</button></div>`;
   return `<div class="bilan">
-    <div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Calculé à partir de tes dates de déblocage Steam. Les jeux suspects ne comptent pas.</p></div>${choixAn}</div>
+    <div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Calculé à partir de tes dates de déblocage Steam. Les jeux suspects ne comptent pas.</p></div><div class="entete-actions">${choixAn}${partage}</div></div>
     <div class="stats">
       <div class="or"><b class="chiffres">${nombre(annee.length)}</b><span>succès débloqués</span></div>
       <div><b class="chiffres">${nombre(points)}</b><span>points gagnés</span></div>
@@ -67,3 +71,38 @@ function pageBilan() {
   </div>`;
 }
 
+
+// Carte image du bilan (1200 × 630, le format des aperçus Discord) dessinée dans un canvas, aux couleurs du thème.
+async function dessinerBilan(d) {
+  await document.fonts.ready;
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 630;
+  const g = c.getContext("2d"), css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim() || "#888";
+  const POLICE = '"Mona Sans", "Segoe UI", sans-serif';
+  const fond = g.createLinearGradient(0, 0, 1200, 630); fond.addColorStop(0, v("--nuit")); fond.addColorStop(1, v("--ardoise"));
+  g.fillStyle = fond; g.fillRect(0, 0, 1200, 630);
+  for (const [x, y, r, col] of [[1050, 40, 520, v("--accent2")], [80, 640, 560, v("--bleu")]]) {
+    const halo = g.createRadialGradient(x, y, 0, x, y, r); halo.addColorStop(0, col + "55"); halo.addColorStop(1, col + "00");
+    g.fillStyle = halo; g.fillRect(0, 0, 1200, 630);
+  }
+  const deg = g.createLinearGradient(60, 0, 600, 0); deg.addColorStop(0, v("--bleu")); deg.addColorStop(1, v("--accent2"));
+  g.fillStyle = deg; g.fillRect(0, 0, 1200, 6);
+  const texte = (t, x, y, taille, poids = 600, couleur = v("--texte"), max = 0) => {
+    g.font = `${poids} ${taille}px ${POLICE}`; g.fillStyle = couleur;
+    let s = String(t); if (max) while (g.measureText(s).width > max && s.length > 3) s = s.slice(0, -2).trimEnd() + "…";
+    g.fillText(s === String(t) ? s : s, x, y);
+  };
+  const nom = etat.amis?.profils?.[moiId()]?.nom || "";
+  texte(`Mon année ${d.an} sur Steam`, 60, 110, 56, 800);
+  texte(nom ? `${nom} · ${d.type}` : d.type, 60, 156, 26, 500, v("--texte-doux"), 640);
+  const stats = [[nombre(d.succes), "succès débloqués"], [nombre(d.points), "points gagnés"], [String(d.finis), d.finis > 1 ? "jeux finis à 100 %" : "jeu fini à 100 %"], [String(d.jours), "jours de chasse"]];
+  stats.forEach(([n, lib], i) => { const x = 60 + (i % 2) * 300, y = 270 + Math.floor(i / 2) * 140;
+    texte(n, x, y, 64, 800, i === 0 ? v("--or") : v("--texte")); texte(lib, x, y + 34, 22, 500, v("--texte-doux")); });
+  g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(700, 210, 440, 300, 24); g.fill();
+  texte("Jeu de l'année", 730, 260, 20, 600, v("--texte-pale"));
+  texte(d.jeuAn, 730, 298, 30, 700, v("--texte"), 380);
+  texte(`${nombre(d.nJeuAn)} succès`, 730, 332, 20, 500, v("--texte-doux"));
+  if (d.rare) { texte("Succès le plus rare", 730, 392, 20, 600, v("--texte-pale")); texte(d.rare.nom, 730, 428, 26, 700, v("--texte"), 380);
+    texte(`${pctTxt(d.rare.pct)} des joueurs · ${d.rare.jeu}`, 730, 460, 19, 500, v("--texte-doux"), 380); }
+  texte("PSSN Achievement Tracker · serveur Passione", 60, 588, 20, 500, v("--texte-pale"));
+  return c.toDataURL("image/png");
+}

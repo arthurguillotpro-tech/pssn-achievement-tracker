@@ -74,6 +74,7 @@ function pageProfil() {
       <div class="or"><b>${t.finis}</b><span>jeux à 100 %</span></div>
       <div><b>${Math.round(commences.length ? commences.reduce((n, g) => n + g.pct, 0) / commences.length : 0)} %</b><span>complétion moyenne</span></div>
     </div>
+    ${blocPassione(id, moi, jeux)}
     <div class="profil-colonnes">
       <div class="carte-profil"><h3>${icone("trophee", 15)} ${pron} succès les plus rares</h3>${rares.map(ligneSuc).join("") || `<p class="desc">Aucun trophée or, saphir ou diamant pour l'instant.</p>`}</div>
       <div class="carte-profil"><h3>${icone("graphique", 15)} ${pron} derniers succès</h3>${tous.map(ligneSuc).join("") || `<p class="desc">Aucun succès récent.</p>`}</div>
@@ -136,4 +137,50 @@ function brancherVideos() {
     place.replaceWith(v);
     v.play().catch(() => {});
   }
+}
+
+// ---------- Passione sur le profil : série, saisons gagnées, calendrier de l'année, et toi contre lui ----------
+function blocPassione(id, moi, jeux) {
+  const P = etat.passione;
+  const sr = P?.series?.[id], badges = P?.saison?.badges?.[id] || [];
+  const comparaison = moi ? "" : toiContreLui(jeux);
+  if (!sr && !badges.length && !comparaison) return "";
+  return `<div class="profil-passione">
+    ${sr ? `<div class="carte-profil carte-serie"><h3>${icone("flamme", 15)} Série</h3>
+      <div class="serie-chiffres"><span><b class="chiffres ${sr.actuelle ? "" : "eteinte"}">${sr.actuelle}</b><small>${sr.actuelle > 1 ? "jours d'affilée" : "jour"}${sr.actuelle && !sr.aujourdhui ? ", à prolonger aujourd'hui" : ""}</small></span>
+        <span><b class="chiffres">${sr.record}</b><small>record</small></span></div>
+      ${calendrier(sr.jours)}</div>` : ""}
+    ${badges.length ? `<div class="carte-profil carte-badges"><h3>${icone("ruban", 15)} Saisons Passione</h3><div class="badges-saison">${badges.slice(0, 8).map((b) => `
+      <span class="badge-saison p${b.place}" title="${b.place === 1 ? "1re" : `${b.place}e`} place en ${esc(b.nom)}">${gemme(PLACES[b.place - 1], "mini")}<b>${b.place === 1 ? "1re" : `${b.place}e`}</b><small>${esc(b.nom)}</small></span>`).join("")}</div></div>` : ""}
+    ${comparaison}
+  </div>`;
+}
+
+// Calendrier de chasse : une case par jour sur un an, plus claire les jours sans succès.
+function calendrier(jours = {}) {
+  const fin = new Date(); fin.setHours(12, 0, 0, 0);
+  const debut = new Date(fin); debut.setDate(debut.getDate() - 364 - ((debut.getDay() + 6) % 7)); // commence un lundi
+  const cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const cases = [];
+  for (const d = new Date(debut); d <= fin; d.setDate(d.getDate() + 1)) {
+    const n = jours[cle(d)] || 0;
+    cases.push(`<i class="j${n === 0 ? 0 : n < 3 ? 1 : n < 8 ? 2 : n < 20 ? 3 : 4}" title="${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} : ${n ? nb(n, "succès").replace("succèss", "succès") : "aucun succès"}"></i>`);
+  }
+  const actifs = Object.keys(jours).length;
+  return `<div class="calendrier" aria-label="Calendrier de chasse de l'année">${cases.join("")}</div><small class="calendrier-legende">${nb(actifs, "jour")} avec des succès sur les 12 derniers mois</small>`;
+}
+
+// Toi contre lui : les jeux que vous avez tous les deux, avec votre avancée.
+function toiContreLui(jeuxAmi) {
+  const miens = new Map((etat.biblio?.jeux || []).map((g) => [g.appid, g]));
+  const communs = (jeuxAmi || []).filter((g) => miens.has(g.appid) && !g.suspect && (g.faits || miens.get(g.appid).faits))
+    .map((g) => ({ g, m: miens.get(g.appid) })).sort((a, b) => (b.g.faits + b.m.faits) - (a.g.faits + a.m.faits));
+  if (!communs.length) return "";
+  const devant = communs.filter((x) => x.m.pct > x.g.pct).length, derriere = communs.filter((x) => x.m.pct < x.g.pct).length;
+  return `<div class="carte-profil carte-duo"><h3>${icone("amis", 15)} Toi contre lui <span class="n chiffres">${communs.length} jeux en commun</span></h3>
+    <p class="desc">Tu es devant sur <b>${devant}</b> ${devant > 1 ? "jeux" : "jeu"}, derrière sur <b>${derriere}</b>.</p>
+    <div class="duo-liste">${communs.slice(0, 12).map(({ g, m }) => `<button class="duo-jeu" data-voir-jeu="${g.appid}" title="Voir tes succès de ${esc(g.nom)}">
+      <span class="duo-nom">${esc(g.nom)}</span>
+      <span class="duo-barres"><span class="duo-barre moi" title="Toi : ${m.pct} %"><i style="width:${m.pct}%"></i></span><span class="duo-barre lui" title="Lui : ${g.pct} %"><i style="width:${g.pct}%"></i></span></span>
+      <span class="duo-pct chiffres"><b class="${m.pct >= g.pct ? "devant" : ""}">${Math.floor(m.pct)} %</b><small>${Math.floor(g.pct)} %</small></span></button>`).join("")}</div></div>`;
 }

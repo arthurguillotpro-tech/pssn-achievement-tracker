@@ -50,16 +50,36 @@
            box-shadow: 0 6px 24px rgba(0, 0, 0, .45), 0 0 26px color-mix(in srgb, var(--p) 45%, transparent); border-left: 3px solid var(--p); }
   .toast .avatar { width: 52px; height: 52px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--p); }
   .toast .rang { font-size: 24px; color: var(--p); display: inline-flex; flex: none; }
-  .toast.joue { display: block; animation: entree .32s cubic-bezier(.2, .8, .2, 1) both; }
-  .toast.sort { display: block; animation: sortie .3s ease-in both; }
-  @keyframes entree { from { transform: translateX(24px); opacity: 0; } }
-  @keyframes sortie { to { transform: translateX(24px); opacity: 0; } }
-  .toast .corps { display: flex; gap: 12px; align-items: center; }
-  .toast.joue .corps > .gemme img { animation: pop-gemme .55s .25s cubic-bezier(.2, 1.6, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
-  @keyframes pop-gemme { from { transform: translateY(-60%) scale(.4); opacity: 0; } }
+  /* Arrivée et départ des notifications : courbe franche, départ plus rapide que l'arrivée (jamais d'ease-in). */
+  .toast.joue { display: block; animation: entree 400ms var(--ease-out) both; }
+  .toast.sort { display: block; animation: sortie 220ms var(--ease-out) both; }
+  @keyframes entree { from { transform: translateX(18px) scale(.97); opacity: 0; } }
+  @keyframes sortie { to { transform: translateX(14px) scale(.98); opacity: 0; } }
+  .toast .corps { display: flex; gap: 12px; align-items: center; position: relative; }
+  .toast.joue .corps > .gemme img { animation: pop-gemme 520ms 200ms cubic-bezier(.2, 1.5, .4, 1) both; } /* la gemme « tombe » quand le trophée arrive */
+  @keyframes pop-gemme { from { transform: translateY(-50%) scale(.7); opacity: 0; } }
+  /* trophées or, saphir, diamant et 100 % : un reflet traverse la notification, une seule fois */
+  .toast.joue.fete { overflow: hidden; position: relative; }
+  .toast.joue.fete::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--p) 35%, rgba(255, 255, 255, .25)) 50%, transparent 65%);
+    transform: translateX(-110%); animation: reflet-toast 900ms 260ms var(--ease-in-out) both; }
+  @keyframes reflet-toast { to { transform: translateX(110%); } }
+  /* diamant et 100 % : petites étincelles qui partent de la gemme */
+  .etincelles { position: absolute; right: 22px; top: 50%; width: 0; height: 0; pointer-events: none; }
+  .etincelles i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--p); box-shadow: 0 0 6px var(--p); opacity: 0;
+                  animation: etincelle 700ms calc(380ms + var(--k) * 25ms) var(--ease-out) both; }
+  @keyframes etincelle { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(34px) scale(.4); } }
+  @media (prefers-reduced-motion: reduce) {
+    .toast.joue, .toast.sort { animation-name: fondu; animation-duration: 200ms; } .toast.sort { animation-direction: reverse; }
+    @keyframes fondu { from { opacity: 0; } }
+  }
+  body.peu-anim .toast.joue::after, body.peu-anim .etincelles { display: none; }
+  body.peu-anim .toast.joue, body.peu-anim .toast.sort { animation-name: fondu; animation-duration: 200ms; }
+  body.peu-anim .toast.sort { animation-direction: reverse; }
+  @keyframes fondu { from { opacity: 0; } }
   .toast .icone-succes { width: 60px; height: 60px; }
-  .toast.joue .icone-succes { animation: apparait .45s .12s cubic-bezier(.2, 1.4, .4, 1) both; }
-  @keyframes apparait { from { transform: scale(.6); opacity: 0; } }
+  .toast.joue .icone-succes { animation: apparait 420ms 100ms cubic-bezier(.2, 1.3, .4, 1) both; }
+  @keyframes apparait { from { transform: scale(.8); opacity: 0; } }
   .toast .quoi { font-size: 11.5px; color: var(--p); font-weight: 600; display: flex; align-items: center; gap: 5px; }
   .toast .titre { font-size: 16px; margin: 2px 0 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .toast .quoi .pseudo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
@@ -67,7 +87,11 @@
   .toast small { color: var(--texte-doux); font-size: 11px; }
   .toast .prog { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 11px; color: var(--texte-doux); }
   .toast .prog .jauge { flex: 1; }
-  .toast .prog .jauge > i { transition: width .9s cubic-bezier(.3, .8, .3, 1); }
+  .toast .prog .jauge > i { transition: width 900ms var(--ease-in-out); }
+  .bingo-mini { display: grid; grid-template-columns: repeat(3, 12px); gap: 3px; flex: none; }
+  .bingo-mini i { width: 12px; height: 12px; border-radius: 3px; background: rgba(255, 255, 255, .12); }
+  .bingo-mini i.on { background: var(--p); }
+  .pied .serie { color: #ff9a4d; }
 </style>
 </head>
 <body>
@@ -116,7 +140,9 @@ function rendu() {
   const cibles = restants.filter((s) => epingles.has(s.id) && !s.ratable); // succès que tu as épinglés depuis F6
   const libres = restants.filter((s) => !epingles.has(s.id) && !s.ratable);
   const rares = libres.filter((s) => estRare(s, seuil)).sort((a, b) => a.pct - b.pct).slice(0, cibles.length ? 2 : 3);
-  const prochains = libres.filter((s) => !estRare(s, seuil)).slice(0, cibles.length ? 2 : 3);
+  // prochains : l'ordre du plan de chasse (fiche 100 %), sinon les plus faciles
+  const ordre = jeu.fiche ? new Map(jeu.fiche.plan.flatMap((e) => e.ids).map((id, i) => [id, i])) : null;
+  const prochains = libres.filter((s) => !estRare(s, seuil)).sort((a, b) => (ordre ? (ordre.get(a.id) ?? 1e9) - (ordre.get(b.id) ?? 1e9) : 0)).slice(0, cibles.length ? 2 : 3);
   const autres = restants.length - ratables.length - cibles.length - prochains.length - rares.length;
   // Logo officiel du jeu ; si Steam n'en a pas, on affiche le nom.
   hud.innerHTML = `
@@ -129,9 +155,9 @@ function rendu() {
     ${!restants.length ? `<h2 style="color:var(--bleu)">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
     ${ratables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater</h2>${ratables.slice(0, 3).map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
-    ${prochains.length ? `<h2>Prochains objectifs<span>les plus faciles d'abord</span></h2>${prochains.map(ligne).join("")}` : ""}
+    ${prochains.length ? `<h2>Prochains objectifs<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2>Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
-    <div class="pied">${autres > 0 ? `<span>${autres} autres restants</span>` : ""}
+    <div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autres restants</span>` : ""}
       <span><span class="touche">${esc(t.details || "F6")}</span>détails</span><span><span class="touche">${esc(t.overlay || "F9")}</span>masquer</span><span><span class="touche">${esc(t.reveler || "F10")}</span>${revele ? "flouter" : "succès cachés"}</span></div>`;
 }
 
@@ -141,7 +167,7 @@ let enCours = false;
 
 // Trois sortes de notifications : ton déblocage (type absent), un ami qui a eu un succès rare, ton nouveau rang.
 function contenu(n) {
-  if (n.type === "ami" && n.platine) return { couleur: "var(--bleu)", son: "diamant", duree: 8000, html: `
+  if (n.type === "ami" && n.platine) return { couleur: "var(--bleu)", son: "diamant", duree: 8000, fete: true, etincelles: true, html: `
       <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("amis", 36)}</span>`}
         <div style="min-width:0;flex:1"><div class="quoi">${icone("ruban", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a fini un jeu à 100 %</span></div>
           <div class="titre large">${esc(n.jeu)}</div><small>${n.total} succès sur ${n.total}</small></div>${gemme("diamant", "moyen", true)}</div>` };
@@ -160,6 +186,11 @@ function contenu(n) {
           <div class="titre large">${moi ? `Tu passes devant ${esc(n.nom)}` : `${esc(n.nom)} te dépasse`}</div>
           <small class="chiffres">${moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`}</small></div></div>` };
   }
+  if (n.type === "bingo") return { couleur: "var(--or)", son: n.plein ? "diamant" : "rang", duree: 7000, fete: true, html: `
+      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("grille", 36)}</span>`}
+        <div style="min-width:0;flex:1"><div class="quoi">${icone("grille", 13)} Bingo Passione</div>
+          <div class="titre large">${n.moi ? (n.plein ? "Carton plein !" : `Tu as ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`) : `${esc(n.nom)} ${n.plein ? "a fait carton plein" : `a ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`}`}</div>
+          <small>${n.moi ? "Ta carte de la semaine est dans F6, Amis, Bingo" : "Et toi, où en est ta carte ?"}</small></div></div>` };
   if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
       <div class="corps"><span class="rang">${badgeRang(n.niveau, 56)}</span>
         <div><div class="quoi">Nouveau rang</div><div class="titre large rang">${esc(n.nom)}</div>
@@ -169,7 +200,7 @@ function contenu(n) {
   const fini = total > 0 && faits === total;
   const p = PALIERS[n.palier] || PALIERS.bronze;
   const brille = fini || ["or", "saphir", "diamant"].includes(n.palier);
-  return { couleur: fini ? "var(--bleu)" : p.couleur, son: fini ? "diamant" : n.palier, duree: brille ? 8000 : 6000, faits, total, html: `
+  return { couleur: fini ? "var(--bleu)" : p.couleur, son: fini ? "diamant" : n.palier, duree: brille ? 8000 : 6000, faits, total, fete: brille, etincelles: fini || ["saphir", "diamant"].includes(n.palier), html: `
     <div class="corps">${icoSucces(n, n.icon, brille)}
       <div style="min-width:0;flex:1"><div class="quoi">${fini ? `${icone("ruban", 13)} Jeu terminé à 100 %` : `Trophée ${p.article}`} · +${p.points} points</div>
         <div class="titre large">${esc(n.nom)}</div><small>${esc(phraseRarete(n, seuil))}</small></div>${gemme(n.palier, "moyen", true)}</div>
@@ -184,14 +215,15 @@ function suivant() {
   const c = contenu(n);
   t.className = "toast";
   t.style.setProperty("--p", c.couleur);
-  t.innerHTML = c.html;
+  // étincelles : 10 petits points en cercle autour de la gemme (diamant, saphir, 100 %)
+  t.innerHTML = c.html + (c.etincelles ? `<span class="etincelles">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : "");
   if (reglages.son !== false) jouerSon(c.son);
   void t.offsetWidth; // relance l'animation
-  t.className = "toast joue";
+  t.className = `toast joue ${c.fete ? "fete" : ""}`;
   if (c.total) setTimeout(() => { const b = t.querySelector(".prog .jauge > i"); if (b) b.style.width = (c.faits / c.total) * 100 + "%"; }, 500);
   setTimeout(() => {
     t.className = "toast sort";
-    setTimeout(() => { t.className = "toast"; suivant(); }, 300);
+    setTimeout(() => { t.className = "toast"; suivant(); }, 230);
   }, c.duree * ({ court: 0.6, long: 1.6 }[reglages.dureeNotifs] || 1));
 }
 const notifier = (n) => { file.push(n); if (!enCours) suivant(); };
@@ -200,6 +232,7 @@ ipcRenderer.on("jeu", (_, j) => {
   jeu = j;
   if (j) {
     reglages = j.reglages;
+    document.body.classList.toggle("peu-anim", j.reglages.animations === "reduit");
     seuil = j.reglages.seuil;
     document.documentElement.style.setProperty("--opa", j.reglages.opacite);
     document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
@@ -208,7 +241,10 @@ ipcRenderer.on("jeu", (_, j) => {
   }
   rendu();
 });
-ipcRenderer.on("reglages", (_, r) => { reglages = r; });
+ipcRenderer.on("reglages", (_, r) => { reglages = r; document.body.classList.toggle("peu-anim", r.animations === "reduit"); });
+let maSerie = null;
+ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.actuelle; maSerie = p?.series?.[p.moi] || null; if (maSerie?.actuelle !== avant) rendu(); });
+ipcRenderer.on("bingo", (_, b) => notifier({ ...b, type: "bingo" }));
 ipcRenderer.on("seul-toast", (_, v) => document.body.classList.toggle("seul-toast", v));
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
