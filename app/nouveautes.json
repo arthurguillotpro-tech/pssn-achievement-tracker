@@ -1,4 +1,7 @@
 {
+  "0.9.7": [
+    "Traduction des succès en anglais sans clé ni compte : la description est traduite en français par un service gratuit, activé d'office (Réglages, Succès et guides pour le couper). Le texte anglais reste visible en un clic ; les noms des succès, souvent des jeux de mots, restent d'origine."
+  ],
   "0.9.6": [
     "Réglages repensés : un menu de sections (Apparence, Overlay, Notifications, Succès et guides, Raccourcis…), une seule section à la fois, et une recherche pour trouver un réglage en tapant un mot.",
     "Notifications : choisis leur durée, et quelles alertes de tes amis tu veux (trophées rares, même jeu que toi, jeux finis à 100 %, classement).",
