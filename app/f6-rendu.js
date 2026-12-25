@@ -312,9 +312,9 @@ function bienvenue() {
   if (etat.page !== "accueil" && etat.reglages.rapports === null) return `<section class="bienvenue accord"><span class="bienvenue-titre">${icone("info", 16)} <b>Aider à corriger les bugs ?</b></span>
     <span class="bienvenue-texte">L'app peut envoyer ses erreurs à son créateur. Jamais ta clé, ton pseudo ni ton SteamID.</span>
     <span class="bienvenue-actions"><button class="bouton second petit" data-rapports="0">Non merci</button><button class="bouton second petit" data-rapports="1">D'accord</button></span></section>`;
-  if (etat.page === "accueil" || versionCourte() !== "1.2" || etat.bienvenueVue === versionCourte()) return "";
-  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.2</b></span>
-    <span class="bienvenue-texte">Des menus déroulants, un accueil quand tu ne joues pas, et un overlay qui va et vient en douceur.</span>
-    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="couleurs">${icone("palette", 13)} Choisir mes couleurs</button>
+  if (etat.page === "accueil" || versionCourte() !== "1.3" || etat.bienvenueVue === versionCourte()) return "";
+  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.3</b></span>
+    <span class="bienvenue-texte">12 rangs au lieu de 7, avec leurs nouveaux badges.</span>
+    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="rangs">${icone("trophee", 13)} Voir les rangs</button>
       <button class="ctrl" data-bienvenue="fermer" title="Fermer" aria-label="Fermer">${icone("fermer", 14)}</button></span></section>`;
 }

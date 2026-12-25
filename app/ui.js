@@ -42,16 +42,18 @@ const gemme = (palier, taille = "mini", anime = false) => {
   return `<span class="gemme g-${p} ${anime ? "anime" : ""}" style="--img:url(${src})" title="${nom}"><img src="${src}" width="${t}" height="${t}" alt="${nom}">${anime && t >= 44 && ["or", "saphir", "diamant"].includes(p) ? etoiles(p === "diamant" ? 7 : p === "saphir" ? 5 : 3) : ""}</span>`;
 };
 // Badge de rang (Recrue à Légende) : app/rangs/, en 64 px pour les petites tailles et 224 px pour les grandes.
-// À partir d'Expert, une lumière balaie le badge à chaque battement (4 s) ; Maître et Légende ont en plus un halo et des étincelles.
-// Les effets ne se posent que là où ils se voient : reflet dès 28 px, étincelles dès 44 px (jamais dans les longues listes).
-const NOMS_RANGS = ["Recrue", "Apprenti", "Chasseur", "Vétéran", "Expert", "Maître", "Légende"], RANGS_POINTS = [0, 1000, 5000, 15000, 35000, 70000, 120000]; // mêmes valeurs que RANGS (trophees.js), vérifié par npm test
+// Les effets montent avec le rang (styles dans theme.css) et ne se posent que là où ils se voient : reflet dès 28 px, étincelles et halo dès 44 px.
+const NOMS_RANGS = ["Recrue", "Initié", "Apprenti", "Pisteur", "Chasseur", "Éclaireur", "Vétéran", "Champion", "Expert", "Maître", "Grand Maître", "Légende"];
+const RANGS_POINTS = [0, 500, 1000, 2500, 5000, 9000, 15000, 24000, 35000, 70000, 95000, 120000]; // mêmes valeurs que RANGS (trophees.js), vérifié par npm test
+// reflet : "survol" (au passage de la souris), "discret" (toutes les 8 s), "lent" ou "vif" (toutes les 4 s)
+const EFFETS_RANGS = [{}, {}, {}, { reflet: "survol" }, { reflet: "survol" }, { reflet: "discret" }, { reflet: "lent" }, { reflet: "vif", etoiles: 1 }, { reflet: "vif", etoiles: 3 },
+  { reflet: "vif", etoiles: 5, halo: "violet" }, { reflet: "vif", etoiles: 6, halo: "bleu" }, { reflet: "vif", etoiles: 7, halo: "prisme" }];
 // place (en %), taille (en % de l'image) et départ (ms, dans le battement) de chaque étincelle ; une sur deux est cyan
 const ETINCELLES = [[10, 20, 20, 0], [92, 14, 24, 350], [50, -1, 26, 750], [2, 62, 17, 1100], [98, 57, 18, 180], [20, 90, 18, 1500], [81, 88, 21, 1300]];
 const etoiles = (nb) => ETINCELLES.slice(0, nb).map(([x, y, t, d], k) => `<i class="etoile-eclat ${k % 2 ? "cyan" : ""}" style="left:${x}%;top:${y}%;width:${t}%;animation-delay:${d}ms"></i>`).join("");
 const badgeRang = (niveau, taille = 32) => {
-  const n = Math.max(0, Math.min(6, niveau | 0)), src = `rangs/rang-${n}-${taille > 40 ? 224 : 64}.webp`;
-  const etincelles = n >= 5 && taille >= 44 ? etoiles(n === 6 ? 7 : 5) : "";
-  return `<span class="badge-rang r${n}${n >= 4 && taille >= 28 ? " rare" : ""}${etincelles ? " rayonne" : ""}" style="--t:${taille}px;--img:url(${src})"><img src="${src}" width="${taille}" height="${taille}" alt="${NOMS_RANGS[n]}">${etincelles}</span>`;
+  const n = Math.max(0, Math.min(NOMS_RANGS.length - 1, niveau | 0)), e = EFFETS_RANGS[n], src = `rangs/rang-${n}-${taille > 40 ? 224 : 64}.webp`, grand = taille >= 44;
+  return `<span class="badge-rang ${e.reflet && taille >= 28 ? `reflet ${e.reflet}` : ""} ${e.halo && grand ? `halo ${e.halo}` : ""}" style="--t:${taille}px;--img:url(${src})"><img src="${src}" width="${taille}" height="${taille}" alt="${NOMS_RANGS[n]}">${e.etoiles && grand ? etoiles(e.etoiles) : ""}</span>`;
 };
 const palierDuPct = (pct) => (pct == null ? "bronze" : pct < 1 ? "diamant" : pct < 5 ? "saphir" : pct < 15 ? "or" : pct < 40 ? "argent" : "bronze");
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
@@ -209,10 +211,11 @@ const TOUCHES_BASE = { details: "F6", overlay: "F9", reveler: "F10", rares: "F4"
 
 // Battement des effets : toutes les 4 s, body.eclat pendant 2,6 s (voir theme.css). Rien si la fenêtre est cachée, si F6 n'est pas
 // au premier plan, en animations réduites, ou s'il n'y a rien à animer : entre deux battements, l'app ne redessine plus rien.
-const VIVANTS = ".badge-rang.rare, .gemme.anime, .stats .gemme, .avatar-ami .pastille, .point:not(.off), .s-jeu .pastille, .brille";
+const VIVANTS = ".badge-rang.reflet:not(.survol), .gemme.anime, .stats .gemme, .avatar-ami .pastille, .point:not(.off), .s-jeu .pastille, .brille";
 function battement(toujours = false) {
   if (document.hidden || (!toujours && !document.hasFocus()) || document.body.classList.contains("peu-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (!document.querySelector(VIVANTS)) return;
+  battement.n = (battement.n || 0) + 1; document.body.classList.toggle("eclat-long", battement.n % 2 === 1); // un battement sur deux : effets toutes les 8 s
   document.body.classList.add("eclat");
   clearTimeout(battement.fin); battement.fin = setTimeout(() => document.body.classList.remove("eclat"), 2600);
 }

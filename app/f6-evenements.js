@@ -80,7 +80,7 @@ document.addEventListener("click", async (e) => {
   }
   if ((el = t("[data-bienvenue]"))) {
     etat.bienvenueVue = versionCourte();
-    if (el.dataset.bienvenue === "couleurs") Object.assign(etat, { page: "reglages", sectionReglage: "apparence", chercheReglage: "" });
+    if (el.dataset.bienvenue === "rangs") Object.assign(etat, { page: "reglages", sectionReglage: "apropos", chercheReglage: "" });
     return rendre();
   }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }

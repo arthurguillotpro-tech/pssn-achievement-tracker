@@ -772,7 +772,7 @@ body.peu-anim .contenu:active { transform: none; }
 .avis-biblio { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; } .avis-biblio .ic { flex: none; } .avis-biblio.ko { color: #ff9b9b; }
 .avis-biblio > span { flex: 0 1 auto; max-width: min(760px, calc(100% - 24px)); } .reglage.colonne small.ko { display: block; margin-top: 8px; }
 /* À propos : les sept badges côte à côte, colonnes égales */
-.galerie-rangs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.galerie-rangs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .galerie-rangs > span { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 14px 4px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); text-align: center; }
 .galerie-rangs b { margin-top: 8px; font-size: 13px; } .galerie-rangs small { color: var(--texte-pale); font-size: 11px; }
 /* demande d'accord : ce qui est envoyé reste toujours lisible, même sur une petite fenêtre */

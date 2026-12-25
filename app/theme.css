@@ -77,13 +77,18 @@ body.eclat .icone-succes.brille::after { animation: reflet 1300ms ease-in-out .2
 /* Battement commun (voir ui.js) : toutes les 4 s, body.eclat est posé pendant 2,6 s. Reflets, étincelles, halos et pastilles s'animent
    ensemble, une fois, puis plus rien ne bouge : une animation en boucle, même minuscule, ferait redessiner la fenêtre sans arrêt. */
 /* reflet diagonal, découpé dans la forme du badge (jamais de rectangle clair autour) */
-.badge-rang.rare::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat;
+.badge-rang.reflet::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat;
   background: linear-gradient(115deg, transparent 41%, rgba(255, 255, 255, .22) 46%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, .22) 54%, transparent 59%) 130% 0 / 320% 100% no-repeat; mix-blend-mode: screen; }
-body.eclat .badge-rang.rare::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
-/* Maître et Légende : halo qui respire, et petites étoiles dorées et cyan qui naissent et s'éteignent autour */
-.badge-rang.rayonne::before { content: ""; position: absolute; inset: -20%; border-radius: 50%; pointer-events: none; opacity: .6; background: radial-gradient(closest-side, rgba(var(--h), .42), rgba(var(--h), .12) 60%, transparent); }
-.badge-rang.r5 { --h: 165, 90, 255; } .badge-rang.r6 { --h: 255, 205, 95; }
-body.eclat .badge-rang.rayonne::before { animation: halo-rang 2500ms ease-in-out; }
+body.eclat .badge-rang.vif::after, body.eclat.eclat-long .badge-rang.discret::after, .badge-rang.survol:hover::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
+body.eclat .badge-rang.lent::after { opacity: .85; animation: reflet-trophee 2300ms var(--ease-in-out) both; }
+.badge-rang.survol:hover::after { opacity: .6; } body.eclat.eclat-long .badge-rang.discret::after { opacity: .7; }
+/* halo qui respire derrière le badge : violet (Maître), bleu et cyan (Grand Maître), prismatique (Légende) */
+.badge-rang.halo::before { content: ""; position: absolute; inset: -20%; border-radius: 50%; pointer-events: none; opacity: .6; background: radial-gradient(closest-side, rgba(165, 90, 255, .42), rgba(165, 90, 255, .12) 60%, transparent); }
+.badge-rang.bleu::before { background: radial-gradient(closest-side, rgba(70, 130, 255, .5), rgba(60, 215, 255, .2) 62%, transparent); }
+.badge-rang.prisme::before { background: conic-gradient(from 20deg, #ffd76a, #ff8ac6, #b48bff, #5fd0ff, #7dffd0, #ffd76a); -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, .6), rgba(0, 0, 0, .2) 62%, transparent); mask: radial-gradient(closest-side, rgba(0, 0, 0, .6), rgba(0, 0, 0, .2) 62%, transparent); }
+.badge-rang.bleu .etoile-eclat { background: radial-gradient(circle, #fff 0 14%, #8fe6ff 45%, #3f8cff); } .badge-rang.violet .etoile-eclat { background: radial-gradient(circle, #fff 0 14%, #dcb4ff 45%, #a45cff); }
+body.eclat .badge-rang.halo::before { animation: halo-rang 2500ms ease-in-out; } body.eclat .badge-rang.prisme::before { animation-name: halo-prisme; }
+@keyframes halo-prisme { 50% { opacity: 1; transform: rotate(70deg); } }
 @keyframes halo-rang { 50% { opacity: 1; } }
 .etoile-eclat { position: absolute; z-index: 1; aspect-ratio: 1; margin: 0; pointer-events: none; opacity: 0; translate: -50% -50%; background: radial-gradient(circle, #fff 0 14%, #ffd76a 45%, #ffb300);
   clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
@@ -125,3 +130,5 @@ body.eclat .gemme.anime::before { animation: lueur-trophee 2500ms ease-in-out; }
 body.peu-anim .gemme.anime, body.peu-anim .gemme::before, body.peu-anim .gemme::after, body.peu-anim .gemme img { animation: none !important; }
 body.peu-anim .gemme::after { opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .gemme.anime, .gemme::before, .gemme::after, .gemme img { animation: none !important; } .gemme::after { opacity: 0 !important; } }
+body.peu-anim .badge-rang::after { opacity: 0 !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .badge-rang::after { opacity: 0 !important; animation: none !important; } }

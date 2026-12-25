@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const ecrireSur = require("./ecrire");
 const { scanner } = require("./classement");
-const { pointsDe, palierDe, totaux } = require("./trophees");
+const { pointsDe, palierDe, totaux, rangDe } = require("./trophees");
 
 const API = process.env.PSSN_API || "https://api.steampowered.com";
 const SURVEILLANCE_MS = 5 * 60000;
@@ -34,7 +34,9 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   let presence = {};
   let surApp = {}; // amis qui ont l'app ouverte en ce moment (voir presenceApp dans main.js)
   const definirSurApp = (m) => { if (JSON.stringify(m) !== JSON.stringify(surApp)) { surApp = m; publier(); } };
-  const etat = () => ({ membres: d.membres, profils: d.profils, scores: d.scores, fil: d.fil, triche: d.triche, presence, surApp, moi: { steamid: cfg.steamId, ...totauxMoi() } });
+  // le rang se déduit toujours des points : un rang enregistré par une ancienne version (7 rangs) n'est jamais relu
+  const scores = () => Object.fromEntries(Object.entries(d.scores).map(([id, s]) => { if (s.points == null) return [id, s]; const r = rangDe(s.points); return [id, { ...s, rang: r.nom, niveau: r.niveau }]; }));
+  const etat = () => ({ membres: d.membres, profils: d.profils, scores: scores(), fil: d.fil, triche: d.triche, presence, surApp, moi: { steamid: cfg.steamId, ...totauxMoi() } });
   const publier = () => envoyer("amis", etat());
 
   async function profils(ids) {
@@ -108,7 +110,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     // Un ami qui passe devant toi au classement : petite alerte dans l'overlay (jamais au premier calcul de son score).
     const avant = d.scores[id]?.points, moi = totauxMoi().points;
     if (avant != null && avant <= moi && t.points > moi) envoyer("depasse", { sens: "ami", nom: nomDe(id), avatar: d.profils[id]?.avatar, points: t.points, moi });
-    d.scores[id] = { points: t.points, rang: t.rang.nom, niveau: t.rang.niveau, finis: t.finis, rares: t.rares, succes: t.succes, suspects: t.suspects, date: Date.now() };
+    d.scores[id] = { points: t.points, finis: t.finis, rares: t.rares, succes: t.succes, suspects: t.suspects, date: Date.now() };
   };
   function basculerTriche(id, appid) {
     const l = new Set(d.triche[id] || []);

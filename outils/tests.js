@@ -42,7 +42,7 @@ etape("images de l'app", () => {
     ...[...ui.MANETTE].flatMap((t) => [`touches/xbox/${t}.png`, `touches/playstation/${t}.png`]),
     ...[...ui.CLAVIER].map((t) => `touches/clavier/${t}.png`),
     ...[...Object.keys(ui.PALIERS), "cache"].flatMap((p) => [`trophees/${p}-128.webp`, `trophees/${p}-320.webp`]),
-    ...[0, 1, 2, 3, 4, 5, 6].flatMap((n) => [`rangs/rang-${n}-64.webp`, `rangs/rang-${n}-224.webp`]),
+    ...ui.NOMS_RANGS.flatMap((_, n) => [`rangs/rang-${n}-64.webp`, `rangs/rang-${n}-224.webp`]),
   ].filter((f) => !fs.existsSync(path.join(app, f)));
   assert.deepStrictEqual(manque, []);
   assert.deepStrictEqual(ui.NOMS_RANGS.map((n, i) => [n, ui.RANGS_POINTS[i]]), require(path.join(app, "trophees.js")).RANGS);
@@ -54,6 +54,9 @@ etape("succès relayés par l'app d'un ami", () => {
   const recus = [], ami = "76561198000000001";
   const amis = require(path.join(app, "amis.js"))({ cfg: { steamId: "76561198000000002" }, dossier, envoyer: (c, e) => recus.push([c, e]), totauxMoi: () => ({ points: 0 }), seuil: () => 5 });
   amis.definirMembres([ami]);
+  // un rang enregistré par une version à 7 rangs (niveau 4 = Expert) est recalculé d'après les points
+  { const dos = fs.mkdtempSync(path.join(require("os").tmpdir(), "rangs-")); fs.writeFileSync(path.join(dos, "amis.json"), JSON.stringify({ membres: [ami], scores: { [ami]: { points: 36000, rang: "Expert", niveau: 4 } } }));
+    const s = require(path.join(app, "amis.js"))({ cfg: { steamId: "76561198000000002" }, dossier: dos, envoyer() {}, totauxMoi: () => ({ points: 0 }), seuil: () => 5 }).etat().scores[ami]; assert.deepStrictEqual([s.rang, s.niveau], ["Expert", 8]); }
   const maintenant = Math.floor(Date.now() / 1000), u = { appid: 10, id: "ACH_1", succes: "Premier", pct: 50, quand: maintenant };
   amis.relayer(ami, "Jeu", [u], 0);
   amis.relayer(ami, "Jeu", [u], 0); // reçu deux fois (reconnexion) : une seule alerte

@@ -12,8 +12,8 @@ const palierDe = (pct) => (pct == null ? "bronze" : PALIERS.find((p) => pct < p.
 const pointsDe = (pct) => PALIERS.find((p) => p.id === palierDe(pct)).points;
 
 const RANGS = [
-  ["Recrue", 0], ["Apprenti", 1000], ["Chasseur", 5000], ["Vétéran", 15000],
-  ["Expert", 35000], ["Maître", 70000], ["Légende", 120000],
+  ["Recrue", 0], ["Initié", 500], ["Apprenti", 1000], ["Pisteur", 2500], ["Chasseur", 5000], ["Éclaireur", 9000],
+  ["Vétéran", 15000], ["Champion", 24000], ["Expert", 35000], ["Maître", 70000], ["Grand Maître", 95000], ["Légende", 120000],
 ];
 
 function rangDe(points) {
@@ -110,7 +110,7 @@ if (require.main === module) {
   const assert = require("assert");
   assert.deepStrictEqual([0.4, 3, 10, 30, 80, null].map(palierDe), ["diamant", "saphir", "or", "argent", "bronze", "bronze"]);
   assert.strictEqual(pointsDe(0.5), 250);
-  assert.deepStrictEqual(rangDe(0), { nom: "Recrue", niveau: 0, min: 0, suivant: 1000, nomSuivant: "Apprenti" });
+  assert.deepStrictEqual(rangDe(0), { nom: "Recrue", niveau: 0, min: 0, suivant: 500, nomSuivant: "Initié" });
   assert.strictEqual(rangDe(40000).nom, "Expert");
   assert.strictEqual(rangDe(500000).suivant, null);
   // 12 succès en 2 minutes : suspect. Les mêmes étalés sur des heures : normal.
