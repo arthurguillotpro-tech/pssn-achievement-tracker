@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: https:; media-src https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="details.css">
+<link rel="stylesheet" href="details.css"><link rel="stylesheet" href="notif.css">
 </head>
 <body>
 <div class="ambiance" id="ambiance"></div>
@@ -16,12 +16,15 @@
     <span class="marque" id="marque"></span>
     <nav id="menu"></nav>
     <div class="droite"><div class="rang-haut" id="rang"></div><span class="touche mode-jeu-seul" id="touche-f6" title="Ouvre ou ferme cette fenêtre en jeu">F6</span>
+      <button class="ctrl" id="cloche" popovertarget="centre"></button><div id="centre" popover class="menu-panneau centre"></div>
+      <button class="ctrl" id="vers-reglages" data-page="reglages" title="Réglages (Ctrl+7)" aria-label="Réglages"></button><span class="filet"></span>
       <button class="ctrl" id="reduire" title="Réduire"></button><button class="ctrl" id="agrandir" title="Agrandir"></button><button class="ctrl fermer" id="fermer" title="Fermer (l'app reste près de l'horloge)"></button></div>
   </header>
   <main class="page" id="page"></main>
   <footer class="etat" id="etat"></footer>
 </div>
 <script src="ui.js"></script>
+<script src="notif.js"></script>
 <script src="f6-etat.js"></script>
 <script src="f6-succes.js"></script>
 <script src="f6-tableau.js"></script>
@@ -29,6 +32,7 @@
 <script src="f6-amis.js"></script>
 <script src="f6-profil.js"></script>
 <script src="f6-bilan.js"></script>
+<script src="f6-notifs.js"></script>
 <script src="f6-reglages.js"></script>
 <script src="f6-accueil.js"></script>
 <script src="f6-rendu.js"></script>

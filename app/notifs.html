@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: https:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>Notifications</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notif.css">
+<style>
+  /* petite fenêtre transparente, montrée seulement pendant une notification ; elle se cale contre le bord choisi */
+  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; padding: 18px 20px; background: transparent; font-size: 12.5px; user-select: none; }
+  body.en-bas { justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div id="toast" class="nt"></div>
+<script src="ui.js"></script><script src="notif.js"></script><script src="notifs.js"></script>
+</body>
+</html>

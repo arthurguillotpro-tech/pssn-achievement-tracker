@@ -15,7 +15,8 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 ## Ce que fait l'app
 
 - **Overlay en jeu** (en haut à droite) : prochains succès, succès rares, ceux à ne pas rater, tes objectifs épinglés. Chaque déblocage s'affiche à la seconde, avec son trophée (bronze, argent, or, saphir, diamant) et ses points. Il s'efface quand tu quittes le jeu et revient avec toi.
-- **Accueil** : quand aucun jeu n'est lancé, la page Succès montre quoi reprendre, les jeux presque finis, ta série, ta place dans la saison, ton Bingo et ce que font tes amis.
+- **Accueil** : ton jeu du moment en grand avec les succès à viser (ou ton dernier jeu, à relancer d'un clic), quoi reprendre, les jeux presque finis, ta série, ta place dans la saison, ton Bingo et ce que font tes amis.
+- **Notifications sur mesure** : 6 styles, des ambiances toutes prêtes, un style par type de trophée et par jeu, tes propres sons, la place que tu veux à l'écran, et un code pour partager ton style. La cloche garde les 100 dernières et signale celles que tu as manquées.
 - **F6** : la grande fenêtre (succès, bibliothèque, profil, amis, bilan, réglages). **F9** masque l'overlay, **F10** révèle les succès cachés, **F4** affiche les succès rares dans l'overlay (en jeu). Touches modifiables.
 - **Amis Passione** : classement avec podium, activité du jour, profils, qui joue et qui a l'app ouverte. Quand un ami débloque un succès, son app te prévient en quelques secondes. Anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
 - **Fiche 100 % et plan de chasse** : pour chaque jeu, le nombre de parties qu'il faut probablement (estimé d'après les textes des succès), une difficulté sur 10, le temps des membres qui l'ont fini, et l'ordre conseillé pour ce qu'il reste.
@@ -38,7 +39,7 @@ Discord : le lien du webhook reste dans `config.json` sur ton PC. Ne le poste pa
 
 ## Un souci ?
 
-**Réglages > Notifications > Tester les notifications** vérifie que l'overlay s'affiche bien sur ton écran.
+**Réglages > Notifications > Voir sur mon écran** vérifie que les notifications s'affichent bien chez toi.
 **Réglages > À propos > Copier le rapport** prépare un rapport (sans ta clé API) à coller sur le Discord.
 
 ## Construire l'installateur (développement)

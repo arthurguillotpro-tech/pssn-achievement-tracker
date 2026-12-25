@@ -11,7 +11,7 @@ const memoriser = () => {
   if (m !== dernierMemo) { dernierMemo = m; ipcRenderer.send("memo", JSON.parse(m)); }
 };
 const etat = {
-  page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
+  page: memo.page || "tableau", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
   modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilsEnRoute: new Set(),
   courant: null, vu: null, biblio: null, analyse: null,
   reglages: { opacite: 0.6, position: "haut-droite", seuil: 5, palette: "auto" },
@@ -74,7 +74,7 @@ const TRIS_BIBLIO = {
 
 // Listes filtrées affichées (utilisées aussi par la navigation au clavier).
 const finiLe = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0])); // date du dernier succès = date du 100 %
-const ETEINTS_PAR_DEFAUT = ["compagnon", "obs", "nePasDeranger", "discordRecap", "rapports", "overlayRares", "overlayReduit"]; // réglages désactivés tant qu'on ne les allume pas
+const ETEINTS_PAR_DEFAUT = ["compagnon", "obs", "nePasDeranger", "discordRecap", "rapports", "overlayRares", "overlayReduit", "notifDebut"]; // réglages désactivés tant qu'on ne les allume pas
 // Contenu choisi (jeu de base ou un DLC) : la liste ne garde que ses succès.
 const succesDuContenu = (j) => { const e = j.ensembles?.find((x) => x.id === etat.ensemble); if (!e) return j.succes; const ids = new Set(e.ids); return j.succes.filter((s) => ids.has(s.id)); };
 const listeSucces = () => { const j = jeuAffiche(); return j ? FILTRES_SUCCES[etat.filtreSucces][1](succesDuContenu(j)).filter((s) => correspond(`${s.nom} ${s.nomEn} ${s.desc}`)) : []; };

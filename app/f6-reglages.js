@@ -83,13 +83,7 @@ function pageReglages() {
         : "Tes notifications de trophées sur ton live, sur fond transparent, avec une source « Navigateur » dans OBS. Seul ton PC peut ouvrir cette page.",
         `${r.adresseObs ? `<button class="bouton second petit" data-copier-texte="${esc(r.adresseObs)}">${icone("copier", 13)} Copier l'adresse</button>` : ""}${bascule("obs")}`)] },
     { id: "telephone", nom: "Téléphone", ic: "telephone", intro: "Tes succès sur ton téléphone ou ta tablette, posé à côté du clavier. Rien à installer, et ça marche avec tous les jeux, même en plein écran.", lignes: lignesTelephone(r, ligne, bascule) },
-    { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient.", lignes: [
-      ligne("Ne pas déranger", "Plus aucune notification à l'écran, même en jeu : pratique pendant une partie en ligne ou un live. Tes succès comptent toujours, et ton téléphone et la fenêtre OBS les affichent encore. Aussi dans le menu de l'icône près de l'horloge.", bascule("nePasDeranger")),
-      ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.",
-        choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
-      ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
-      ligne("Essayer", "Affiche tout de suite un exemple de ton succès puis d'une alerte d'ami, avec le son, pour vérifier que tout marche sur ton écran.", `<button class="bouton second petit" data-tester-notif>${icone("cloche", 13)} Tester les notifications</button>`),
-      ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son"))] },
+    { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient. Chaque type de moment a son propre style.", lignes: lignesNotifs(r, ligne, bascule, choix, choixListe) },
     { id: "passione", nom: "Amis Passione", ic: "amis", intro: "Ce que tes amis voient de toi, et ce que tu reçois d'eux.", lignes: [
       `<h3 class="sous-titre">Alertes de tes amis</h3>`,
       ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
@@ -114,6 +108,7 @@ function pageReglages() {
       ligneTouche("rares", "Succès rares", "Affiche ou cache la section Rares de l'overlay. Elle est cachée de base, pour prendre moins de place."),
       ligneTouche("reduit", "Overlay réduit", "Ne garde que la progression et ton prochain objectif."),
       ligneTouche("silence", "Ne pas déranger", "Coupe ou remet toutes les notifications sans quitter ton jeu."),
+      ligneTouche("revoir", "Revoir la dernière notification", "Tu l'as ratée dans le feu de l'action ? Elle repasse à l'écran."),
       `<h3 class="sous-titre">Dans l'app</h3>`,
       ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 7 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
         touches(["↑", "↓", "Entrée", "P", "/"]))] },

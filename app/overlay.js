@@ -84,80 +84,9 @@ function rendu() {
   avant = { appid: jeu.appid, faits };
 }
 
-// ---------- Déblocages : joués un par un ----------
-const file = [];
-let enCours = false;
-
-// Trois sortes de notifications : ton déblocage (type absent), un ami qui a eu un succès rare, ton nouveau rang.
-function contenu(n) {
-  if (n.type === "ami" && n.platine) return { couleur: "var(--bleu)", son: "diamant", duree: 8000, fete: true, etincelles: true, html: `
-      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("amis", 36)}</span>`}
-        <div style="min-width:0;flex:1"><div class="quoi">${icone("ruban", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a fini un jeu à 100 %</span></div>
-          <div class="titre large">${esc(n.jeu)}</div><small>${n.total} succès sur ${n.total}</small></div>${gemme("diamant", "moyen", true)}</div>` };
-  if (n.type === "ami") {
-    const p = PALIERS[n.palier] || PALIERS.bronze;
-    return { couleur: p.couleur, son: "ami", duree: 7000, html: `
-      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : ""}
-        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">${n.groupe ? `a eu ${n.groupe} trophées` : `a eu un trophée ${p.article}`}</span></div>
-          <div class="titre large">${n.groupe ? esc(n.jeu) : esc(n.succes)}</div><small>${n.groupe ? `Dont « ${esc(n.succes)} »` : n.ensemble ? "Sur ta partie en ce moment" : esc(n.jeu)}${n.pct != null && !n.groupe ? ` · ${esc(pctTxt(n.pct))} des joueurs` : ""}</small></div>${gemme(n.palier)}</div>` };
-  }
-  if (n.type === "depasse") {
-    const moi = n.sens === "moi";
-    return { couleur: moi ? "var(--bleu)" : "#ff8a5c", son: moi ? "rang" : "ami", duree: 7000, html: `
-      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("amis", 36)}</span>`}
-        <div style="min-width:0"><div class="quoi">${icone("trophee", 13)} Classement Passione</div>
-          <div class="titre large">${moi ? `Tu passes devant ${esc(n.nom)}` : `${esc(n.nom)} te dépasse`}</div>
-          <small class="chiffres">${moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`}</small></div></div>` };
-  }
-  if (n.type === "bingo") return { couleur: "var(--or)", son: n.plein ? "diamant" : "rang", duree: 7000, fete: true, html: `
-      <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : `<span class="rang">${icone("grille", 36)}</span>`}
-        <div style="min-width:0;flex:1"><div class="quoi">${icone("grille", 13)} Bingo Passione</div>
-          <div class="titre large">${n.moi ? (n.plein ? "Carton plein !" : `Tu as ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`) : `${esc(n.nom)} ${n.plein ? "a fait carton plein" : `a ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`}`}</div>
-          <small>${n.moi ? "Ta carte de la semaine est dans F6, Amis, Bingo" : "Et toi, où en est ta carte ?"}</small></div></div>` };
-  if (n.type === "ensemble") return { couleur: "var(--bleu)", son: "rang", duree: 8000, fete: true, html: `
-      <div class="corps"><span class="rang">${icone("ruban", 40)}</span>
-        <div style="min-width:0;flex:1"><div class="quoi">${icone("ok", 13)} Terminé à 100 %</div>
-          <div class="titre large">${esc(n.nom)}</div><small>${n.total} succès sur ${n.total}${n.chrono ? `, ${esc(n.chrono)}` : ""} · ${esc(n.jeu)}</small></div></div>` };
-  if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
-      <div class="corps"><span class="rang">${badgeRang(n.niveau, 68)}</span>
-        <div><div class="quoi">Nouveau rang</div><div class="titre large rang">${esc(n.nom)}</div>
-          <small>${n.nomSuivant ? `Prochain : ${esc(n.nomSuivant)} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect."}</small></div></div>` };
-  const total = jeu ? jeu.succes.length : 0;
-  const faits = jeu ? jeu.succes.filter((x) => x.fait).length : 0;
-  const fini = total > 0 && faits === total;
-  const p = PALIERS[n.palier] || PALIERS.bronze;
-  const brille = fini || ["or", "saphir", "diamant"].includes(n.palier);
-  return { couleur: fini ? "var(--bleu)" : p.couleur, son: fini ? "diamant" : n.palier, duree: brille ? 8000 : 6000, faits, total, fete: brille, etincelles: fini || ["saphir", "diamant"].includes(n.palier), html: `
-    <div class="corps">${icoSucces(n, n.icon, brille)}
-      <div style="min-width:0;flex:1"><div class="quoi">${fini ? `${icone("ruban", 13)} Jeu terminé à 100 %` : `Trophée ${p.article}`} · +${p.points} points</div>
-        <div class="titre large">${esc(n.nom)}</div><small>${esc(phraseRarete(n, seuil))}</small></div>${gemme(n.palier, "moyen", true)}</div>
-    ${total ? `<div class="prog"><div class="jauge progres"><i style="width:${((faits - 1) / total) * 100}%"></i></div><span class="chiffres">${faits} / ${total}</span></div>` : ""}` };
-}
-
-function suivant() {
-  const n = file.shift();
-  if (!n) return (enCours = false);
-  enCours = true;
-  const t = document.getElementById("toast");
-  const c = contenu(n);
-  t.className = "toast";
-  t.style.setProperty("--p", c.couleur);
-  // étincelles : 10 petits points en cercle autour de la gemme (diamant, saphir, 100 %)
-  const duree = c.duree * ({ court: 0.6, long: 1.6 }[reglages.dureeNotifs] || 1);
-  t.style.setProperty("--duree", duree + "ms");
-  t.innerHTML = `<span class="attente">${file.length ? "+" + file.length : ""}</span><span class="temps"></span>` + c.html + (c.etincelles ? `<span class="etincelles">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : "");
-  if (reglages.son !== false) jouerSon(c.son);
-  void t.offsetWidth; // relance l'animation
-  setTimeout(() => battement(true), 900); // le trophée brille juste après son arrivée
-  t.className = `toast joue ${c.fete ? "fete" : ""}`;
-  if (c.total) setTimeout(() => { const b = t.querySelector(".prog .jauge > i"); if (b) b.style.width = (c.faits / c.total) * 100 + "%"; }, 500);
-  setTimeout(() => {
-    t.className = "toast sort";
-    setTimeout(() => { t.className = "toast"; suivant(); }, 230);
-  }, duree);
-}
-// une notification qui arrive pendant qu'une autre est affichée : le compteur « +N » se met à jour
-const notifier = (n) => { file.push(n); if (!enCours) suivant(); else { const a = document.querySelector("#toast .attente"); if (a) a.textContent = "+" + file.length; } };
+// ---------- notifications (contenu, styles et file d'attente : notif.js) ----------
+const notifs = fileNotif(document.getElementById("toast"), () => reglages), file = notifs.file;
+const notifier = (canal) => (_, n) => notifs.ajouter({ ...n, canal });
 
 ipcRenderer.on("jeu", (_, j) => {
   jeu = j;
@@ -169,6 +98,7 @@ ipcRenderer.on("jeu", (_, j) => {
     document.documentElement.style.setProperty("--opa", j.reglages.opacite);
     document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
     document.body.style.setProperty("--bord-ecran", j.reglages.position.endsWith("gauche") ? -1 : 1);
+    placerNotif(document.body, j.reglages.position);
     appliquerTheme(j.reglages.palette || "auto", j.couleurs); // Auto : couleurs du logo du jeu
     if (!document.body.classList.contains("web")) document.body.style.zoom = { compact: 0.85, normal: 1, grand: 1.18 }[j.reglages.taille] || 1;
   }
@@ -178,7 +108,6 @@ ipcRenderer.on("reglages", (_, r) => { reglages = r; document.body.classList.tog
 setInterval(() => battement(true), 4000); // l'overlay n'a jamais le focus : le battement ne dépend que de ce qui est affiché
 let maSerie = null;
 ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.actuelle; maSerie = p?.series?.[p.moi] || null; if (maSerie?.actuelle !== avant) rendu(); });
-ipcRenderer.on("bingo", (_, b) => notifier({ ...b, type: "bingo" }));
 const OBS = location.pathname === "/obs", OBS_PANNEAU = OBS && new URLSearchParams(location.search).has("panneau");
 if (OBS) document.body.classList.add("obs", ...(OBS_PANNEAU ? [] : ["seul-toast"]));
 ipcRenderer.on("seul-toast", (_, v) => { if (!OBS) document.body.classList.toggle("seul-toast", v); });
@@ -187,8 +116,9 @@ ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.e
 ipcRenderer.on("erreur", (_, m) => {
   document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages (F6).</div>`;
 });
-ipcRenderer.on("debloque", (_, s) => notifier(s));
-ipcRenderer.on("ami-rare", (_, e) => notifier({ ...e, type: "ami" }));
+for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse", "bingo"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
+ipcRenderer.on("notif", (_, n) => notifs.ajouter(n)); // overlay : le moteur ne l'envoie que si elle doit s'afficher
+ipcRenderer.on("notifs-vider", () => notifs.arreter());
 // petit mot après une touche : sans son, deux secondes ; le dernier remplace le précédent
 let finNote;
 ipcRenderer.on("note", (_, n) => {
@@ -196,6 +126,3 @@ ipcRenderer.on("note", (_, n) => {
   e.innerHTML = `${icone(n.ic, 14)}<span>${esc(n.texte)}</span>`; e.classList.add("vue");
   clearTimeout(finNote); finNote = setTimeout(() => e.classList.remove("vue"), 2300);
 });
-ipcRenderer.on("rang", (_, r) => notifier({ ...r, type: "rang" }));
-ipcRenderer.on("ensemble", (_, e) => notifier({ ...e, type: "ensemble" }));
-ipcRenderer.on("depasse", (_, r) => notifier({ ...r, type: "depasse" }));

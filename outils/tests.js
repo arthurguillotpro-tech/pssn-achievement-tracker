@@ -8,7 +8,7 @@ let ok = 0;
 const etape = (nom, f) => { f(); ok++; console.log(`✅ ${nom}`); };
 
 // tests intégrés aux modules (ils s'arrêtent en erreur si une vérification échoue)
-for (const [f, args] of [["trophees.js", []], ["fusion.js", []], ["classement.js", ["--test"]], ["fiche.js", []], ["rapports.js", []], ["discord.js", []], ["passione.js", []], ["compagnon.js", []]])
+for (const [f, args] of [["trophees.js", []], ["fusion.js", []], ["classement.js", ["--test"]], ["fiche.js", []], ["rapports.js", []], ["discord.js", []], ["passione.js", []], ["compagnon.js", []], ["notif.js", []]])
   etape(f, () => execFileSync(process.execPath, [path.join(app, f), ...args], { stdio: "pipe" }));
 
 // schéma local de Steam : ensembles de succès (jeu de base, DLC) lus avec leurs noms

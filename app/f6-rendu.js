@@ -1,9 +1,9 @@
 // Rendu commun : en-tête, menu, barre d'état, défilement gardé, bulles, zoom.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- rendu ----------
-const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
+const PAGES = { tableau: "Accueil", succes: "Succès", biblio: "Bibliothèque", amis: "Amis", profil: "Profil", bilan: "Bilan", reglages: "Réglages" }; // Réglages : bouton à droite, près de la cloche
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
+const DEFILABLES = ".liste, .grille, .choix-jeu, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
 let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
@@ -29,7 +29,7 @@ function memeNoeud(a, b) {
 }
 function accorder(a, b) {
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
-  if (a.nodeName === "VIDEO" || a.dataset.origine) return;
+  if (a.nodeName === "VIDEO" || a.dataset.origine || a.dataset.libre !== undefined) return; // data-libre : zone animée ailleurs (aperçu des notifications)
   if (a.nodeName !== "INPUT" && cleNoeud(a) && a.isEqualNode(b)) return; // un jeu, un succès ou un ami inchangé : comparé d'un coup par le navigateur
   if (imagesAbsentes.has(a)) { aRemasquer.push(a); return; }
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === "style" && a.cadree)) a.removeAttribute(name); // tailles posées par cadrerGrille() : gardées
@@ -74,7 +74,8 @@ function rendre() {
   // pas encore configuré (première installation) : l'assistant d'accueil, sans menu
   const enAccueil = etat.reglages.pret === false;
   document.body.classList.toggle("en-accueil", enAccueil);
-  if (enAccueil) { etat.page = "accueil"; preparerAccueil(); } else if (etat.page === "accueil") etat.page = "succes";
+  if (enAccueil) { etat.page = "accueil"; preparerAccueil(); } else if (etat.page === "accueil") etat.page = "tableau";
+  $("vers-reglages").classList.toggle("actif", etat.page === "reglages");
   const j = jeuAffiche();
   const teinte = JSON.stringify([etat.reglages.palette || "auto", j?.couleurs]);
   if (teinte !== derniereTeinte) { derniereTeinte = teinte; appliquerTheme(etat.reglages.palette || "auto", j?.couleurs); } // Auto : couleurs du jeu affiché
@@ -84,7 +85,7 @@ function rendre() {
     $("ambiance").dataset.art = fondArt;
     $("ambiance").style.setProperty("--art", fondArt ? `url('${fondArt}')` : "none");
   }
-  poser($("menu"), Object.entries(PAGES).map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join(""));
+  poser($("menu"), Object.entries(PAGES).filter(([k]) => k !== "reglages").map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join(""));
   // champ de saisie en cours (recherche, ami, réglage) : il garde le curseur même si une mise à jour en direct redessine la page
   const champ = document.activeElement?.matches?.("input[id]") ? document.activeElement : null;
   const focus = champ ? { id: champ.id, pos: champ.type === "range" ? null : champ.selectionStart } : null;
@@ -92,12 +93,12 @@ function rendre() {
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
   noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
-  else if (etat.page === "succes" && !j) demanderProfil(moiId()); // accueil : tes derniers trophées
-  if ((etat.page === "amis" || (etat.page === "succes" && !j)) && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
+  else if (etat.page === "tableau") demanderProfil(moiId()); // accueil : tes derniers trophées
+  if ((etat.page === "amis" || etat.page === "tableau") && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
   const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
-  const contenu = bienvenue() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
+  const contenu = bienvenue() + { tableau: pageTableau, succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
   // d'un profil à l'autre : la liste des membres reste en place, seul le profil change et repart du haut
   const autreProfil = nouvellePage && etat.page === "profil" && !!$("page").querySelector(".profil-page");
   if (nouvellePage) adressesAbsentes.clear();
@@ -109,6 +110,7 @@ function rendre() {
   cadrerGrille(); // tailles exactes avant de remettre le défilement, sinon la grille « saute »
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
   if (etat.page === "profil") brancherVideos();
+  brancherApercu();
   if (etat.page === "profil" || etat.page === "amis") preparerProfils();
   derniereVue = vue; dernierChoix = `${etat.choix}|${etat.choixJeu}`;
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
@@ -136,6 +138,7 @@ function ouvrirSoluce(type) {
 }
 
 function voirJeu(id) {
+  if (etat.vu && !etat.vu.de && etat.vu.appid === id) { Object.assign(etat, { page: "succes", recherche: "" }); return rendre(); } // déjà ouvert
   etat.chargement = id;
   rendre();
   ipcRenderer.send("voir-jeu", id);
@@ -256,7 +259,7 @@ function naviguer(sens, source = "app") {
   sensArrivee = 0;
   if (cible.defil) [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (cible.defil[i]) e.scrollTop = cible.defil[i]; }); // avant le premier affichage : aucun saut
 }
-const nomPos = (p) => !p ? "" : p.vu ? `les succès de ${p.vu.nom || "ce jeu"}` : p.page === "profil" && p.profilId && p.profilId !== moiId()
+const nomPos = (p) => !p ? "" : p.vu && p.page === "succes" ? `les succès de ${p.vu.nom || "ce jeu"}` : p.page === "profil" && p.profilId && p.profilId !== moiId()
   ? `le profil de ${etat.amis?.profils?.[p.profilId]?.nom || "ton ami"}` : PAGES[p.page] || "";
 function majBoutonsHist() {
   const r = hist.avant.at(-1), s = hist.apres.at(-1);

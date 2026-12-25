@@ -1,4 +1,14 @@
 {
+  "1.5.0": [
+    "Nouvel onglet Accueil : ton jeu du moment en grand, avec les succès à viser, ta série, la saison, le Bingo et tes amis. Le bouton « Jouer » relance ton dernier jeu.",
+    "Nouvelles notifications « Médaillon » : le trophée arrive en tournant dans une pastille, qui s'ouvre avec l'image du jeu, puis se referme.",
+    "Atelier des notifications : 6 styles, 7 ambiances toutes prêtes, fond, couleur, lueur, arrondi et ta propre phrase, avec un aperçu en direct.",
+    "Glisse la notification où tu veux à l'écran, donne un style à chaque jeu, enregistre tes styles et partage-les avec un code.",
+    "Tes sons : 4 ambiances sonores, ou tes propres fichiers joués au hasard, avec un réglage de volume.",
+    "La cloche en haut de l'app garde tes 100 dernières notifications et signale celles que tu as manquées. Tu peux les revoir.",
+    "L'app peut photographier ton écran à chaque trophée. C'est désactivé de base, et les photos restent sur ton PC.",
+    "Les réglages passent en haut à droite, à côté de la cloche."
+  ],
   "1.4.0": [
     "L'app arrive sur ton téléphone et ta tablette. Scanne le QR code dans Réglages, Téléphone : rien à installer.",
     "Sur le téléphone : tous tes succès avec recherche, vidéos et guides en un toucher, tes amis, ton rang, ton Bingo, et chaque trophée en direct.",

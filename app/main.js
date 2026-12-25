@@ -1,6 +1,6 @@
 // PSSN Achievement Tracker (serveur Discord Passione) : détecte le jeu Steam lancé et affiche ses succès en direct.
 // F6 grande fenêtre de détails · F9 afficher/masquer l'overlay · F10 révéler/flouter les succès cachés
-const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, clipboard, ClipboardItem } = require("electron");
+const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, clipboard, ClipboardItem, desktopCapturer } = require("electron");
 const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -58,7 +58,8 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
+const { lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
@@ -67,7 +68,11 @@ const R = {
   manette: cfg.manette ?? "xbox", // icônes des touches dans les astuces des guides
   notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
-  dureeNotifs: cfg.dureeNotifs ?? "normal", // court · normal · long
+  // chaque type de moment a son style, son son et sa durée (l'ancien réglage « Durée » donne les durées de départ)
+  notifCats: propreNotif(cfg.notifCats, { court: 0.6, long: 1.6 }[cfg.dureeNotifs] || 1), notifPosition: Object.hasOwn(POSITIONS_NOTIF, cfg.notifPosition) ? cfg.notifPosition : "overlay",
+  notifTaille: entreBornes(cfg.notifTaille, 70, 160, 100), notifVolume: entreBornes(cfg.notifVolume, 0, 100, 100), notifSons: cfg.notifSons || {}, notifXY: propreXY(cfg.notifXY),
+  notifStyles: propreStyles(cfg.notifStyles), notifJeux: cfg.notifJeux && typeof cfg.notifJeux === "object" ? cfg.notifJeux : {}, notifDebut: cfg.notifDebut === true, // styles enregistrés, style par jeu, « suivi en direct » au lancement
+  capture: ["rares", "toutes"].includes(cfg.capture) ? cfg.capture : "non",
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
@@ -285,7 +290,9 @@ async function traduireManquants(j, apres) {
 const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "bingo", "ensemble"]);
 const silence = () => R.nePasDeranger && Date.now() >= testJusqua;
 function envoyer(canal, donnee) {
-  for (const w of [win, details]) if (w && !w.isDestroyed() && !(w === win && silence() && NOTIFICATIONS.has(canal))) w.webContents.send(canal, donnee);
+  if (NOTIFICATIONS.has(canal)) { notifierEcran(canal, donnee); return diffuserCompagnon(canal, { ...donnee, rendu: styleActuel()[categorieNotif(canal, donnee)] }); }
+  for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send(canal, donnee);
+  if (winNotifs && !winNotifs.isDestroyed()) { if (canal === "reglages") winNotifs.webContents.send("reglages", donnee); if (canal === "jeu") winNotifs.webContents.send("teinte", teinteNotifs()); }
   diffuserCompagnon(canal, donnee);
 }
 
@@ -350,9 +357,9 @@ const auDemarrage = () => app.getLoginItemSettings(DEMARRAGE).openAtLogin;
 // Raccourcis clavier globaux, modifiables dans Réglages (gardés dans config.json sous "raccourcis").
 const TOUCHES_DEFAUT = TOUCHES_BASE;
 const ACTIONS_TOUCHES = { details: () => basculerDetails(), overlay: () => basculerOverlay(), reveler: () => envoyer("reveler"),
-  rares: () => basculerRares(), reduit: () => basculerReduit(), silence: () => basculerSilence() };
+  rares: () => basculerRares(), reduit: () => basculerReduit(), silence: () => basculerSilence(), revoir: () => revoirDerniere() };
 // Ces touches ne servent qu'à l'overlay : elles sont prises quand ton jeu est au premier plan, et rendues à Windows dès que tu le quittes.
-const TOUCHES_EN_JEU = new Set(["rares", "reduit", "silence"]);
+const TOUCHES_EN_JEU = new Set(["rares", "reduit", "silence", "revoir"]);
 const touches = { ...TOUCHES_DEFAUT, ...cfg.raccourcis };
 // touche d'origine d'une nouveauté déjà choisie pour autre chose : ton choix gagne
 for (const a of Object.keys(TOUCHES_DEFAUT)) if (!(a in (cfg.raccourcis || {})) && Object.entries(touches).some(([b, t]) => b !== a && t && t.toLowerCase() === touches[a].toLowerCase())) touches[a] = "";
@@ -399,9 +406,107 @@ ipcMain.on("changer-touche", (_, { action, touche }) => {
   envoyer("reglages", reglagesPublics());
 });
 
+// ---------- Notifications à l'écran et centre de notifications ----------
+// Chaque notification est gardée dans l'historique (100 dernières). Celle que tu n'as pas pu voir (bureau, Ne pas déranger, overlay masqué) y est marquée « manquée ».
+const FICHIER_NOTIFS = path.join(DONNEES, "notifications.json"), DOSSIER_SONS = path.join(DONNEES, "sons");
+let historique = lireJson(FICHIER_NOTIFS, []); if (!Array.isArray(historique)) historique = [];
+let winNotifs = null, numeroNotif = Date.now();
+const teinteNotifs = () => ({ palette: R.palette || "auto", couleurs: jeu?.couleurs || null });
+const dansOverlay = () => R.notifPosition === "overlay" || R.notifPosition === R.position; // même coin : l'une au-dessus de l'autre, jamais superposées
+const notifVisible = () => Date.now() < testJusqua || (!silence() && (R.notifs === "partout" || (!!jeu && (premierPlan || !!FORCE) && (R.notifs !== "overlay" || !overlayMasque()))));
+const publierCentre = () => { if (details && !details.isDestroyed()) details.webContents.send("centre", historique); };
+function sauverCentre() { ecrireSur(FICHIER_NOTIFS, JSON.stringify(historique)); publierCentre(); }
+function notifierEcran(canal, n) {
+  const visible = notifVisible(), e = { ...n, canal, num: ++numeroNotif };
+  if (canal === "debut") return visible && montrerNotif(e); // rien à garder dans l'historique
+  if (e.appid && !e.art) e.art = imagesJeu(dossierSteam, e.appid).header;
+  const { nomEn, descOriginal, aide, progres, icongray, traduction, ...garde } = e;
+  historique.unshift({ ...garde, recu: Date.now(), manquee: !visible }); historique = historique.slice(0, 100); sauverCentre();
+  if (visible) montrerNotif(e);
+}
+const styleActuel = () => (jeu && trouverStyle(R.notifJeux[jeu.id], R.notifStyles)) || R.notifCats; // le style de ce jeu, sinon celui de tous les jours
+// Montre une notification dans l'overlay, ou dans sa propre fenêtre si tu lui as donné une autre place.
+function montrerNotif(n) {
+  n.rendu ||= styleActuel()[categorieNotif(n.canal, n)];
+  const duree = n.rendu.duree;
+  flashJusqua = Math.max(flashJusqua, Date.now()) + duree * 1000 + 1700; // temps de sortie compris
+  if (dansOverlay()) { win.webContents.send("notif", n); return majVisibilite(); }
+  ouvrirNotifs().then((w) => { placerNotifs(); w.showInactive(); w.setAlwaysOnTop(true, "screen-saver"); w.moveTop(); w.webContents.send("notif", n); });
+}
+function ouvrirNotifs() {
+  if (winNotifs && !winNotifs.isDestroyed()) return winNotifs.prete;
+  winNotifs = new BrowserWindow({ transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, resizable: false, show: false, hasShadow: false, webPreferences: FENETRE_SURE });
+  winNotifs.setAlwaysOnTop(true, "screen-saver"); winNotifs.setIgnoreMouseEvents(true); // les clics passent au jeu
+  const w = winNotifs;
+  w.prete = w.loadFile(path.join(__dirname, "notifs.html")).then(() => { w.webContents.send("teinte", teinteNotifs()); w.webContents.send("reglages", reglagesPublics()); return w; });
+  return w.prete;
+}
+function placerNotifs() {
+  if (!winNotifs || winNotifs.isDestroyed()) return;
+  const z = ecranOverlay().workArea, t = R.notifTaille / 100, l = Math.round(440 * t), h = Math.round(230 * t), p = R.notifPosition;
+  winNotifs.setBounds({ width: l, height: h, x: p === "libre" ? z.x + Math.round((z.width - l) * R.notifXY.x / 100) : p.endsWith("gauche") ? z.x : p.endsWith("droite") ? z.x + z.width - l : z.x + Math.round((z.width - l) / 2), y: p === "libre" ? z.y + Math.round((z.height - h) * R.notifXY.y / 100) : p.startsWith("haut") ? z.y : z.y + z.height - h });
+}
+ipcMain.on("notifs-finies", (e) => { if (winNotifs && !winNotifs.isDestroyed() && e.sender === winNotifs.webContents) winNotifs.hide(); }); // plus rien à montrer : la fenêtre disparaît, elle ne coûte rien au jeu
+ipcMain.on("notif-revoir", (_, num) => { const n = historique.find((x) => x.num === num); if (n) { const { capture, vignette, manquee, recu, ...e } = n; essayerNotif(e); } });
+const revoirDerniere = () => { const n = historique[0]; if (n) { const { capture, vignette, manquee, recu, ...e } = n; essayerNotif(e); } };
+ipcMain.on("notif-essai", (_, { cat }) => {
+  if (!Object.hasOwn(R.notifCats, cat)) return;
+  const ami = amis?.etat().profils[amis.etat().membres[0]];
+  const n = exempleNotif(cat, jeu && paquet(jeu), ami);
+  essayerNotif(n); compagnon.versTelephones(n.canal, n);
+});
+function essayerNotif(n) { const d = styleActuel()[categorieNotif(n.canal, n)].duree * 1000 + 2000; testJusqua = Math.max(testJusqua, Date.now() + d); montrerNotif({ ...n, essai: true }); }
+ipcMain.on("centre-lire", () => { publierCentre(); });
+ipcMain.on("centre-vues", () => { if (!historique.some((x) => x.manquee)) return; for (const x of historique) x.manquee = false; sauverCentre(); });
+ipcMain.on("centre-vider", () => { historique = []; sauverCentre(); });
+// Ton propre son : copié dans les données de l'app (le fichier d'origine peut disparaître), jamais envoyé nulle part.
+const nomSon = (f) => typeof f === "string" && /^[a-z]+-\d+\.(mp3|wav|ogg|m4a|flac)$/.test(f);
+ipcMain.handle("son-choisir", async (_, cat) => {
+  if (!Object.hasOwn(R.notifCats, cat)) return { ok: false };
+  const c = await dialog.showOpenDialog(details, { title: "Choisis un ou plusieurs sons (joués au hasard)", properties: ["openFile", "multiSelections"], filters: [{ name: "Sons", extensions: ["mp3", "wav", "ogg", "m4a", "flac"] }] });
+  const choisis = c.canceled ? [] : c.filePaths.slice(0, 20); if (!choisis.length) return { ok: false };
+  if (choisis.some((f) => !/\.(mp3|wav|ogg|m4a|flac)$/i.test(f))) return { ok: false, erreur: "Choisis des fichiers mp3, wav, ogg, m4a ou flac." };
+  const fichiers = [];
+  try {
+    if (choisis.some((f) => fs.statSync(f).size > 5e6)) return { ok: false, erreur: "Un fichier dépasse 5 Mo. Choisis un son plus court." };
+    const contenus = choisis.map((f) => fs.readFileSync(f)); // tout est lu avant de remplacer les anciens
+    fs.mkdirSync(DOSSIER_SONS, { recursive: true });
+    for (const f of fs.readdirSync(DOSSIER_SONS)) if (f.startsWith(cat + "-") && nomSon(f)) fs.unlinkSync(path.join(DOSSIER_SONS, f));
+    contenus.forEach((x, k) => { const f = `${cat}-${k}.${path.extname(choisis[k]).slice(1).toLowerCase()}`; fs.writeFileSync(path.join(DOSSIER_SONS, f), x); fichiers.push(f); });
+  } catch (e) { noter(`Son non copié : ${e.message}`); return { ok: false, erreur: "Impossible de lire ce fichier." }; }
+  R.notifSons = { ...R.notifSons, [cat]: { fichiers, nom: choisis.length > 1 ? `${choisis.length} sons au hasard` : path.basename(choisis[0]).slice(0, 60) } };
+  R.notifCats = propreNotif({ ...R.notifCats, [cat]: { ...R.notifCats[cat], son: "fichier" } });
+  ecrireConfig({ notifSons: R.notifSons, notifCats: R.notifCats }); envoyer("reglages", reglagesPublics());
+  return { ok: true };
+});
+ipcMain.handle("style-coller", () => { const s = lireStyle(clipboard.readText().slice(0, 5000)); if (s) changerReglages(s); return !!s; });
+ipcMain.handle("son-notif", (_, cat) => {
+  const l = (Array.isArray(R.notifSons[cat]?.fichiers) ? R.notifSons[cat].fichiers : []).filter(nomSon);
+  try { return l.length ? new Uint8Array(fs.readFileSync(path.join(DOSSIER_SONS, l[Math.floor(Math.random() * l.length)]))) : null; } catch { return null; }
+});
+// Photo de l'écran au moment du trophée, notification comprise. Désactivée de base ; gardée sur ce PC, dans tes Images.
+const DOSSIER_PHOTOS = process.env.PSSN_IMAGES || path.join(app.getPath("pictures"), "PSSN Achievement Tracker");
+const nomFichier = (t) => String(t).replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim().slice(0, 70) || "Sans nom";
+function photographier(s) {
+  if (!s || R.capture === "non" || !jeu || !(premierPlan || FORCE)) return;
+  const nomJeu = jeu.nom, id = jeu.id;
+  setTimeout(async () => {
+    try {
+      const ecran = ecranOverlay(), f = ecran.scaleFactor || 1, sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(ecran.size.width * f), height: Math.round(ecran.size.height * f) } });
+      const src = sources.find((x) => x.display_id === String(ecran.id)) || sources[0]; if (!src || src.thumbnail.isEmpty()) return;
+      const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+      const dossier = path.join(DOSSIER_PHOTOS, nomFichier(nomJeu)); await fs.promises.mkdir(dossier, { recursive: true });
+      const chemin = path.join(dossier, `${date} ${nomFichier(s.nom)}.jpg`); await fs.promises.writeFile(chemin, src.thumbnail.toJPEG(90));
+      const n = historique.find((x) => x.id === s.id && x.appid === id && x.canal === "debloque"); if (n) { n.capture = chemin; n.vignette = "data:image/jpeg;base64," + src.thumbnail.resize({ width: 240 }).toJPEG(60).toString("base64"); sauverCentre(); }
+    } catch (e) { noter(`Photo impossible : ${e.message}`); }
+  }, 1600); // la notification est arrivée et bien en place
+}
+ipcMain.on("photo-ouvrir", (_, num) => { const n = historique.find((x) => x.num === num); if (n?.capture && fs.existsSync(n.capture)) shell.showItemInFolder(n.capture); });
+ipcMain.on("photos-dossier", () => { try { fs.mkdirSync(DOSSIER_PHOTOS, { recursive: true }); } catch {} shell.openPath(DOSSIER_PHOTOS); });
+
 // Petit mot dans l'overlay quand une touche ne change rien de visible (overlay masqué, aucun succès rare…) ou coupe les notifications.
 function dire(texte, ic) {
-  testJusqua = flashJusqua = Math.max(flashJusqua, Date.now()) + 3000;
+  noteJusqua = Date.now() + 2600;
   win.webContents.send("note", { texte, ic });
   majVisibilite();
 }
@@ -523,7 +628,7 @@ function evenementsPassione(v) {
   for (const j of b.joueurs) {
     const avant = memoPassione.bingo.lignes[j.id] ?? j.lignes;
     if (j.lignes > avant) {
-      if (j.id === cfg.steamId) { if (R.discordBingo) discord.bingo(moiPourDiscord(), j.lignes, j.plein, b.semaine); envoyer("bingo", { moi: true, nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein }); flashJusqua = Math.max(flashJusqua, Date.now()) + 9000; majVisibilite(); }
+      if (j.id === cfg.steamId) { if (R.discordBingo) discord.bingo(moiPourDiscord(), j.lignes, j.plein, b.semaine); envoyer("bingo", { moi: true, nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein }); }
       else if (R.alerteBingo) envoyerAmis("bingo", { nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein });
     }
     if (memoPassione.bingo.lignes[j.id] !== j.lignes) { memoPassione.bingo.lignes[j.id] = j.lignes; change = true; }
@@ -561,14 +666,15 @@ function placerOverlay() {
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
 // (sauf quelques secondes après un déblocage).
 let manquees = { toi: 0, amis: 0 }; // succès tombés pendant que tu étais sur une autre fenêtre
-let seulToast = null, minuteurFlash = null, testJusqua = 0;
+let seulToast = null, minuteurFlash = null, testJusqua = 0, noteJusqua = 0;
 let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois les fenêtres créées)
 function majVisibilite() {
-  const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua && !silence();
+  const enAvant = jeu && (premierPlan || FORCE), fin = Math.max(dansOverlay() ? flashJusqua : 0, noteJusqua);
   majTouchesJeu(!!enAvant);
   const hud = enAvant && !overlayMasque();
-  const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !overlayMasque())));
-  if (flash) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, flashJusqua - Date.now() + 300); }
+  const toast = Date.now() < noteJusqua || (dansOverlay() && Date.now() < flashJusqua && notifVisible());
+  if (Date.now() < fin) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, fin - Date.now() + 60); }
+  if (winNotifs?.isDestroyed?.() === false && winNotifs.isVisible() && !notifVisible()) { winNotifs.webContents.send("notifs-vider"); winNotifs.hide(); } // tu quittes le jeu : elle ne reste pas sur le bureau
   if (hud && manquees.toi + manquees.amis) { // de retour dans le jeu : ce qui est tombé pendant que tu étais ailleurs
     const { toi, amis: chezEux } = manquees; manquees = { toi: 0, amis: 0 };
     const n = (x) => `${x} succès`;
@@ -617,7 +723,10 @@ function recalculer() {
   }
   envoyerJeu();
   if (!neufs.length) return;
-  for (const s of neufs) envoyer("debloque", s);
+  const total = jeu.succes.length, faits = jeu.succes.filter((x) => x.fait).length;
+  const dits = neufs.map((s, k) => { const f = faits - (neufs.length - 1 - k); return { ...s, appid: jeu.id, jeu: jeu.nom, total, faits: f, fini: f === total }; });
+  for (const s of dits) envoyer("debloque", s);
+  photographier(dits.filter((s) => R.capture === "toutes" || categorieNotif("debloque", s) !== "ordinaire").sort((a, b) => (a.pct ?? 100) - (b.pct ?? 100))[0]); // plusieurs d'un coup : une seule photo, pour le plus rare
   if (absent()) manquees.toi += neufs.length;
   annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
   // Discord : trophées diamant et 100 % (seulement en direct, jamais pour un vieux succès retrouvé)
@@ -628,11 +737,10 @@ function recalculer() {
   const ensFinis = toutFini ? [] : (jeu.ensembles || []).filter((x) => x.faits === x.total && !finisAvant.has(x.id) && neufs.some((n) => x.ids.includes(n.id)));
   for (const e of ensFinis) {
     const ids = new Set(e.ids), chrono = dureeChasse(chronoChasse(jeu.succes.filter((x) => ids.has(x.id))));
-    envoyer("ensemble", { nom: e.nom, jeu: jeu.nom, total: e.total, chrono });
+    envoyer("ensemble", { nom: e.nom, jeu: jeu.nom, appid: jeu.id, total: e.total, chrono });
     if (R.discordCent) discord.ensemble(moiPourDiscord(), jeu, e, chrono);
   }
   majBiblioJeu(jeu);
-  flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * (neufs.length + ensFinis.length) * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
   majVisibilite();
 }
 
@@ -710,7 +818,7 @@ function surveillerFichiers() {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
   const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports|compagnon)\.js$|^premier-plan\.ps1$/;
-  const VUES = /\.(html|css)$|^(ui|overlay|pont|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
+  const VUES = /\.(html|css)$|^(ui|overlay|pont|notifs?|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
     if (!nom) return;
@@ -856,6 +964,7 @@ async function tick() {
       derniereErreur = null;
       envoyerJeu();
       majVisibilite();
+      if (jeu && R.notifDebut && !masqueFini) setTimeout(() => jeu?.id === id && notifierEcran("debut", { appid: id, nom: jeu.nom, total: jeu.succes.length, faits: jeu.succes.filter((s) => s.fait).length }), 4000); // le jeu a eu le temps de s'afficher
       menuTray();
       modeFenetre();
     } else if (jeu && Date.now() - dernierRefresh > SECOURS_API_MS) {
@@ -1211,6 +1320,11 @@ ipcMain.on("analyser-biblio", async () => {
 ipcMain.on("reglages", (_, modif) => changerReglages(modif));
 function changerReglages(modif) {
   for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
+  if ("notifCats" in modif) R.notifCats = propreNotif(R.notifCats);
+  if ("notifStyles" in modif) R.notifStyles = propreStyles(R.notifStyles);
+  if ("notifXY" in modif) R.notifXY = propreXY(R.notifXY);
+  if ("notifPosition" in modif || "position" in modif || "ecran" in modif) { if (!Object.hasOwn(POSITIONS_NOTIF, R.notifPosition)) R.notifPosition = "overlay"; for (const w of [win, winNotifs]) if (w && !w.isDestroyed()) w.webContents.send("notifs-vider"); }
+  R.notifTaille = entreBornes(R.notifTaille, 70, 160, 100); R.notifVolume = entreBornes(R.notifVolume, 0, 100, 100);
   if ("visibleApp" in modif && !R.visibleApp) signalerPresence(true); // disparaît tout de suite chez tes amis
   if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
   ecrireConfig(R);
@@ -1222,6 +1336,7 @@ function changerReglages(modif) {
   menuTray();
 }
 ipcMain.on("demarrage", (_, actif) => definirDemarrage(actif));
+ipcMain.on("lancer-jeu", (_, id) => { if (Number.isInteger(id) && id > 0 && id < 2 ** 32) shell.openExternal(`steam://rungameid/${id}`); });
 ipcMain.on("ouvrir", (_, url) => {
   if (/^https:\/\//.test(url)) shell.openExternal(url);
 });
@@ -1459,17 +1574,6 @@ ipcMain.handle("discord-test", () => discord.test(moiPourDiscord()));
 ipcMain.handle("discord-retirer", () => { delete cfg.discord; ecrireConfig({ discord: null }); envoyer("reglages", reglagesPublics()); return true; });
 
 // Réglages > Notifications > Tester : un exemple de chaque, affiché même hors jeu.
-ipcMain.on("tester-notif", () => {
-  const ex = jeu?.succes.find((s) => !s.fait) || jeu?.succes[0];
-  const moi = ex ? { ...ex, fait: true } : { nom: "Exemple de succès", desc: "Ceci est un test", pct: 3.2, palier: "saphir", points: 100, icon: "", cache: false, fait: true };
-  const premier = amis?.etat().membres[0], profil = premier && amis.etat().profils[premier];
-  const ami = { type: "ami", nom: profil?.nom || "Un ami", avatar: profil?.avatar, jeu: jeu?.nom || "Un jeu", succes: "Exemple d'alerte d'ami", pct: 12.5, palier: "or" };
-  const d = 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
-  testJusqua = flashJusqua = Math.max(flashJusqua, Date.now()) + 2 * d;
-  for (const w of [win]) if (w && !w.isDestroyed()) { w.webContents.send("debloque", moi); w.webContents.send("ami-rare", ami); }
-  compagnon.versTelephones("debloque", moi); compagnon.versTelephones("ami-rare", ami);
-  majVisibilite();
-});
 // Rapport de diagnostic (Réglages > À propos) : tout ce qu'il faut pour comprendre un souci à distance, jamais la clé API.
 const finDe = (f, n) => { try { return fs.readFileSync(f, "utf8").trimEnd().split("\n").slice(-n).join("\n"); } catch { return "(vide)"; } };
 const ilYa = (t) => (t ? `il y a ${Math.round((Date.now() - t) / 60000)} min` : "jamais");
@@ -1547,7 +1651,7 @@ app.whenReady().then(async () => {
   reglerCompagnon();
   screen.on("display-added", placerOverlay);
   screen.on("display-removed", placerOverlay);
-  screen.on("display-metrics-changed", placerOverlay); // un jeu change la définition de l'écran : l'overlay reste dans son coin
+  screen.on("display-metrics-changed", () => { placerOverlay(); placerNotifs(); }); // un jeu change la définition de l'écran : l'overlay reste dans son coin
 
   // Ancien lancement avec Windows (sans --demarrage) : on le remplace pour que l'app reste discrète au démarrage du PC.
   if (app.getLoginItemSettings(ANCIEN_DEMARRAGE).openAtLogin) {
@@ -1563,8 +1667,6 @@ app.whenReady().then(async () => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     if (canal === "ami-rare" && absent()) manquees.amis += donnee.groupe || 1;
     envoyer(canal, donnee);
-    // chaque alerte ajoute son temps d'affichage : plusieurs d'un coup passent toutes, l'une après l'autre
-    if (canal === "ami-rare" || canal === "depasse" || canal === "bingo") { flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1); majVisibilite(); }
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();

@@ -87,7 +87,7 @@ const FILTRES = {
 };
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const listeVue = (j) => { const q = sansAccent(etat.cherche); return FILTRES[etat.filtre][1](j.succes, j).filter((s) => !q || (!flou(s) && sansAccent(`${s.nom} ${s.desc}`).includes(q))); };
-const icone2 = (s) => `<span class="icone-succes p-${s.palier || "bronze"} ${s.fait ? "" : "fade"}"><img src="${esc(s.fait ? s.icone : s.icongray || s.icone)}" alt="" loading="lazy" decoding="async"></span>`;
+const icone2 = (s) => `<span class="icone-succes p-${s.palier || "bronze"} ${s.fait ? "" : "fade"}"><img src="${esc(s.fait ? s.icon : s.icongray || s.icon)}" alt="" loading="lazy" decoding="async"></span>`;
 const compteur = (s) => (s.progres && !s.fait ? `<span class="compteur"><span class="jauge progres"><i style="width:${Math.min(100, (s.progres.actuel / s.progres.max) * 100)}%"></i></span><span class="chiffres">${nombre(s.progres.actuel)}/${nombre(s.progres.max)}</span></span>` : "");
 const anneau = (p) => { const c = 2 * Math.PI * 34; return `<div class="anneau"><svg viewBox="0 0 78 78"><circle class="fond-anneau" cx="39" cy="39" r="34"/><circle class="val" cx="39" cy="39" r="34" stroke-dasharray="${c * p} ${c}"/></svg><b class="chiffres">${Math.floor(p * 100)}<small>%</small></b></div>`; };
 
@@ -246,7 +246,7 @@ const vibrer = (m) => { if (pref.vibrer) try { navigator.vibrate?.(m); } catch {
 function annonceDe(canal, n) {
   if (!n) return null;
   const p = PALIERS[n.palier] || PALIERS.bronze;
-  if (canal === "debloque") return { titre: n.nom, sous: n.desc || `Trophée ${p.article}`, quoi: `Trophée ${p.article}, +${n.points ?? p.points} points`, couleur: p.couleur, image: n.icone, palier: n.palier, son: n.palier, fort: true };
+  if (canal === "debloque") return { titre: n.nom, sous: n.desc || `Trophée ${p.article}`, quoi: `Trophée ${p.article}, +${n.points ?? p.points} points`, couleur: p.couleur, image: n.icon || n.icone, palier: n.palier, son: n.palier, fort: true };
   if (canal === "ami-rare") return { quoi: n.platine ? `${n.nom} a fini un jeu à 100 %` : n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.platine || n.groupe ? n.jeu : n.succes, sous: n.platine ? `${n.total} succès sur ${n.total}` : n.jeu, couleur: n.platine ? "var(--bleu)" : p.couleur, image: n.avatar, palier: n.platine ? "diamant" : n.palier, son: "ami" };
   if (canal === "rang") return { quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", couleur: "#ffcc33", rang: n.niveau, son: "rang", fort: true };
   if (canal === "ensemble") return { quoi: "Terminé à 100 %", titre: n.nom, sous: n.jeu, couleur: "var(--bleu)", ic: "ruban", son: "rang", fort: true };

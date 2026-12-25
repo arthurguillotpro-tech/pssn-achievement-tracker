@@ -119,7 +119,7 @@ function contenusJeu(j) {
 
 function pageSucces() {
   const j = jeuAffiche();
-  if (!j) return pageTableau();
+  if (!j) return choisirJeu();
   const tous = j.succes;
   if (!tous.length) return `<div class="vide"><strong>${esc(j.nom)} n'a pas de succès Steam</strong>Ou Steam ne les donne pas pour l'instant.
     ${j.de ? `<br><button class="bouton second" data-retour-profil="${j.de.steamid}">${icone("retour", 14)} Retour au profil de ${esc(j.de.nom)}</button>` : ""}</div>`;
@@ -139,7 +139,7 @@ function pageSucces() {
           ${j.ratables?.aucun ? `<span class="rien-a-rater" title="D'après ${esc(j.ratables.source)}">${icone("ok", 13)} Rien de ratable dans ce jeu</span>` : ""}
         <div class="suivi">${j.de ? `<button class="retour" data-retour-profil="${j.de.steamid}">${icone("retour", 13)} Retour au profil de ${esc(j.de.nom)}</button>`
           : enDirect ? `<span class="point"></span>Suivi en direct pendant que tu joues`
-          : `<button class="retour" data-retour>${icone("retour", 13)} ${etat.courant ? "Revenir au jeu en cours" : "Retour à l'accueil"}</button>`}</div></div>
+          : `<button class="retour" data-retour>${icone("retour", 13)} ${etat.courant ? "Revenir au jeu en cours" : "Choisir un autre jeu"}</button>`}</div></div>
       </div>
     </section>
     ${j.de ? `<div class="bandeau-ami">${icone("amis", 15)}<span>Tu regardes les succès de <b>${esc(j.de.nom)}</b> : les dates de déblocage aident à repérer une triche.</span>

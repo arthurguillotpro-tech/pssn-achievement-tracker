@@ -8,6 +8,7 @@ document.addEventListener("click", async (e) => {
   let el;
   if (t(".menu-choix, .menu-panneau .lien")) t("[popover]").hidePopover(); // un choix fait ferme son menu, puis agit comme n'importe quel bouton
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
+  if (actionNotifs(t)) return;
   if (t("[data-maj]")) return ipcRenderer.send("maj-installer");
   if (t("[data-maj-verifier]")) return ipcRenderer.send("maj-verifier");
   if (t("#precedent")) return naviguer(-1);
@@ -54,6 +55,8 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-retour-profil]"))) { etat.vu = null; etat.choix = null; return ouvrirProfil(el.dataset.retourProfil); }
   if ((el = t("[data-profil-maj]"))) { delete etat.profils[el.dataset.profilMaj]; bulle("Profil rechargé depuis Steam", "actualiser"); return rendre(); }
   if ((el = t("[data-ouvrir]"))) return ipcRenderer.send("ouvrir", el.dataset.ouvrir);
+  if ((el = t("[data-voir-courant]"))) { Object.assign(etat, { vu: null, page: "succes", recherche: "" }, el.dataset.voirCourant ? { filtreSucces: "afaire", choix: el.dataset.voirCourant } : {}); return rendre(); }
+  if ((el = t("[data-lancer]"))) { ipcRenderer.send("lancer-jeu", Number(el.dataset.lancer)); bulle("Steam lance le jeu", "lecture", 3000); return; }
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
   if ((el = t("[data-aller]"))) { // raccourcis de l'accueil : page, puis l'onglet ou le filtre voulu
     const [page, sous] = el.dataset.aller.split(":");
@@ -110,7 +113,6 @@ document.addEventListener("click", async (e) => {
     const ok = await ipcRenderer.invoke("partager-image", { mode, image, titre: `Mon année ${etat.carteBilan.an} sur Steam` });
     return bulle(ok ? (mode === "discord" ? "Bilan publié sur le salon Discord" : "Image copiée : colle-la où tu veux") : "Impossible de partager le bilan", ok ? "ok" : "alerte", 3000);
   }
-  if (t("[data-tester-notif]")) { ipcRenderer.send("tester-notif"); return bulle("Regarde le coin de ton écran", "cloche", 2500); }
   if (t("[data-diagnostic]")) { const ok = await ipcRenderer.invoke("diagnostic"); return bulle(ok ? "Rapport copié : colle-le sur Discord" : "Impossible de préparer le rapport", ok ? "copier" : "alerte", 3000); }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
   if ((el = t("[data-lien]"))) return ouvrirSoluce(el.dataset.lien);
@@ -204,8 +206,9 @@ document.addEventListener("keydown", (e) => {
   if (ouvert) return clavierMenu(e, ouvert);
   const enSaisie = e.target.id === "recherche";
   if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return naviguer(e.key === "ArrowLeft" ? -1 : 1); }
+  if (e.key === "Enter" && e.target.id === "nom-style") { e.preventDefault(); return document.querySelector("[data-style-garder]").click(); }
   if (e.key === "Backspace" && !enSaisie && !e.target.matches?.("input, textarea")) { e.preventDefault(); return naviguer(-1); }
-  if (e.ctrlKey && /^[1-6]$/.test(e.key)) { e.preventDefault(); etat.page = Object.keys(PAGES)[Number(e.key) - 1]; etat.recherche = ""; return rendre(); }
+  if (e.ctrlKey && /^[1-7]$/.test(e.key)) { e.preventDefault(); etat.page = Object.keys(PAGES)[Number(e.key) - 1]; etat.recherche = ""; return rendre(); }
   if (e.ctrlKey && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return zoomer(e.key === "0" ? 1 : etat.zoom + (e.key === "-" ? -0.1 : 0.1)); }
   if (e.key === "Escape") {
     if (enSaisie && etat.recherche) { etat.recherche = ""; return rendre(); }
@@ -237,8 +240,9 @@ ipcRenderer.on("jeu", (_, j) => {
   etat.courant = j;
   if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
   if (change && j) { // un jeu démarre : F6 s'ouvrira sur ses succès ; si tu es déjà dans l'app, elle ne change pas de page sous tes yeux
-    if (document.hidden) { if (etat.page !== "accueil") etat.page = "succes"; } else if (etat.page !== "succes") bulle(`${j.nom} est lancé : ses succès sont dans Succès`, "lecture", 3500);
+    if (document.hidden || etat.page === "tableau") { if (etat.page !== "accueil") etat.page = "succes"; } else if (etat.page !== "succes") bulle(`${j.nom} est lancé : ses succès sont dans Succès`, "lecture", 3500);
   }
+  if (change && !j && document.hidden && etat.page === "succes") etat.page = "tableau"; // partie finie : la prochaine ouverture part de l'accueil
   if (etat.page !== "reglages") rendre();
 });
 ipcRenderer.on("epingles", (_, e) => {
@@ -258,7 +262,7 @@ ipcRenderer.on("jeu-vu", (_, j) => {
   if (j && v?.appid === j.appid) { // ouvert depuis un profil ou l'activité : ce succès-là, sélectionné (flouté s'il peut spoiler)
     etat.succesVise = null;
     const s = j.succes.find((x) => (v.id && x.id === v.id) || x.nom === v.nom || x.nomEn === v.nom);
-    if (s) Object.assign(etat, { filtreSucces: s.fait ? "faits" : "tous", choix: s.id });
+    if (s) Object.assign(etat, { page: "succes", filtreSucces: s.fait ? "faits" : "tous", choix: s.id });
   }
   rendre();
 });
@@ -269,11 +273,11 @@ ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
   etat.reglages = { ...etat.reglages, ...r };
   document.body.classList.toggle("peu-anim", etat.reglages.animations === "reduit");
-  $("touche-f6").textContent = etat.reglages.touches?.details || "F6";
+  $("touche-f6").textContent = etat.reglages.touches?.details || "F6"; rendreCentre();
   if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont dans Réglages, À propos`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé
   // assistant à ouvrir ou à fermer, mise à jour prête : ça se voit sur toutes les pages
   if (avant.pret !== etat.reglages.pret || avant.majPrete !== etat.reglages.majPrete) return rendre();
-  if (etat.page === "reglages" && !["opacite", "cherche-reglage"].includes(document.activeElement?.id)) rendre(); // ne pas couper une saisie
+  if (etat.page === "reglages" && !["opacite", "cherche-reglage", "phrase-notif", "nom-style"].includes(document.activeElement?.id)) rendre(); // ne pas couper une saisie
 });
 ipcRenderer.on("reveler", () => { etat.revele = !etat.revele; rendre(); });
 ipcRenderer.on("page", (_, p) => { if (p === "profil") etat.profilId = null; etat.page = p; rendre(); });
@@ -281,7 +285,7 @@ ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (etat.page === "ami
 ipcRenderer.on("profil", (_, d) => {
   recevoirProfil(d);
   if (d.fini) etat.profilsEnRoute.delete(d.steamid);
-  if ((etat.page === "profil" && d.steamid === idProfil()) || (etat.page === "succes" && !jeuAffiche() && d.steamid === moiId())) rendre(); else if (d.fini) preparerProfils();
+  if ((etat.page === "profil" && d.steamid === idProfil()) || (etat.page === "tableau" && d.steamid === moiId())) rendre(); else if (d.fini) preparerProfils();
 });
 ipcRenderer.on("mode-jeu", (_, v) => { etat.modeJeu = v; document.body.classList.toggle("en-jeu", v); });
 ipcRenderer.on("agrandie", (_, v) => { $("agrandir").innerHTML = icone(v ? "restaurer" : "agrandir", 14); $("agrandir").title = v ? "Restaurer" : "Agrandir"; });
@@ -333,3 +337,4 @@ document.addEventListener("wheel", (e) => {
 }, { passive: false });
 setInterval(battement, 4000); setTimeout(battement, 900);
 window.addEventListener("focus", () => setTimeout(battement, 250)); // F6 s'ouvre : une première lumière tout de suite
+ipcRenderer.send("centre-lire");

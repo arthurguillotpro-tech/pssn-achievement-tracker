@@ -12,7 +12,7 @@ const { pipeline } = require("stream");
 
 const PORT_TELEPHONE = 47800, PORT_OBS = 7777; // pas le même : 7777 est aussi le port des serveurs Terraria, l'app n'y ouvre rien sur le réseau
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json; charset=utf-8" };
-const COMMUNS = { "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg", "/icone.png": "icone.png" };
+const COMMUNS = { "/theme.css": "theme.css", "/ui.js": "ui.js", "/notif.css": "notif.css", "/notif.js": "notif.js", "/steam.svg": "steam.svg", "/icone.png": "icone.png" };
 const PAGES_TELEPHONE = { ...COMMUNS, "/": "mobile.html", "/mobile.css": "mobile.css", "/mobile.js": "mobile.js", "/mobile.json": "mobile.json" };
 const PAGES_OBS = { ...COMMUNS, "/obs": "overlay.html", "/overlay.html": "overlay.html", "/overlay.js": "overlay.js" };
 const IMAGES_APP = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-\d{1,2}-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp|touches\/(xbox|playstation|clavier)\/[\w-]+\.png)$/;

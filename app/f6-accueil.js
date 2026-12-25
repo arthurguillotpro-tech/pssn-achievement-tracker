@@ -87,7 +87,7 @@ async function actionAccueil(t) {
   if (el("[data-acc-demarrage]")) { a.auDemarrage = !a.auDemarrage; return rendre() || true; }
   if (el("[data-acc-terminer]")) {
     await ipcRenderer.invoke("accueil-terminer", { steamId: a.steamId, apiKey: a.verif?.ok ? a.apiKey : "", auDemarrage: a.auDemarrage });
-    etat.page = a.verif?.ok ? "biblio" : "succes";
+    etat.page = a.verif?.ok ? "biblio" : "tableau";
     if (a.verif?.ok) { etat.analyse = { n: 0, total: "…" }; ipcRenderer.send("analyser-biblio"); } // première analyse de ta bibliothèque
     return true;
   }
