@@ -36,7 +36,7 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -45,6 +45,7 @@ const R = {
   notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
   dureeNotifs: cfg.dureeNotifs ?? "normal", // court · normal · long
+  traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   // alertes des amis, une par type
   alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
 };
@@ -171,52 +172,44 @@ function calculer(j) {
   return appliquerTraductions(fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined }));
 }
 
-// ---------- traduction automatique des succès que Steam n'a qu'en anglais (DeepL, avec la clé gratuite de l'utilisateur) ----------
-// Les traductions sont gardées dans donnees/traductions.json : chaque texte n'est traduit qu'une fois.
+// ---------- traduction automatique des succès que Steam n'a qu'en anglais ----------
+// Service gratuit MyMemory : sans compte ni carte, environ 5 000 caractères par jour et par PC.
+// Seules les descriptions sont traduites (les noms de succès sont souvent des jeux de mots) ; chaque texte n'est traduit
+// qu'une fois et gardé dans donnees/traductions.json.
 const FICHIER_TRAD = path.join(DONNEES, "traductions.json");
 const trads = lireJson(FICHIER_TRAD, {});
-const cleDeeplOk = (k) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:fx)?$/i.test(k || "");
-async function deepl(cle, chemin, corps) {
-  const r = await fetch(`https://${cle.endsWith(":fx") ? "api-free" : "api"}.deepl.com/v2/${chemin}`, {
-    method: corps ? "POST" : "GET", signal: AbortSignal.timeout(15000),
-    headers: { Authorization: `DeepL-Auth-Key ${cle}`, ...(corps ? { "Content-Type": "application/json" } : {}) }, body: corps ? JSON.stringify(corps) : undefined,
-  });
-  if (!r.ok) throw new Error(r.status === 403 ? "Clé DeepL refusée : vérifie-la sur ton compte DeepL." : r.status === 456 ? "Quota DeepL du mois atteint : la traduction reprendra le mois prochain." : `DeepL a répondu ${r.status}.`);
-  return r.json();
+let quotaTradJusqua = 0; // quota du jour atteint : on réessaie plus tard
+async function traduireTexte(texte) {
+  const r = await fetch(`https://api.mymemory.translated.net/get?langpair=en%7Cfr&q=${encodeURIComponent(texte.slice(0, 480))}`, { signal: AbortSignal.timeout(15000) });
+  const d = r.ok ? await r.json() : null;
+  const t = d?.responseData?.translatedText;
+  if (r.status === 429 || d?.quotaFinished || /MYMEMORY WARNING|USED ALL AVAILABLE/i.test(t || "")) { quotaTradJusqua = Date.now() + 3 * 3600000; return null; }
+  return Number(d?.responseStatus) === 200 && t && t.trim() !== texte.trim() ? t : null;
 }
 function appliquerTraductions(succes) {
-  if (!cleDeeplOk(cfg.cleDeepl)) return succes;
-  return succes.map((s) => (s.traduit !== false || !trads[s.nom] ? s
-    : { ...s, nomOriginal: s.nom, descOriginal: s.desc, nom: trads[s.nom], desc: s.desc ? trads[s.desc] || s.desc : s.desc, traduction: "auto" }));
+  if (!R.traduire) return succes;
+  return succes.map((s) => (s.traduit !== false || !s.desc || !trads[s.desc] ? s : { ...s, descOriginal: s.desc, desc: trads[s.desc], traduction: "auto" }));
 }
 const tradEnCours = new Set();
 async function traduireManquants(j, apres) {
-  if (!cleDeeplOk(cfg.cleDeepl) || tradEnCours.has(j.id)) return;
-  const manque = [...new Set(j.succes.filter((s) => s.traduit === false && !s.traduction).flatMap((s) => [s.nom, s.desc]).filter((t) => t && !trads[t]))];
+  if (!R.traduire || tradEnCours.has(j.id) || Date.now() < quotaTradJusqua) return;
+  const manque = [...new Set(j.succes.filter((s) => s.traduit === false && !s.traduction && s.desc && !trads[s.desc]).map((s) => s.desc))];
   if (!manque.length) return;
   tradEnCours.add(j.id);
+  let nouveaux = 0;
   try {
-    for (let i = 0; i < manque.length; i += 50) {
-      const lot = manque.slice(i, i + 50);
-      (await deepl(cfg.cleDeepl, "translate", { text: lot, source_lang: "EN", target_lang: "FR" })).translations.forEach((t, k) => (trads[lot[k]] = t.text));
+    for (const texte of manque) { // une à une, sans se presser : c'est un service gratuit
+      const t = await traduireTexte(texte);
+      if (Date.now() < quotaTradJusqua) break;
+      if (t) { trads[texte] = t; nouveaux++; }
     }
-    fs.writeFileSync(FICHIER_TRAD, JSON.stringify(trads));
-    j.succes = calculer(j);
-    apres();
-  } catch (e) { console.log("Traduction impossible pour l'instant :", e.message); } finally { tradEnCours.delete(j.id); }
+  } catch (e) { console.log("Traduction impossible pour l'instant :", e.message); }
+  tradEnCours.delete(j.id);
+  if (!nouveaux) return;
+  fs.writeFileSync(FICHIER_TRAD, JSON.stringify(trads));
+  j.succes = calculer(j);
+  apres();
 }
-ipcMain.handle("deepl-cle", async (_, cle) => {
-  cle = String(cle || "").trim();
-  if (!cle) { cfg.cleDeepl = ""; ecrireConfig({ cleDeepl: "" }); envoyer("reglages", reglagesPublics()); return { ok: true }; }
-  if (!cleDeeplOk(cle)) return { erreur: "Ce n'est pas une clé DeepL : elle ressemble à 1a2b3c4d-…-…:fx (36 caractères, plus « :fx » pour la version gratuite)." };
-  try {
-    const u = await deepl(cle, "usage");
-    cfg.cleDeepl = cle; ecrireConfig({ cleDeepl: cle });
-    envoyer("reglages", reglagesPublics());
-    if (jeu) traduireManquants(jeu, envoyerJeu);
-    return { ok: true, reste: (u.character_limit || 0) - (u.character_count || 0) };
-  } catch (e) { return { erreur: e.message.includes("fetch") || e.name === "TimeoutError" ? "DeepL ne répond pas : vérifie ta connexion." : e.message }; }
-});
 
 function envoyer(canal, donnee) {
   for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send(canal, donnee);
@@ -314,7 +307,6 @@ let nouvelleVersion = null;
 function reglagesPublics() {
   return {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
-    traduction: cleDeeplOk(cfg.cleDeepl), // seulement « oui ou non » : la clé DeepL ne quitte jamais le processus principal
     pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
@@ -930,6 +922,7 @@ ipcMain.on("analyser-biblio", async () => {
 ipcMain.on("reglages", (_, modif) => changerReglages(modif));
 function changerReglages(modif) {
   for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
+  if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
   ecrireConfig(R);
   if ("compagnon" in modif) R.compagnon ? demarrerCompagnon() : arreterCompagnon();
   placerOverlay();

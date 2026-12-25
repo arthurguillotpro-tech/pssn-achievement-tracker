@@ -2,7 +2,7 @@
   "0.9.6": [
     "Réglages repensés : un menu de sections (Apparence, Overlay, Notifications, Succès et guides, Raccourcis…), une seule section à la fois, et une recherche pour trouver un réglage en tapant un mot.",
     "Notifications : choisis leur durée, et quelles alertes de tes amis tu veux (trophées rares, même jeu que toi, jeux finis à 100 %, classement).",
-    "Succès seulement en anglais sur Steam : traduction automatique en français avec une clé DeepL gratuite (Réglages, Succès et guides). Le texte d'origine reste visible en un clic.",
+    "Succès seulement en anglais sur Steam : leur description est traduite automatiquement en français (service gratuit, sans compte ni carte), avec le texte anglais visible en un clic. À couper dans Réglages, Succès et guides.",
     "Succès cachés : même règle que Steam, ils restent floutés tant que la personne de la page ne les a pas débloqués. Plus d'avertissement sur les succès déjà obtenus.",
     "Rendu plus propre : plus de lueurs (dont le carré autour de l'anneau de progression), plus de liseré doré autour des jeux de la vitrine, plus de cadre autour des badges de rang dans la liste d'amis, badge anti-triche mieux centré.",
     "Bibliothèque : les chiffres se rangent en grille régulière à toutes les tailles de fenêtre."

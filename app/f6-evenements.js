@@ -55,18 +55,8 @@ document.addEventListener("click", async (e) => {
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
-  if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); rendre(); return $("cle-deepl")?.focus(); }
+  if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
-  if (t("[data-deepl-retirer]")) { etat.messageDeepl = null; return ipcRenderer.invoke("deepl-cle", ""); }
-  if (t("[data-deepl]")) {
-    const cle = $("cle-deepl")?.value.trim();
-    if (!cle) { etat.messageDeepl = { erreur: "Colle d'abord ta clé DeepL dans le champ." }; return rendre(); }
-    etat.messageDeepl = { attente: true }; rendre();
-    return ipcRenderer.invoke("deepl-cle", cle).then((r) => {
-      etat.messageDeepl = r.erreur ? { erreur: r.erreur } : { ok: `Il te reste ${nombre(r.reste)} caractères ce mois-ci.` };
-      rendre();
-    });
-  }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
   if ((el = t("[data-lien]"))) return ouvrirSoluce(el.dataset.lien);
   if ((el = t("[data-jeu]"))) { etat.choixJeu = Number(el.dataset.jeu); return rendre(); }
@@ -213,7 +203,7 @@ ipcRenderer.on("reglages", (_, r) => {
   if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont dans Réglages, À propos`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé
   // assistant à ouvrir ou à fermer, mise à jour prête : ça se voit sur toutes les pages
   if (avant.pret !== etat.reglages.pret || avant.majPrete !== etat.reglages.majPrete) return rendre();
-  if (etat.page === "reglages" && !["opacite", "cherche-reglage", "cle-deepl"].includes(document.activeElement?.id)) rendre(); // ne pas couper une saisie
+  if (etat.page === "reglages" && !["opacite", "cherche-reglage"].includes(document.activeElement?.id)) rendre(); // ne pas couper une saisie
 });
 ipcRenderer.on("reveler", () => { etat.revele = !etat.revele; rendre(); });
 ipcRenderer.on("page", (_, p) => { if (p === "profil") etat.profilId = null; etat.page = p; rendre(); });

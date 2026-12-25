@@ -41,17 +41,6 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
-  const deepl = (() => {
-    const msg = etat.messageDeepl;
-    if (r.traduction) return ligne("Traduction automatique", `Activée avec ta clé DeepL : les succès que Steam n'a qu'en anglais sont traduits, marqués « traduit automatiquement », et tu peux toujours voir le texte d'origine.${msg?.ok ? ` <span class="ok">${esc(msg.ok)}</span>` : ""}`,
-      `<button class="bouton second petit" data-deepl-retirer>${icone("fermer", 13)} Retirer la clé</button>`);
-    return `<div class="reglage colonne" id="reglage-traduction"><div class="lib"><b>Traduction automatique</b>
-      <small>Certains jeux n'ont leurs succès qu'en anglais sur Steam. Avec une clé DeepL gratuite (500 000 caractères par mois, largement assez), l'app les traduit en français.
-      Crée un compte « DeepL API Free » puis copie ta clé d'authentification ici. ${msg?.erreur ? `<span class="ko">${esc(msg.erreur)}</span>` : ""}</small></div>
-      <div class="val ligne-cle"><input id="cle-deepl" type="password" placeholder="Clé DeepL (se termine par :fx)" autocomplete="off" spellcheck="false">
-        <button class="bouton petit" data-deepl ${msg?.attente ? "disabled" : ""}>${msg?.attente ? "Vérification…" : "Activer"}</button>
-        <button class="bouton second petit" data-ouvrir="https://www.deepl.com/fr/pro-api">${icone("lien", 13)} Créer la clé</button></div></div>`;
-  })();
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
@@ -87,7 +76,7 @@ function pageReglages() {
     { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
       ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
       ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
-      deepl] },
+      ligne("Traduire les succès en anglais", "Certains jeux n'ont leurs succès qu'en anglais sur Steam. Leur description est alors traduite en français par un service gratuit (MyMemory, sans compte), marquée « traduit automatiquement », et le texte anglais reste visible en un clic. Les noms des succès ne sont pas traduits : ce sont souvent des jeux de mots.", bascule("traduire"))] },
     { id: "touches", nom: "Raccourcis", ic: "clavier", intro: "Les touches qui marchent partout, même en jeu. Clique sur « Changer » puis appuie sur la touche de ton choix.", lignes: [
       ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
@@ -105,7 +94,7 @@ function pageReglages() {
       r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
       ligne("Gemmes des paliers", "Une gemme par palier : bronze, argent, or, saphir, diamant.", ["bronze", "argent", "or", "saphir", "diamant"].map((p) => gemme(p)).join("")),
       ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", [0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")),
-      ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : DeepL, si tu l'actives.", "")] },
+      ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : MyMemory.", "")] },
   ].map((x) => ({ ...x, lignes: x.lignes.filter(Boolean) }));
   // recherche : toutes les lignes qui contiennent le texte, toutes sections confondues
   const q = norm(etat.chercheReglage || "");
