@@ -1,6 +1,15 @@
 {
   "0.9.7": [
-    "Traduction des succès en anglais sans clé ni compte : la description est traduite en français par un service gratuit, activé d'office (Réglages, Succès et guides pour le couper). Le texte anglais reste visible en un clic ; les noms des succès, souvent des jeux de mots, restent d'origine."
+    "Page Amis entièrement refaite : un podium pour les trois premiers (et ta place si tu n'y es pas, avec ce qu'il te manque pour passer devant), un classement triable par points, jeux à 100 % ou trophées rares, le statut en direct de chacun, et l'activité regroupée par jour avec un filtre « Rares ».",
+    "Présence sur l'app : tu vois quels amis ont l'app ouverte (petit logo à côté de leur nom), en plus de leur statut Steam. Se coupe dans Réglages, Compte et données.",
+    "« En ce moment » : qui joue à quoi, avec l'image du jeu.",
+    "Notifications d'amis : nouveau réglage « Tous leurs trophées », activé d'office (avant, seuls les rares, le même jeu que toi et les 100 % prévenaient). Plusieurs trophées d'un coup donnent une seule notification.",
+    "Choisir ses amis : recherche par pseudo, et les amis déjà choisis en premier.",
+    "Succès seulement en anglais : choix clair entre « Traduire » (service gratuit, sans compte ni carte) et « Garder l'original ». Les noms des succès, souvent des jeux de mots, restent toujours d'origine.",
+    "Plus léger : l'app ne redemande plus à Steam les jeux d'un ami dont le temps de jeu n'a pas bougé, ni les amis restés hors ligne ; la surveillance des amis fait bien moins de requêtes.",
+    "Plus rapide au lancement : la liste des succès de chaque jeu est gardée sur ton PC, le jeu en cours et les profils s'affichent sans attendre Steam.",
+    "Détection du jeu en cours plus légère pour le processeur.",
+    "Profil : la molette fait défiler la bande de tes amis."
   ],
   "0.9.6": [
     "Réglages repensés : un menu de sections (Apparence, Overlay, Notifications, Succès et guides, Raccourcis…), une seule section à la fois, et une recherche pour trouver un réglage en tapant un mot.",

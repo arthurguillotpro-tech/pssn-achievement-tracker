@@ -9,6 +9,7 @@ const { pointsDe, palierDe, totaux } = require("./trophees");
 const API = process.env.PSSN_API || "https://api.steampowered.com";
 const SURVEILLANCE_MS = 5 * 60000;
 
+const RANG_PALIER = { bronze: 0, argent: 1, or: 2, saphir: 3, diamant: 4 };
 module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, jeuEnCours = () => 0 }) {
   const FICHIER = path.join(dossier, "amis.json");
   let d = { membres: [], profils: {}, scores: {}, fil: [], vus: {}, triche: {} }; // triche : jeux d'amis que tu as signalés
@@ -28,7 +29,11 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       fs.appendFileSync(JOURNAL, `${new Date().toLocaleString("fr-FR")}  ${ligne}\n`);
     } catch {}
   };
-  const etat = () => ({ membres: d.membres, profils: d.profils, scores: d.scores, fil: d.fil, triche: d.triche, moi: { steamid: cfg.steamId, ...totauxMoi() } });
+  // présence en direct (en ligne, en jeu) : mise à jour chaque minute, pas gardée sur le disque
+  let presence = {};
+  let surApp = {}; // amis qui ont l'app ouverte en ce moment (voir presenceApp dans main.js)
+  const definirSurApp = (m) => { if (JSON.stringify(m) !== JSON.stringify(surApp)) { surApp = m; publier(); } };
+  const etat = () => ({ membres: d.membres, profils: d.profils, scores: d.scores, fil: d.fil, triche: d.triche, presence, surApp, moi: { steamid: cfg.steamId, ...totauxMoi() } });
   const publier = () => envoyer("amis", etat());
 
   async function profils(ids) {
@@ -130,6 +135,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     if (!neufs.length) return false;
     journal(`${nomDe(id)} : ${neufs.length} nouveau(x) succès sur ${jeu || nomJeu || appid}${premiereFois ? " (première vérification, 2 derniers jours)" : ""}`);
     const pct = await pourcentsDe(appid);
+    const ordinaires = []; // ni rares ni sur ton jeu : regroupés en une seule alerte s'il y en a plusieurs d'un coup
     for (const s of neufs) {
       const evt = { quand: s.unlocktime, steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, appid, jeu: jeu || nomJeu, id: s.apiname,
         succes: s.name || s.apiname, pct: pct[s.apiname] ?? null, palier: palierDe(pct[s.apiname]) };
@@ -137,9 +143,12 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       d.fil.unshift(evt);
       if (premiereFois) continue;
       if (d.scores[id] && !d.scores[id].erreur) d.scores[id].points += pointsDe(evt.pct);
-      // alerte : succès rare, ou ami sur le même jeu que toi (vous jouez ensemble)
+      // alerte : succès rare, ou ami sur le même jeu que toi (vous jouez ensemble) ; les autres sont regroupés
       if ((evt.pct != null && evt.pct < seuil()) || appid === jeuEnCours()) envoyer("ami-rare", { ...evt, ensemble: appid === jeuEnCours() });
+      else ordinaires.push(evt);
     }
+    if (ordinaires.length === 1) envoyer("ami-rare", ordinaires[0]);
+    else if (ordinaires.length > 1) envoyer("ami-rare", { ...ordinaires[0], groupe: ordinaires.length, palier: ordinaires.map((e) => e.palier).sort((x, y) => RANG_PALIER[y] - RANG_PALIER[x])[0] });
     // platine : l'ami vient de finir le jeu à 100 %
     if (!premiereFois && succes.length && succes.every((s) => s.achieved) && neufs.length)
       envoyer("ami-rare", { steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, appid, jeu: jeu || nomJeu, platine: true, total: succes.length, palier: "diamant" });
@@ -148,15 +157,23 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   }
 
   // Toutes les 5 minutes : les 5 jeux récents de chaque ami.
+  // Économie : un jeu dont le temps de jeu n'a pas bougé depuis la dernière vérification n'a pas pu donner de succès,
+  // et un ami resté hors ligne depuis notre dernier passage n'a rien pu débloquer : on ne redemande rien à Steam pour eux.
+  const tempsVu = {}, dernierPassage = {};
   async function surveiller() {
     for (const id of d.membres) {
+      const p = presence[id];
+      if (dernierPassage[id] && p && !p.statut && !p.jeu && p.vu && p.vu * 1000 < dernierPassage[id]) continue;
       try {
         const r = await get(`${API}/IPlayerService/GetRecentlyPlayedGames/v1/?key=${cfg.apiKey}&steamid=${id}&count=5`);
+        const vus = (tempsVu[id] ||= {});
         for (const g of r.response?.games || []) {
+          if (vus[g.appid] === g.playtime_forever) continue;
           // un jeu sans succès (logiciel, démo…) fait répondre 400 à Steam : on passe au jeu suivant au lieu d'abandonner l'ami
-          try { await verifierJeu(id, g.appid, g.name); }
-          catch (e) { if (!/400/.test(e.message)) journal(`${nomDe(id)} : ${g.name} illisible (${e.message})`); }
+          try { await verifierJeu(id, g.appid, g.name); vus[g.appid] = g.playtime_forever; }
+          catch (e) { if (/400/.test(e.message)) vus[g.appid] = g.playtime_forever; else journal(`${nomDe(id)} : ${g.name} illisible (${e.message})`); }
         }
+        dernierPassage[id] = Date.now();
       } catch (e) { journal(`${nomDe(id)} : vérification impossible (${e.message})`); } // profil privé ou Steam indisponible : on réessaiera
     }
     sauver();
@@ -171,13 +188,19 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     try {
       const r = await get(`${API}/ISteamUser/GetPlayerSummaries/v2/?key=${cfg.apiKey}&steamids=${d.membres.join(",")}`);
       let change = false;
-      const enJeu = (r.response?.players || []).filter((p) => p.gameid);
+      const joueurs = r.response?.players || [];
+      const p2 = Object.fromEntries(joueurs.map((p) => [p.steamid, { statut: p.personastate || 0, jeu: p.gameextrainfo || null, jeuId: Number(p.gameid) || null, vu: p.lastlogoff || null }]));
+      const presenceChangee = JSON.stringify(p2) !== JSON.stringify(presence);
+      presence = p2;
+      for (const p of joueurs) if (d.profils[p.steamid]) d.profils[p.steamid].avatar = p.avatarmedium || d.profils[p.steamid].avatar; // avatar changé sur Steam
+      const enJeu = joueurs.filter((p) => p.gameid);
       if (enJeu.length) journal(`en jeu : ${enJeu.map((p) => `${nomDe(p.steamid)} (${p.gameextrainfo || p.gameid})`).join(", ")}`);
       for (const p of enJeu) {
         try { change = (await verifierJeu(p.steamid, Number(p.gameid), p.gameextrainfo)) || change; }
         catch (e) { if (!/400/.test(e.message)) journal(`${nomDe(p.steamid)} : succès illisibles (${e.message})`); }
       }
-      if (change) { sauver(); publier(); }
+      if (change) sauver();
+      if (change || presenceChangee) publier();
     } catch {} finally { rapideEnCours = false; }
   }
 
@@ -237,5 +260,5 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     setInterval(surveillerEnJeu, Number(process.env.PSSN_AMIS_RAPIDE_MS) || 60000);
   }
 
-  return { etat, liste, profilComplet, profilEnCache, appliquer, basculerTriche, activite, definirMembres, analyser, surveiller, demarrer, publier };
+  return { etat, definirSurApp, liste, profilComplet, profilEnCache, appliquer, basculerTriche, activite, definirMembres, analyser, surveiller, demarrer, publier };
 };

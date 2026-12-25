@@ -189,8 +189,13 @@ function majBoutonsHist() {
 // ---------- en-tête qui tient toujours dans la fenêtre ----------
 // Si tout ne tient pas (taille, zoom, long nom de rang), on retire des détails un par un au lieu de déborder.
 const SERRAGES = ["serre-1", "serre-2", "serre-3"];
+let cleBarre = "";
 function ajusterBarre() {
   const b = document.querySelector(".barre");
+  // on ne remesure que si quelque chose a pu changer la largeur de l'en-tête (mesurer force le navigateur à recalculer la page)
+  const cle = `${innerWidth}|${$("rang").textContent}|${document.body.className}|${$("touche-f6").textContent}`;
+  if (cle === cleBarre) return;
+  cleBarre = cle;
   b.classList.remove(...SERRAGES);
   for (const n of SERRAGES) { if (b.scrollWidth <= b.clientWidth + 1) break; b.classList.add(n); }
 }

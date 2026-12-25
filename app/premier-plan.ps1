@@ -1,4 +1,4 @@
-# Écrit une ligne "pid|chemin de l'exe|jeu Steam en cours|état d'affichage" dès que l'un d'eux change.
+﻿# Écrit une ligne "pid|chemin de l'exe|jeu Steam en cours|état d'affichage" dès que l'un d'eux change.
 # Lancé une seule fois par main.js : remplace les requêtes au registre toutes les 3 secondes.
 # État d'affichage : 3 = un jeu Direct3D tourne en plein écran exclusif (rien ne peut s'afficher par-dessus).
 Add-Type @"
@@ -26,11 +26,11 @@ public class PremierPlan {
   }
 }
 "@
-$cle = "HKCU:\Software\Valve\Steam"
+$cle = "HKEY_CURRENT_USER\Software\Valve\Steam"
 $dernier = ""
 while ($true) {
   $appid = 0
-  try { $appid = (Get-ItemProperty -Path $cle -Name RunningAppID -ErrorAction Stop).RunningAppID } catch {}
+  try { $appid = [int]([Microsoft.Win32.Registry]::GetValue($cle, "RunningAppID", 0)) } catch {} # appel .NET direct : bien plus léger que Get-ItemProperty, 4 fois par seconde
   $morceaux = [PremierPlan]::Actuel().Split("|")
   $ligne = $morceaux[0] + "|" + $morceaux[1] + "|" + $appid + "|" + $morceaux[2]
   if ($ligne -ne $dernier) { [Console]::Out.WriteLine($ligne); [Console]::Out.Flush(); $dernier = $ligne }

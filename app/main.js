@@ -36,7 +36,7 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -46,8 +46,9 @@ const R = {
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
   dureeNotifs: cfg.dureeNotifs ?? "normal", // court · normal · long
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
+  visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
-  alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
+  alerteTous: cfg.alerteTous ?? true, alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
 };
 const PORT_COMPAGNON = 7777;
 const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
@@ -101,13 +102,30 @@ async function statsJoueur(id, steamid = cfg.steamId) {
 
 // La liste des succès d'un jeu change rarement : gardée 30 min en mémoire.
 const cacheDefs = new Map();
-async function defsJeu(id, langue = "french") {
-  const k = `${id}:${langue}`, c = cacheDefs.get(k);
-  if (c && Date.now() - c.t < DUREE_CACHE_MS) return c.defs;
+// Liste des succès d'un jeu : en mémoire 30 min, et sur le disque (donnees/cache) pour que le prochain lancement
+// n'attende pas Steam. Une copie de plus d'un jour sert tout de suite et se rafraîchit en fond ; au-delà de 7 jours, on attend Steam.
+const DOSSIER_CACHE = path.join(DONNEES, "cache");
+async function telechargerDefs(id, langue, k, fichier) {
   const g = await get(`${API}/IPlayerService/GetGameAchievements/v1/?appid=${id}&language=${langue}`);
   const defs = g.response?.achievements || [];
   cacheDefs.set(k, { defs, t: Date.now() });
+  try { fs.mkdirSync(DOSSIER_CACHE, { recursive: true }); fs.writeFileSync(fichier, JSON.stringify(defs)); } catch {}
   return defs;
+}
+async function defsJeu(id, langue = "french") {
+  const k = `${id}:${langue}`, c = cacheDefs.get(k);
+  if (c && Date.now() - c.t < DUREE_CACHE_MS) return c.defs;
+  const fichier = path.join(DOSSIER_CACHE, `defs-${Number(id)}-${langue.replace(/\W/g, "")}.json`);
+  try {
+    const age = Date.now() - fs.statSync(fichier).mtimeMs;
+    if (age < 7 * 86400000) {
+      const defs = JSON.parse(fs.readFileSync(fichier, "utf8"));
+      cacheDefs.set(k, { defs, t: Date.now() });
+      if (age > 86400000) telechargerDefs(id, langue, k, fichier).catch(() => {});
+      return defs;
+    }
+  } catch {} // pas encore en cache
+  return telechargerDefs(id, langue, k, fichier);
 }
 
 // aides.json peut désigner un succès par son nom anglais (« en:Elden Lord »), celui des guides de trophées :
@@ -579,6 +597,7 @@ function rangerAncienDossier() {
 
 let quitte = false;
 function quitter(relancer = false) {
+  if (!relancer && !quitte) { quitte = true; return signalerPresence(true).finally(() => quitter(false)); } // dire « app fermée » (1,5 s au plus)
   quitte = true;
   powershell?.kill();
   tray?.destroy();
@@ -922,6 +941,7 @@ ipcMain.on("analyser-biblio", async () => {
 ipcMain.on("reglages", (_, modif) => changerReglages(modif));
 function changerReglages(modif) {
   for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
+  if ("visibleApp" in modif && !R.visibleApp) signalerPresence(true); // disparaît tout de suite chez tes amis
   if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
   ecrireConfig(R);
   if ("compagnon" in modif) R.compagnon ? demarrerCompagnon() : arreterCompagnon();
@@ -945,6 +965,9 @@ function demarrerSuivi() {
   setTimeout(() => ipcMain.emit("profil", {}, cfg.steamId), 15000); // prépare ton profil (caches Steam) en arrière-plan
   setTimeout(majAuto, Number(process.env.PSSN_MAJ_AUTO_MS) || 3 * 60000); // première mise à jour 3 min après le lancement
   setInterval(majAuto, 30 * 60000);
+  // présence sur l'app : un signal tout de suite puis toutes les 10 min (ou au changement de jeu), lecture chaque minute
+  signalerPresence(); lirePresenceApp();
+  setInterval(() => { signalerPresence(); lirePresenceApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
 }
 
 // ---------- Assistant de premier lancement ----------
@@ -1031,12 +1054,50 @@ function installerMaj() {
 ipcMain.on("maj-installer", installerMaj);
 ipcMain.on("maj-verifier", () => verifierMaj?.());
 
+// ---------- présence sur l'app ----------
+// Chaque app signale toutes les 10 minutes (et quand le jeu change) qu'elle est ouverte, sur un canal public du service
+// gratuit ntfy.sh, et lit chaque minute qui d'autre l'a ouverte. Envoyé : SteamID, version de l'app, jeu en cours,
+// déjà visibles sur un profil Steam public. Réglages > Compte et données pour ne plus être visible.
+const CANAL_PRESENCE = process.env.PSSN_PRESENCE || "https://ntfy.sh/pssn-passione-presence-7f3a9c2e41";
+const FRAIS_MS = 22 * 60000; // au-delà, l'app est considérée fermée
+let dernierSignal = { t: 0, jeu: undefined };
+async function signalerPresence(ferme = false) {
+  if (!pret() || (!R.visibleApp && !ferme)) return;
+  const jeuNom = jeu?.nom || null;
+  if (!ferme && jeuNom === dernierSignal.jeu && Date.now() - dernierSignal.t < 10 * 60000) return;
+  dernierSignal = { t: Date.now(), jeu: jeuNom };
+  try {
+    await fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(ferme ? 1500 : 10000), headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: ferme ? null : jeuNom, f: ferme || undefined }) });
+  } catch {} // pas grave : on réessaiera au prochain signal
+}
+async function lirePresenceApp() {
+  if (!amis || !pret()) return;
+  try {
+    const r = await fetch(`${CANAL_PRESENCE}/json?poll=1&since=25m`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return;
+    const vus = {}, membres = new Set(amis.etat().membres);
+    for (const l of (await r.text()).split("\n")) {
+      try {
+        const m = JSON.parse(l); if (m.event !== "message") continue;
+        const x = JSON.parse(m.message);
+        if (!/^\d{17}$/.test(x.s) || !membres.has(x.s) || x.s === cfg.steamId) continue; // seulement tes amis suivis
+        const t = (m.time || 0) * 1000;
+        if (!vus[x.s] || t > vus[x.s].t) vus[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null };
+      } catch {}
+    }
+    amis.definirSurApp(Object.fromEntries(Object.entries(vus).filter(([, v]) => !v.ferme && Date.now() - v.t < FRAIS_MS).map(([k, v]) => [k, { depuis: v.t, version: v.version, jeu: v.jeu }])));
+  } catch {}
+}
+
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
 function alerteVoulue(canal, e) {
   if (canal === "depasse") return R.alerteClassement;
   if (canal !== "ami-rare") return true;
   if (e.platine) return R.alertePlatine;
-  return (R.alerteRares && e.pct != null && e.pct < R.seuil) || (R.alerteEnsemble && e.ensemble);
+  const rare = e.pct != null && e.pct < R.seuil && !e.groupe;
+  if (rare || e.ensemble) return (R.alerteRares && rare) || (R.alerteEnsemble && e.ensemble);
+  return R.alerteTous; // trophée ordinaire (ou plusieurs d'un coup)
 }
 ipcMain.on("dossier-donnees", () => shell.openPath(BASE));
 

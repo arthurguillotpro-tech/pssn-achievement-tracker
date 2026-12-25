@@ -26,7 +26,7 @@ const correspond = (txt) => !etat.recherche || txt.toLowerCase().includes(etat.r
 // Succès caché flouté : même règle que Steam. Il reste secret tant que la personne de la page ne l'a pas débloqué ;
 // un succès qu'elle a eu (toi ou ton ami) s'affiche normalement. Cliquer un succès flouté demande confirmation.
 const estFlou = (s) => s.cache && !s.fait && !etat.revele && !etat.reveles.has(s.id);
-const nb = (n, mot) => `${n.toLocaleString("fr-FR")} ${mot}${n > 1 ? "s" : ""}`;
+const nb = (n, mot, pluriel) => `${n.toLocaleString("fr-FR")} ${n > 1 ? pluriel || mot + "s" : mot}`;
 const dateFr = (ts) => new Date(ts * 1000).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const FILTRES_SUCCES = {

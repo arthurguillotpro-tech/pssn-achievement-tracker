@@ -54,6 +54,8 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
+  if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
+  if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
@@ -85,6 +87,7 @@ document.addEventListener("click", async (e) => {
     if (etat.themesOuverts) document.querySelector(".theme.actif")?.scrollIntoView({ inline: "center", block: "nearest" });
     return;
   }
+  if ((el = t("[data-bascule-valeur]"))) { sauver(el.dataset.basculeValeur, el.dataset.valeur === "1"); return rendre(); } // choix oui / non en deux boutons
   if ((el = t("[data-bascule]"))) {
     const cle = el.dataset.bascule, val = cle === "compagnon" ? etat.reglages[cle] !== true : etat.reglages[cle] === false;
     if (cle === "auDemarrage") { etat.reglages.auDemarrage = val; ipcRenderer.send("demarrage", val); } else sauver(cle, val);
@@ -103,9 +106,9 @@ document.addEventListener("click", async (e) => {
 });
 let minuteurRecherche;
 document.addEventListener("input", (e) => {
-  if (e.target.id === "cherche-reglage") { // garde le curseur dans le champ pendant le nouveau rendu
-    etat.chercheReglage = e.target.value; const pos = e.target.selectionStart; rendre();
-    const c = $("cherche-reglage"); if (c) { c.focus(); c.setSelectionRange(pos, pos); } return;
+  if (e.target.id === "cherche-reglage" || e.target.id === "cherche-ami") { // garde le curseur dans le champ pendant le nouveau rendu
+    const id = e.target.id; etat[id === "cherche-ami" ? "chercheAmi" : "chercheReglage"] = e.target.value; const pos = e.target.selectionStart; rendre();
+    const c = $(id); if (c) { c.focus(); c.setSelectionRange(pos, pos); } return;
   }
   if (e.target.id === "recherche") {
     etat.recherche = e.target.value;
@@ -242,3 +245,10 @@ appliquerZoom();
 $("marque").innerHTML = `${LOGO}<span class="large">PSSN <span>Achievement Tracker</span></span>`;
 rendre();
 ipcRenderer.send("details-pret");
+
+// Bandes qui défilent de côté (amis du Profil) : la molette les fait défiler, sans avoir besoin de Maj ou d'un pavé tactile.
+document.addEventListener("wheel", (e) => {
+  const b = e.target.closest?.(".bande-profils");
+  if (!b || Math.abs(e.deltaX) > Math.abs(e.deltaY) || b.scrollWidth <= b.clientWidth) return;
+  e.preventDefault(); b.scrollLeft += e.deltaY;
+}, { passive: false });

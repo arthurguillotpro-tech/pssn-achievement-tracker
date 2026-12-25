@@ -148,8 +148,8 @@ function contenu(n) {
     const p = PALIERS[n.palier] || PALIERS.bronze;
     return { couleur: p.couleur, son: "ami", duree: 7000, html: `
       <div class="corps">${n.avatar ? `<img class="avatar" src="${esc(n.avatar)}">` : ""}
-        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">a eu un trophée ${p.article}</span></div>
-          <div class="titre large">${esc(n.succes)}</div><small>${n.ensemble ? "Sur ta partie en ce moment" : esc(n.jeu)}${n.pct != null ? ` · ${esc(pctTxt(n.pct))} des joueurs` : ""}</small></div></div>` };
+        <div style="min-width:0"><div class="quoi">${icone("amis", 13)} <span class="pseudo">${esc(n.nom)}</span><span style="flex:none">${n.groupe ? `a eu ${n.groupe} trophées` : `a eu un trophée ${p.article}`}</span></div>
+          <div class="titre large">${n.groupe ? esc(n.jeu) : esc(n.succes)}</div><small>${n.groupe ? `Dont ${esc(n.succes)}` : n.ensemble ? "Sur ta partie en ce moment" : esc(n.jeu)}${n.pct != null && !n.groupe ? ` · ${esc(pctTxt(n.pct))} des joueurs` : ""}</small></div>${gemme(n.palier)}</div>` };
   }
   if (n.type === "depasse") {
     const moi = n.sens === "moi";

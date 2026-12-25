@@ -249,9 +249,6 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .joueur:hover { background: rgba(255, 255, 255, .035); }
 .joueur.moi { background: linear-gradient(90deg, color-mix(in srgb, var(--bleu) 18%, transparent), transparent 80%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bleu) 30%, transparent); }
 .joueur .place { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--texte-doux); background: rgba(255, 255, 255, .05); flex: none; }
-.joueur:nth-child(2) .place { color: #2a1d00; background: linear-gradient(180deg, #ffe08a, #e0a82e); }
-.joueur:nth-child(3) .place { color: #1d232b; background: linear-gradient(180deg, #eef3f8, #aab6c3); }
-.joueur:nth-child(4) .place { color: #2b1405; background: linear-gradient(180deg, #f0b07a, #b86b33); }
 .joueur > img, .evenement > img { width: 40px; height: 40px; border-radius: 13px; background: var(--marine); flex: none; }
 .qui { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .qui small, .evenement small { color: var(--texte-doux); font-size: 12px; }
@@ -447,3 +444,91 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 .alerte-spoil { color: #ffa45c; display: flex; align-items: center; gap: 6px; }
 
 .joueur small .badge-rang { margin-right: 5px; }
+
+/* ================= Amis Passione ================= */
+/* podium : trois cartes, la 1re au centre et plus haute, l'avatar du joueur en ambiance floue derrière (comme les profils) */
+.podium { flex: none; display: grid; grid-template-columns: 1fr 1.15fr 1fr; grid-template-areas: "p2 p1 p3"; align-items: end; gap: var(--gouttiere); }
+.podium:has(.podium-moi) { grid-template-columns: 1fr 1.15fr 1fr minmax(200px, .9fr); grid-template-areas: "p2 p1 p3 moi"; }
+.podium-carte { grid-area: p1; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+                padding: 18px 14px 14px; border: 0; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.podium-carte::before { content: ""; position: absolute; inset: -30%; z-index: -1; background: var(--avatar) center / cover; filter: blur(34px) saturate(1.2); opacity: .28; }
+.podium-carte:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bleu) 45%, var(--bord)); }
+.podium-carte.p2 { grid-area: p2; } .podium-carte.p3 { grid-area: p3; }
+.podium-carte.p1 { padding-top: 24px; }
+.podium-carte.moi { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bleu) 60%, transparent); }
+.podium-gemme { position: absolute; top: 10px; left: 12px; }
+.podium-nom { max-width: 100%; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.podium-carte.p1 .podium-nom { font-size: 17px; }
+.podium-rang { display: inline-flex; align-items: center; gap: 5px; color: var(--texte-doux); font-size: 12px; }
+.podium-valeur { font-size: 22px; font-weight: 700; font-stretch: 115%; margin-top: 2px; }
+.podium-carte.p1 .podium-valeur { font-size: 27px; }
+.podium-ecart { color: var(--texte-pale); font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium-moi { grid-area: moi; align-self: stretch; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r-panneau);
+              background: color-mix(in srgb, var(--bleu) 12%, var(--panneau)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bleu) 35%, transparent); }
+.podium-moi > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.podium-moi small { color: var(--texte-doux); font-size: 12.5px; line-height: 1.45; }
+.place-moi { font-size: 38px; font-weight: 800; font-stretch: 120%; color: var(--bleu); line-height: 1; }
+.place-moi sup { font-size: 15px; margin-left: 1px; }
+
+/* avatar avec la pastille de présence (en ligne, en jeu) */
+.avatar-ami { position: relative; flex: none; width: var(--t); height: var(--t); }
+.avatar-ami img { width: 100%; height: 100%; border-radius: 30%; background: var(--marine); display: block; object-fit: cover; }
+.avatar-ami .pastille { position: absolute; right: -2px; bottom: -2px; width: max(10px, calc(var(--t) * .24)); height: max(10px, calc(var(--t) * .24)); border-radius: 50%; box-shadow: 0 0 0 2.5px var(--ardoise); }
+.pastille.jeu { background: #4ade80; } .pastille.ligne { background: #60a5fa; }
+
+/* corps : classement à gauche, en ce moment + activité à droite */
+.amis-corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: var(--gouttiere); padding-bottom: var(--gouttiere); }
+.panneau-amis { min-height: 0; display: flex; flex-direction: column; padding: 12px; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.tete-panneau { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 2px 4px 8px; }
+.tete-panneau .section { margin: 0; }
+.onglets-tri { display: flex; gap: 2px; }
+.onglets-tri .filtre { padding: 6px 11px; font-size: 12.5px; }
+.liste-classement, .fil-activite { flex: 1; min-height: 0; overflow-y: auto; }
+.joueur .barre-score { flex: 0 1 120px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.joueur .barre-score i { display: block; height: 100%; border-radius: 3px; background: var(--degrade); }
+.joueur .pts { min-width: 92px; text-align: right; font-weight: 700; }
+.joueur.sans-score { opacity: .6; }
+.joueur .qui { flex: 1; min-width: 0; }
+.joueur .qui b, .joueur .qui small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statut { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .statut.en-jeu { color: #4ade80; } .statut.en-ligne { color: #60a5fa; }
+.statut.en-jeu::before { content: "En jeu : "; font-weight: 500; color: var(--texte-doux); }
+
+/* en ce moment : qui joue à quoi, avec l'image du jeu */
+.en-ce-moment { flex: none; margin-bottom: 10px; }
+.en-ce-moment .section { margin: 2px 4px 8px; }
+.joue-bande { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.joue { position: relative; overflow: hidden; height: 74px; border: 0; padding: 0; border-radius: 14px; background: var(--marine); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.joue-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.joue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(var(--fond-rgb), .92), rgba(var(--fond-rgb), .1)); }
+.joue-qui { position: absolute; left: 10px; right: 10px; bottom: 9px; z-index: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.joue-qui > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.joue-qui b, .joue-qui small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.joue-qui small { color: var(--texte-doux); font-size: 11.5px; }
+.joue:hover .joue-art { opacity: .75; }
+
+/* activité regroupée par jour */
+.fil-activite .jour { position: sticky; top: 0; z-index: 1; margin: 6px 0 2px; padding: 6px 8px; font-size: 12px; font-weight: 600; color: var(--texte-doux);
+                      background: color-mix(in srgb, var(--ardoise) 92%, transparent); border-radius: 8px; }
+.fil-activite .jour::first-letter { text-transform: uppercase; }
+.texte-evenement { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.texte-evenement .ligne1 { display: flex; justify-content: space-between; gap: 8px; }
+.texte-evenement .ligne1 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.texte-evenement time { flex: none; color: var(--texte-pale); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.succes-evenement { font-weight: 600; overflow-wrap: anywhere; }
+.texte-evenement small { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--texte-doux); font-size: 12px; }
+.texte-evenement small .gemme img { width: 16px; height: 16px; }
+.evenement .icone-succes .gemme img { width: 32px; height: 32px; }
+
+/* fenêtre étroite : podium plus compact, ta place passe sous le podium */
+@media (max-width: 1150px) {
+  .podium:has(.podium-moi) { grid-template-columns: 1fr 1.15fr 1fr; grid-template-areas: "p2 p1 p3" "moi moi moi"; }
+  .podium-moi { padding: 10px 16px; } .place-moi { font-size: 28px; }
+  .podium-carte { padding: 12px 10px 10px; } .podium-carte.p1 { padding-top: 14px; }
+  .joueur .barre-score { display: none; }
+}
+.sur-app { width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; border-radius: 4px; }
+.statut.sur-l-app { color: #b794ff; }
+/* classement : les trois premières places prennent la couleur de leur gemme du podium, sans pastille dorée */
+.joueur .place.p1 { color: #ffd24a; } .joueur .place.p2 { color: #c9d3de; } .joueur .place.p3 { color: #e8955a; }
+.podium-carte { padding: 14px 14px 12px; } .podium-carte.p1 { padding-top: 18px; }
+.podium { max-width: 1400px; }

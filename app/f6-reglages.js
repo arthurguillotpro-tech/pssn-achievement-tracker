@@ -69,14 +69,16 @@ function pageReglages() {
       ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
       ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son")),
       `<h3 class="sous-titre">Alertes de tes amis Passione</h3>`,
-      ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont.`, bascule("alerteRares")),
+      ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
+      ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont (même si « Tous leurs trophées » est coupé).`, bascule("alerteRares")),
       ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
       ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
       ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement"))] },
     { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
       ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
       ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
-      ligne("Traduire les succès en anglais", "Certains jeux n'ont leurs succès qu'en anglais sur Steam. Leur description est alors traduite en français par un service gratuit (MyMemory, sans compte), marquée « traduit automatiquement », et le texte anglais reste visible en un clic. Les noms des succès ne sont pas traduits : ce sont souvent des jeux de mots.", bascule("traduire"))] },
+      ligne("Succès seulement en anglais", "Certains jeux n'ont leurs succès qu'en anglais sur Steam. Traduire : la description passe en français (service gratuit MyMemory, sans compte), marquée « traduite automatiquement », avec le texte anglais en un clic. Garder l'original : tout reste en anglais, comme sur Steam. Les noms des succès ne sont jamais traduits : ce sont souvent des jeux de mots.",
+        `<div class="choix"><button data-bascule-valeur="traduire" data-valeur="1" class="${r.traduire !== false ? "actif" : ""}">Traduire</button><button data-bascule-valeur="traduire" data-valeur="0" class="${r.traduire === false ? "actif" : ""}">Garder l'original</button></div>`)] },
     { id: "touches", nom: "Raccourcis", ic: "clavier", intro: "Les touches qui marchent partout, même en jeu. Clique sur « Changer » puis appuie sur la touche de ton choix.", lignes: [
       ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
@@ -88,6 +90,7 @@ function pageReglages() {
     { id: "compte", nom: "Compte et données", ic: "dossier", intro: "Ton compte Steam et l'endroit où l'app range ses données.", lignes: [
       ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
       ligne("Clé API Steam", "Stockée sur ton PC uniquement (config.json). Ne partage jamais ce fichier.", r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`),
+      ligne("Visible sur l'app", "Tes amis Passione voient que tu as l'app ouverte, et à quel jeu tu joues. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app et le jeu en cours sont envoyés, déjà visibles sur ton profil Steam.", bascule("visibleApp")),
       ligne("Mes données", "Scores, amis, épingles, traductions… tout est rangé dans ce dossier.", `<button class="bouton second petit" data-dossier-donnees>${icone("dossier", 13)} Ouvrir le dossier</button>`),
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
     { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [
