@@ -58,7 +58,7 @@
             color: color-mix(in srgb, var(--pc) 70%, #fff); background: color-mix(in srgb, var(--pc) 20%, rgba(0, 0, 0, .35)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 35%, transparent); }
   .s.entre { animation: ligne-entre 320ms calc(var(--k, 0) * 45ms) var(--ease-out) both; }
   @keyframes ligne-entre { from { opacity: 0; transform: translateY(5px); } }
-  .hud.arrive { animation: hud-arrive 360ms var(--ease-out) both; }
+  .web .hud.arrive { animation: hud-arrive 360ms var(--ease-out) both; }
   @keyframes hud-arrive { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
   .s .compteur { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 10.5px; color: var(--texte-doux); }
   .s .compteur .jauge { flex: 1; max-width: 120px; height: 3px; }
@@ -67,7 +67,12 @@
   .flou b, .flou small, .flou img { filter: blur(5px); }
   /* pied : la série et ce qu'il reste à chasser, sous un filet (les raccourcis se règlent dans F6, pas besoin de les rappeler ici) */
   .pied { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .07); color: var(--texte-pale); font-size: 10.5px; text-shadow: none; display: flex; flex-wrap: wrap; gap: 5px 12px; }
-  body.seul-toast #hud { display: none; } /* overlay masqué ou hors jeu : la notification seule */
+  /* L'overlay arrive de son bord de l'écran et y repart : retour au jeu, Alt+Tab, F9, début et fin de partie. Un aller-retour rapide reprend là où il en était. */
+  #hud { transition: opacity 240ms var(--ease-out), transform 280ms var(--ease-out); }
+  body.seul-toast #hud { display: none; opacity: 0; transform: translateX(calc(var(--bord-ecran, 1) * 22px)); transition: opacity 150ms ease, transform 170ms var(--ease-in-out), display 170ms allow-discrete; }
+  @starting-style { body:not(.seul-toast) #hud { opacity: 0; transform: translateX(calc(var(--bord-ecran, 1) * 22px)); } }
+  body.peu-anim.seul-toast #hud, body.obs.seul-toast #hud { transform: none; } body.obs.seul-toast #hud { transition: none; }
+  @media (prefers-reduced-motion: reduce) { body.seul-toast #hud { transform: none; } }
   .pied span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .vide { color: var(--texte-doux); display: flex; align-items: center; gap: 9px; }
   .vide::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--bleu); box-shadow: 0 0 8px var(--bleu); animation: attente 1.6s var(--ease-in-out) infinite alternate; flex: none; }
@@ -106,8 +111,8 @@
   body.peu-anim .toast.joue::after, body.peu-anim .etincelles { display: none; }
   body.peu-anim .toast.joue, body.peu-anim .toast.sort { animation-name: fondu; animation-duration: 200ms; }
   body.peu-anim .toast.sort { animation-direction: reverse; }
-  body.peu-anim .s.entre, body.peu-anim .hud.arrive, body.peu-anim .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; }
-  @media (prefers-reduced-motion: reduce) { .s.entre, .hud.arrive, .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; } .vide::before { animation: none; } }
+  body.peu-anim .s.entre, body.peu-anim.web .hud.arrive, body.peu-anim .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; }
+  @media (prefers-reduced-motion: reduce) { .s.entre, .web .hud.arrive, .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; } .vide::before { animation: none; } }
   @keyframes fondu { from { opacity: 0; } }
   .toast .icone-succes { width: 60px; height: 60px; }
   .toast.joue .badge-rang { animation: apparait 520ms 120ms cubic-bezier(.2, 1.3, .4, 1) both; } /* nouveau rang : le badge arrive d'un coup sec */
@@ -302,12 +307,14 @@ const notifier = (n) => { file.push(n); if (!enCours) suivant(); else { const a 
 
 ipcRenderer.on("jeu", (_, j) => {
   jeu = j;
+  if (!j && !document.body.classList.contains("web")) return; // fin de partie : l'overlay s'efface avec son contenu, sans repasser par « En attente d'un jeu »
   if (j) {
     reglages = j.reglages;
     document.body.classList.toggle("peu-anim", j.reglages.animations === "reduit");
     seuil = j.reglages.seuil;
     document.documentElement.style.setProperty("--opa", j.reglages.opacite);
     document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
+    document.body.style.setProperty("--bord-ecran", j.reglages.position.endsWith("gauche") ? -1 : 1);
     appliquerTheme(j.reglages.palette || "auto", j.couleurs); // Auto : couleurs du logo du jeu
     if (!document.body.classList.contains("web")) document.body.style.zoom = { compact: 0.85, normal: 1, grand: 1.18 }[j.reglages.taille] || 1;
   }

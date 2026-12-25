@@ -20,7 +20,7 @@ function pageBilan() {
   const parDefaut = new Date().getMonth() === 0 && (compte.get(actuelle) || 0) < 10 && compte.has(actuelle - 1) ? actuelle - 1 : actuelle;
   const an = annees.includes(etat.anneeBilan) || etat.anneeBilan === actuelle ? etat.anneeBilan : parDefaut;
   const cetteAnnee = an === actuelle ? "cette année" : `en ${an}`;
-  const choixAn = annees.length > 1 ? `<div class="choix">${[...new Set([actuelle, ...annees])].sort((x, y) => y - x).slice(0, 6).map((a) => `<button data-annee-bilan="${a}" class="${a === an ? "actif" : ""}">${a}</button>`).join("")}</div>` : "";
+  const choixAn = annees.length > 1 ? menu("annee", `${icone("calendrier", 14)}<span>${an}</span>`, [...new Set([actuelle, ...annees])].sort((x, y) => y - x).slice(0, 6).map((a) => choixMenu(`data-annee-bilan="${a}"`, a, { actif: a === an, aide: `${nombre(compte.get(a) || 0)} succès` })).join(""), { titre: "Choisir l'année" }) : "";
   if (!aDesPoints()) return `<div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Va dans Bibliothèque et clique sur « Mettre à jour » : le bilan se calcule à partir de tes dates de déblocage.</p></div></div>`;
   const debut = new Date(an, 0, 1) / 1000, fin = new Date(an + 1, 0, 1) / 1000;
   const jeux = etat.biblio.jeux.filter((g) => !g.suspect);
@@ -44,10 +44,10 @@ function pageBilan() {
   const jeuAn = parJeu[0].g;
   // de quoi dessiner la carte à partager (bouton Partager)
   etat.carteBilan = { an, succes: annee.length, points, jours: jours.size, finis: finisAnnee.length, jeuAn: jeuAn.nom, nJeuAn: parJeu[0].n, type, rare: plusRare ? { nom: plusRare[2], pct: plusRare[1], jeu: plusRare[3].nom } : null, paliers };
-  const partage = `<div class="boutons">${etat.reglages.discordOk ? `<button class="bouton" data-partager-bilan="discord">${icone("message", 14)} Publier sur Discord</button>` : ""}
-    <button class="bouton second" data-partager-bilan="copier" title="Copie une image de ton bilan, à coller où tu veux">${icone("image", 14)} Copier l'image</button></div>`;
+  const partage = menu("partage", `${icone("partager", 14)}<span>Partager</span>`, choixMenu('data-partager-bilan="copier"', "Copier l'image", { avant: icone("image", 15), aide: "À coller où tu veux" })
+    + (etat.reglages.discordOk ? choixMenu('data-partager-bilan="discord"', "Publier sur Discord", { avant: icone("message", 15), aide: "Dans le salon relié" }) : ""), { titre: "Partager ton bilan" });
   return `<div class="bilan">
-    <div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Calculé à partir de tes dates de déblocage Steam. Les jeux suspects ne comptent pas.</p></div><div class="entete-actions">${choixAn}${partage}</div></div>
+    <div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Calculé à partir de tes dates de déblocage Steam.</p></div><div class="entete-actions">${choixAn}${partage}</div></div>
     <div class="stats">
       <div class="or"><b class="chiffres">${nombre(annee.length)}</b><span>succès débloqués</span></div>
       <div><b class="chiffres">${nombre(points)}</b><span>points gagnés</span></div>

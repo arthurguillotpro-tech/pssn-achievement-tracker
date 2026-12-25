@@ -22,17 +22,15 @@ function pageReglages() {
   };
   const theme = (() => {
     const actuel = THEMES.find((t) => t[0] === (r.palette || "auto")) || THEMES[0];
-    const carte = ([id, nom, a, b, fond]) => `
-      <button class="theme ${actuel[0] === id ? "actif" : ""} ${id === "auto" ? "auto" : ""}" data-reglage="palette" data-valeur="${id}" style="--a:${a};--b:${b};--f:${fond}">
-        <span class="apercu"><i></i></span><span class="nom">${nom}</span></button>`;
-    return `<div class="reglage">
-      <div class="lib"><b>Couleurs</b><small>${actuel[0] === "auto"
-        ? "Auto : l'overlay et cette fenêtre prennent les couleurs du logo du jeu en cours."
-        : `Thème ${actuel[1]}, le même pour tous les jeux.`}</small></div>
-      <div class="val"><button class="bouton second" data-themes>${etat.themesOuverts ? `${icone("fermer", 14)} Fermer`
-        : `<span class="pastille-theme" style="background:linear-gradient(135deg,${actuel[2]},${actuel[3]})"></span>${actuel[1]} ${icone("fleche", 14)}`}</button></div></div>
-      ${etat.themesOuverts ? `<div class="bande-themes" id="bande-themes">${THEMES.map(carte).join("")}</div>` : ""}`;
+    const couleur = ([id, , a, b, fond]) => `<span class="echantillon ${id === "auto" ? "du-jeu" : ""}" style="--a:${a};--b:${b};--f:${fond}"></span>`;
+    return ligne("Couleurs", actuel[0] === "auto" ? "Auto : l'overlay et cette fenêtre prennent les couleurs du logo du jeu en cours." : `Thème ${actuel[1]}, le même pour tous les jeux.`,
+      menu("couleurs", `${couleur(actuel)}<span>${actuel[1]}</span>`, `<p class="menu-aide">Passe la souris sur une couleur pour l'essayer.</p><div class="menu-couleurs">${THEMES.map((t) =>
+        choixMenu(`data-reglage="palette" data-valeur="${t[0]}"`, t[1], { actif: t[0] === actuel[0], avant: couleur(t) })).join("")}</div>`, { panneau: "panneau-l", titre: `Couleurs : ${actuel[1]}` }));
   })();
+  // liste de choix dans un menu, quand il y en a trop pour des boutons côte à côte
+  const choixListe = (cle, options, avant = () => "") => { const o = options.find(([v]) => r[cle] == v) || options[0];
+    return menu(`r-${cle}`, `${avant(o[0])}<span>${o[1]}</span>`, options.map(([v, lib]) => choixMenu(`data-reglage="${cle}" data-valeur="${v}"`, lib, { actif: v === o[0], avant: avant(v) })).join("")); };
+  const coin = (v) => `<span class="mini-ecran ${v}"></span>`; // petit écran avec un point dans le coin choisi
   const maj = (() => { // mises à jour : où on en est, et un bouton pour vérifier tout de suite
     const m = r.majEtat || {}, occupe = m.quoi === "cherche" || m.quoi === "telecharge";
     const txt = !r.majPossible ? "Les mises à jour automatiques marchent dans la version installée."
@@ -46,8 +44,7 @@ function pageReglages() {
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
-        `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
-          `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`),
+        menu("zoom", `<span class="chiffres">${Math.round(etat.zoom * 100)} %</span>`, [0.9, 1, 1.1, 1.25, 1.4].map((z) => choixMenu(`data-zoom="${z}"`, `${Math.round(z * 100)} %`, { actif: Math.abs(etat.zoom - z) < 0.01, aide: z === 1 ? "Taille normale" : "" })).join(""), { titre: "Taille de l'interface" })),
       ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), tout grandit avec elle au lieu de laisser du vide.",
         `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`),
       ligne("Animations", "Normales : les boutons, les pages et les notifications bougent un peu pour te montrer ce qui change. Réduites : de simples fondus, sans mouvement.",
@@ -56,7 +53,7 @@ function pageReglages() {
       ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
         `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`),
       ligne("Position", "Le coin de l'écran où s'affiche l'overlay. Choisis celui qui ne cache ni la mini-carte ni le score.",
-        choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]])),
+        choixListe("position", [["haut-gauche", "En haut à gauche"], ["haut-droite", "En haut à droite"], ["bas-gauche", "En bas à gauche"], ["bas-droite", "En bas à droite"]], coin)),
       ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]])),
       r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : "",
       ligne("Succès rares", `La section des succès que très peu de joueurs ont. ${r.touches?.rares ? `En jeu : touche ${esc(r.touches.rares)}. ` : ""}S'il ne reste que des succès rares, ils s'affichent toujours.`, bascule("overlayRares")),

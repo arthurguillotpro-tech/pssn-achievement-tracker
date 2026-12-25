@@ -559,21 +559,36 @@ function placerOverlay() {
 
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
 // (sauf quelques secondes après un déblocage).
-let seulToast = false, minuteurFlash = null, testJusqua = 0;
+let manquees = { toi: 0, amis: 0 }; // succès tombés pendant que tu étais sur une autre fenêtre
+let seulToast = null, minuteurFlash = null, testJusqua = 0;
 let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois les fenêtres créées)
 function majVisibilite() {
   const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua && !silence();
   majTouchesJeu(!!enAvant);
   const hud = enAvant && !masque;
   const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !masque)));
-  // overlay masqué (F9) ou hors jeu : seule la notification apparaît, sans la liste des succès
-  if (seulToast !== (!hud && toast)) { seulToast = !hud && toast; win.webContents.send("seul-toast", seulToast); }
   if (flash) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, flashJusqua - Date.now() + 300); }
-  if (!hud && !toast) return win.hide();
-  win.showInactive();
-  win.setAlwaysOnTop(true, "screen-saver");
-  win.moveTop(); // certains jeux plein écran repassent devant : on reprend la première place
+  if (hud && manquees.toi + manquees.amis) { // de retour dans le jeu : ce qui est tombé pendant que tu étais ailleurs
+    const { toi, amis: chezEux } = manquees; manquees = { toi: 0, amis: 0 };
+    const n = (x) => `${x} succès`;
+    if (!silence()) setTimeout(() => !absent() && dire(`Pendant ton absence : ${[toi && `${n(toi)} pour toi`, chezEux && `${n(chezEux)} chez tes amis`].filter(Boolean).join(", ")}`, "cloche"), 500);
+  }
+  montrerOverlay(hud, toast);
 }
+// La fenêtre est montrée avant que l'overlay arrive, et cachée seulement une fois qu'il est reparti (voir #hud dans overlay.html).
+let minuteurCacher = null;
+function montrerOverlay(hud, toast = false) {
+  if (hud || toast) {
+    clearTimeout(minuteurCacher); minuteurCacher = null;
+    if (!win.isVisible()) win.showInactive();
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.moveTop(); // certains jeux plein écran repassent devant : on reprend la première place
+  } else if (win.isVisible()) minuteurCacher ??= setTimeout(() => { minuteurCacher = null; win.hide(); }, 220);
+  // overlay masqué (F9) ou hors jeu : la liste s'efface, seule une notification peut rester
+  if (seulToast !== !hud) { seulToast = !hud; win.webContents.send("seul-toast", seulToast); }
+}
+
+const absent = () => !!jeu && !premierPlan && !FORCE && R.notifs !== "partout"; // un jeu tourne, mais tu es sur une autre fenêtre : la notification ne s'affiche pas
 
 function basculerOverlay() {
   masque = !masque;
@@ -600,6 +615,7 @@ function recalculer() {
   envoyerJeu();
   if (!neufs.length) return;
   for (const s of neufs) envoyer("debloque", s);
+  if (absent()) manquees.toi += neufs.length;
   annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
   // Discord : trophées diamant et 100 % (seulement en direct, jamais pour un vieux succès retrouvé)
   if (R.discordDiamant) for (const s of neufs.filter((x) => x.palier === "diamant" && Date.now() / 1000 - (x.quand || 0) < 3600)) discord.diamant(moiPourDiscord(), jeu, s);
@@ -664,9 +680,10 @@ function surveillerPremierPlan() {
       envoyer("reglages", reglagesPublics());
     }
     // Nos fenêtres, un exe de jeu Steam, ou un exe illisible (dans le doute on laisse visible).
-    premierPlan = Number(pid) === process.pid || !chemin || /\\steamapps\\common\\/i.test(chemin);
+    // Entre deux fenêtres, Windows n'en a parfois aucune devant (pid 0), et nos propres fenêtres ne disent pas où tu es : dans les deux cas rien ne change.
+    // Sinon l'overlay clignotait pendant un Alt+Tab et restait affiché sur le bureau quand tu ouvrais l'app hors du jeu.
     // exe illisible = souvent un jeu protégé par un anti-triche ; nos propres fenêtres ne changent rien
-    if (Number(pid) !== process.pid) jeuDevant = !chemin || /\\steamapps\\common\\/i.test(chemin);
+    if (Number(pid) && Number(pid) !== process.pid) premierPlan = jeuDevant = !chemin || /\\steamapps\\common\\/i.test(chemin);
     const avant = appidRegistre;
     appidRegistre = Number(idJeu) || 0;
     if (avant !== null && avant !== appidRegistre) tick(); // jeu lancé ou quitté : réaction immédiate
@@ -809,7 +826,7 @@ async function tick() {
     const id = await jeuLance();
     if (id !== appid) {
       appid = id;
-      jeu = null;
+      jeu = null; manquees = { toi: 0, amis: 0 };
       if (id) {
         const j = await charger(id);
         if (j.defs.length) { // jeu avec succès
@@ -830,7 +847,7 @@ async function tick() {
     }
   } catch (e) {
     if (!jeu) { appid = 0; attenteEssai = Date.now() + 30000; } // jeu pas chargé (Steam injoignable…) : nouvel essai dans 30 s
-    if (e.message !== derniereErreur) { envoyer("erreur", e.message); win.showInactive(); }
+    if (e.message !== derniereErreur) { envoyer("erreur", e.message); montrerOverlay(true); }
     derniereErreur = e.message;
     return;
   } finally {
@@ -1494,13 +1511,14 @@ app.whenReady().then(async () => {
   win.setIgnoreMouseEvents(true); // les clics passent au jeu
   placerOverlay();
   win.loadFile(path.join(__dirname, "overlay.html"));
-  win.webContents.on("did-finish-load", () => { seulToast = false; win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
+  win.webContents.on("did-finish-load", () => { seulToast = null; win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
 
   lierToutes();
 
   if (R.compagnon || R.obs) demarrerCompagnon();
   screen.on("display-added", placerOverlay);
   screen.on("display-removed", placerOverlay);
+  screen.on("display-metrics-changed", placerOverlay); // un jeu change la définition de l'écran : l'overlay reste dans son coin
 
   // Ancien lancement avec Windows (sans --demarrage) : on le remplace pour que l'app reste discrète au démarrage du PC.
   if (app.getLoginItemSettings(ANCIEN_DEMARRAGE).openAtLogin) {
@@ -1514,6 +1532,7 @@ app.whenReady().then(async () => {
   // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
   envoyerAmis = (canal, donnee) => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
+    if (canal === "ami-rare" && absent()) manquees.amis += donnee.groupe || 1;
     envoyer(canal, donnee);
     // chaque alerte ajoute son temps d'affichage : plusieurs d'un coup passent toutes, l'une après l'autre
     if (canal === "ami-rare" || canal === "depasse" || canal === "bingo") { flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1); majVisibilite(); }

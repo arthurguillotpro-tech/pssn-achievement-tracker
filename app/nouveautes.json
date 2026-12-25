@@ -1,4 +1,12 @@
 {
+  "1.2.0": [
+    "De vrais menus déroulants partout : couleurs, filtres, tri, année, profils. Pour les couleurs, passe la souris dessus pour les essayer.",
+    "Nouvel accueil quand aucun jeu n'est lancé : quoi reprendre, ce qui est presque fini, ta série, ta saison, ton Bingo et tes amis.",
+    "Pages allégées : plus de place pour tes jeux et tes succès. Dans la bibliothèque, tu peux trier tes jeux et leur nom s'affiche sous l'affiche.",
+    "Petites fenêtres : plus d'espace vide ni de badge coupé.",
+    "L'overlay s'efface en douceur quand tu quittes ton jeu et revient avec une petite animation. Il ne clignote plus pendant un Alt+Tab et ne reste plus sur le bureau quand tu ouvres l'app.",
+    "De retour en jeu, un mot te dit combien de succès sont tombés pendant ton absence."
+  ],
   "1.1.6": [
     "Overlay plus léger : les succès rares sont cachés de base. En jeu, F4 les affiche ou les cache.",
     "Overlay réduit : seulement ta progression et ton prochain objectif. Dans Réglages, Overlay, ou avec une touche de ton choix.",

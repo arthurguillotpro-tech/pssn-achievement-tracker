@@ -3,7 +3,7 @@
 // ---------- rendu ----------
 const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil";
+const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .tableau";
 let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
@@ -88,7 +88,7 @@ function rendre() {
   // champ de saisie en cours (recherche, ami, réglage) : il garde le curseur même si une mise à jour en direct redessine la page
   const champ = document.activeElement?.matches?.("input[id]") ? document.activeElement : null;
   const focus = champ ? { id: champ.id, pos: champ.type === "range" ? null : champ.selectionStart } : null;
-  const vue = [etat.page, etat.filtreSucces, etat.filtreBiblio, j?.appid, etat.recherche, etat.profilId].join("|"), choix = `${etat.choix}|${etat.choixJeu}`;
+  const vue = [etat.page, etat.filtreSucces, etat.filtreBiblio, etat.triBiblio, j?.appid, etat.recherche, etat.profilId].join("|"), choix = `${etat.choix}|${etat.choixJeu}`;
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
   noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
@@ -276,35 +276,28 @@ function ajusterBarre() {
 let minuteurTaille = null;
 window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); cadrerGrille(); }); });
 
-// Bibliothèque : deux rangées entières remplissent la hauteur de la grille, affiches à leur vrai format (2:3, jamais rognées),
-// alignées à gauche. La grille prend juste la largeur de ses colonnes (7 au plus) et le panneau du jeu garde tout le reste.
+// Bibliothèque : deux rangées entières remplissent la hauteur de la grille, affiches à leur vrai format (2:3, jamais rognées).
+// La colonne de gauche fait juste la largeur de ses affiches (7 au plus) et le panneau du jeu prend tout le reste : jamais de vide entre les deux.
 // Les rangées ont une hauteur exacte, ce qui garde le défilement au même endroit quand la page se redessine.
-const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 26, barre: 11, minAffiche: 96, panneauMin: 460, panneauMax: 760 };
+const GRILLE = { pad: 16, ecartY: 20, ecartX: 16, bas: 46, barre: 11, minAffiche: 125, panneauMin: 360, panneauMax: 760 };
 function cadrerGrille() {
   const c = document.querySelector(".biblio-colonnes"), g = c?.querySelector(".grille");
-  if (!g) return;
+  if (!g || !g.clientHeight) return;
   const ecart = parseFloat(getComputedStyle(c).columnGap) || 16;
-  for (let passe = 0, h = -1; passe < 3 && g.clientHeight !== h; passe++) { // on recommence si la barre de filtres a changé de hauteur
-    h = g.clientHeight;
-    const haut = (n) => (g.clientHeight - 2 * GRILLE.pad - (n - 1) * GRILLE.ecartY) / n - GRILLE.bas; // hauteur d'affiche pour n rangées entières
-    const rangs = haut(2) >= GRILLE.minAffiche ? 2 : 1; // petite fenêtre : une rangée entière plutôt que deux coupées
-    let affiche = Math.max(GRILLE.minAffiche, haut(rangs)), larg = affiche * 2 / 3;
-    const bord = 2 * GRILLE.pad + GRILLE.barre, largeur = (n) => bord + n * larg + (n - 1) * GRILLE.ecartX;
-    const place = c.clientWidth - ecart - Math.max(300, Math.min(GRILLE.panneauMin, c.clientWidth * 0.4)); // petite fenêtre : panneau plus étroit
-    let cols = Math.min(7, Math.floor((place - bord + GRILLE.ecartX) / (larg + GRILLE.ecartX)));
-    while (cols < 10 && c.clientWidth - ecart - largeur(cols + 1) > GRILLE.panneauMax) cols++; // très grand écran : plus de jeux plutôt qu'un panneau géant
-    if (cols < 2) { cols = 2; larg = Math.max(80, (place - bord - GRILLE.ecartX) / 2); affiche = larg * 1.5; } // fenêtre étroite : affiches plus petites
-    // la colonne de gauche est au moins aussi large que la barre de filtres sur une ligne ; sinon (petite fenêtre) la barre passe sur deux lignes
-    const o = c.querySelector(".biblio-outils");
-    o?.classList.remove("plie");
-    let gauche = Math.max(largeur(cols), o ? o.scrollWidth : 0);
-    if (c.clientWidth - ecart - gauche < 300) { o?.classList.add("plie"); gauche = largeur(cols); }
-    c.style.gridTemplateColumns = `${Math.ceil(gauche)}px minmax(0, 1fr)`;
-    g.style.setProperty("--cols", cols);
-    g.style.setProperty("--rangs", rangs);
-    g.style.setProperty("--affiche", affiche + "px");
-    g.style.setProperty("--larg", larg + "px");
-  }
+  const haut = (n) => (g.clientHeight - 2 * GRILLE.pad - (n - 1) * GRILLE.ecartY) / n - GRILLE.bas; // hauteur d'affiche pour n rangées entières
+  const rangs = haut(2) >= GRILLE.minAffiche ? 2 : 1; // petite fenêtre : une rangée de grandes affiches plutôt que deux de timbres
+  let affiche = Math.max(GRILLE.minAffiche, haut(rangs)), larg = affiche * 2 / 3;
+  const bord = 2 * GRILLE.pad + GRILLE.barre, largeur = (n) => bord + n * larg + (n - 1) * GRILLE.ecartX;
+  const place = c.clientWidth - ecart - Math.max(300, Math.min(GRILLE.panneauMin, c.clientWidth * 0.36)); // petite fenêtre : panneau plus étroit
+  let cols = Math.min(7, Math.floor((place - bord + GRILLE.ecartX) / (larg + GRILLE.ecartX)));
+  const serree = (place - bord - cols * GRILLE.ecartX) / (cols + 1); // une affiche de plus par rangée si elles n'ont qu'à maigrir un peu
+  if (cols < 7 && serree >= larg * 0.85) { cols++; larg = serree; affiche = larg * 1.5; }
+  while (cols < 10 && c.clientWidth - ecart - largeur(cols + 1) > GRILLE.panneauMax) cols++; // très grand écran : plus de jeux plutôt qu'un panneau géant
+  if (cols < 3) { cols = 3; larg = Math.min(larg, (place - bord - 2 * GRILLE.ecartX) / 3); affiche = larg * 1.5; } // fenêtre étroite : trois affiches un peu plus petites
+  c.style.gridTemplateColumns = `${Math.ceil(largeur(cols))}px minmax(0, 1fr)`;
+  // une seule rangée : l'écart la pousse assez loin pour que la suivante reste entièrement sous le bord
+  for (const [k, v] of [["cols", cols], ["rangs", rangs], ["affiche", affiche + "px"], ["larg", larg + "px"],
+    ["ecart", rangs > 1 ? Math.max(GRILLE.ecartY, g.clientHeight - 2 * GRILLE.pad - 2 * (affiche + GRILLE.bas)) + "px" : Math.max(GRILLE.ecartY, g.clientHeight - GRILLE.pad - affiche - GRILLE.bas) + "px"]]) g.style.setProperty("--" + k, v);
 }
 
 // Arrivée de la 1.0 : un bandeau unique qui montre les grandes nouveautés, jusqu'à ce qu'on le ferme.
@@ -315,10 +308,9 @@ function bienvenue() {
   if (etat.page !== "accueil" && etat.reglages.rapports === null) return `<section class="bienvenue accord"><span class="bienvenue-titre">${icone("info", 16)} <b>Aider à corriger les bugs ?</b></span>
     <span class="bienvenue-texte">L'app peut envoyer ses erreurs à son créateur. Jamais ta clé, ton pseudo ni ton SteamID.</span>
     <span class="bienvenue-actions"><button class="bouton second petit" data-rapports="0">Non merci</button><button class="bouton second petit" data-rapports="1">D'accord</button></span></section>`;
-  if (etat.page === "accueil" || versionCourte() !== "1.1" || etat.bienvenueVue === versionCourte()) return "";
-  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.1</b></span>
-    <span class="bienvenue-texte">Jeu de base et DLC séparés, durée de ta chasse, fenêtre pour ton stream, Discord à ton nom.</span>
-    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="obs">${icone("ecran", 13)} Fenêtre pour le stream</button>
-      <button class="bouton second petit" data-bienvenue="ndd">${icone("cloche", 13)} Ne pas déranger</button>
+  if (etat.page === "accueil" || versionCourte() !== "1.2" || etat.bienvenueVue === versionCourte()) return "";
+  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.2</b></span>
+    <span class="bienvenue-texte">Des menus déroulants, un accueil quand tu ne joues pas, et un overlay qui va et vient en douceur.</span>
+    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="couleurs">${icone("palette", 13)} Choisir mes couleurs</button>
       <button class="ctrl" data-bienvenue="fermer" title="Fermer" aria-label="Fermer">${icone("fermer", 14)}</button></span></section>`;
 }

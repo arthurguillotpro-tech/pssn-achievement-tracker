@@ -7,15 +7,15 @@ const { ipcRenderer, webFrame } = require("electron"); // presse-papiers : par l
 const memo = (() => { try { return ipcRenderer.sendSync("memo-lire") || {}; } catch { return {}; } })();
 let dernierMemo = "";
 const memoriser = () => {
-  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bienvenueVue: etat.bienvenueVue });
+  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, triBiblio: etat.triBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bienvenueVue: etat.bienvenueVue });
   if (m !== dernierMemo) { dernierMemo = m; ipcRenderer.send("memo", JSON.parse(m)); }
 };
 const etat = {
-  page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
+  page: memo.page || "succes", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
   modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilsEnRoute: new Set(),
   courant: null, vu: null, biblio: null, analyse: null,
   reglages: { opacite: 0.6, position: "haut-droite", seuil: 5, palette: "auto" },
-  choix: null, choixJeu: null, revele: false, reveles: new Set(), chargement: null, themesOuverts: false,
+  choix: null, choixJeu: null, revele: false, reveles: new Set(), chargement: null,
   amis: null, amisListe: null, amisChoix: new Set(), amisProgres: null,
 };
 const $ = (id) => document.getElementById(id);
@@ -48,11 +48,29 @@ const FILTRES_BIBLIO = {
   tous: ["Tous", (j) => [...j].sort((a, b) => a.nom.localeCompare(b.nom))],
 };
 
-function outils(filtres, actif, listeSource, attribut, placeholder) {
-  return `<div class="outils">${Object.entries(filtres).map(([k, [nom, f]]) =>
-    `<button class="filtre ${actif === k ? "actif" : ""}" ${attribut}="${k}">${nom}<span class="n chiffres">${f(listeSource).length}</span></button>`).join("")}
-    <label class="recherche">${icone("chercher", 14)}<input id="recherche" placeholder="${placeholder}" value="${esc(etat.recherche)}"></label></div>`;
+// ---------- menu déroulant ----------
+// Un seul composant pour toute l'app, sur les « popovers » du navigateur : le panneau passe au-dessus de tout (jamais coupé par un cadre),
+// se ferme avec Échap ou un clic à côté, et s'ouvre vers le haut s'il n'y a pas la place en bas. Clavier : voir f6-evenements.js.
+function menu(id, libelle, contenu, { classe = "", panneau = "", titre = "", fleche = true } = {}) {
+  return `<button class="menu-bouton ${classe}" popovertarget="menu-${id}" style="anchor-name:--menu-${id}" ${titre ? `title="${esc(titre)}" aria-label="${esc(titre)}"` : ""}>${libelle}${fleche ? icone("bas", 14) : ""}</button>
+    <div id="menu-${id}" popover class="menu-panneau ${panneau}" style="position-anchor:--menu-${id}">${contenu}</div>`;
 }
+// un choix du menu ; avant : icône ou image, n : compteur, aide : petite ligne dessous
+const choixMenu = (attributs, nom, { actif = false, avant = "", n = null, aide = "" } = {}) => `<button class="menu-choix ${actif ? "actif" : ""}" ${actif ? 'aria-current="true"' : ""} ${attributs}>
+  ${avant}<span class="menu-nom">${nom}${aide ? `<small>${aide}</small>` : ""}</span>${n !== null ? `<span class="n chiffres">${n}</span>` : ""}<span class="menu-coche">${actif ? icone("ok", 14) : ""}</span></button>`;
+
+// barre d'une liste : ce qu'on affiche (menu), la recherche, puis ce que la page ajoute
+function outils(id, filtres, actif, listeSource, attribut, placeholder, suite = "") {
+  const compte = Object.fromEntries(Object.entries(filtres).map(([k, [, f]]) => [k, f(listeSource).length]));
+  return `<div class="outils">${menu(id, `<b>${filtres[actif][0]}</b><span class="n chiffres">${compte[actif]}</span>`,
+    Object.entries(filtres).map(([k, [nom]]) => choixMenu(`${attribut}="${k}"`, nom, { actif: actif === k, n: compte[k] })).join(""), { classe: "menu-filtre", titre: `Afficher : ${filtres[actif][0]}` })}
+    <label class="recherche">${icone("chercher", 14)}<input id="recherche" placeholder="${placeholder}" value="${esc(etat.recherche)}"></label>${suite}</div>`;
+}
+// ordre de la bibliothèque : celui du filtre, ou celui que tu choisis
+const TRIS_BIBLIO = {
+  auto: ["Conseillé", null], pct: ["Progression", (x, y) => y.pct - x.pct], restants: ["Succès restants", (x, y) => x.restants - y.restants], heures: ["Temps de jeu", (x, y) => (y.heures || 0) - (x.heures || 0)],
+  recent: ["Dernier succès", (x, y) => finiLe(y) - finiLe(x)], nom: ["Nom", (x, y) => x.nom.localeCompare(y.nom)],
+};
 
 // Listes filtrées affichées (utilisées aussi par la navigation au clavier).
 const finiLe = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0])); // date du dernier succès = date du 100 %
@@ -61,6 +79,7 @@ const ETEINTS_PAR_DEFAUT = ["compagnon", "obs", "nePasDeranger", "discordRecap",
 const succesDuContenu = (j) => { const e = j.ensembles?.find((x) => x.id === etat.ensemble); if (!e) return j.succes; const ids = new Set(e.ids); return j.succes.filter((s) => ids.has(s.id)); };
 const listeSucces = () => { const j = jeuAffiche(); return j ? FILTRES_SUCCES[etat.filtreSucces][1](succesDuContenu(j)).filter((s) => correspond(`${s.nom} ${s.nomEn} ${s.desc}`)) : []; };
 const debutChasse = (g) => { const q = (g.deblocages || []).map((d) => d[0]).filter((x) => x > 0); return q.length > 1 ? Math.min(...q) : 0; }; // premier succès du jeu
-const listeBiblio = () => (etat.biblio ? FILTRES_BIBLIO[etat.filtreBiblio][1](etat.biblio.jeux).filter((g) => correspond(g.nom)) : []);
+const listeBiblio = () => (etat.biblio ? trierBiblio(FILTRES_BIBLIO[etat.filtreBiblio][1](etat.biblio.jeux).filter((g) => correspond(g.nom))) : []);
+const trierBiblio = (l) => { const f = TRIS_BIBLIO[etat.triBiblio]?.[1]; return f ? [...l].sort(f) : l; };
 const estEpingle = (s) => (jeuAffiche()?.epingles || []).includes(s.id);
 

@@ -14,7 +14,8 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 
 ## Ce que fait l'app
 
-- **Overlay en jeu** (en haut à droite) : prochains succès, succès rares, ceux à ne pas rater, tes objectifs épinglés. Chaque déblocage s'affiche à la seconde, avec son trophée (bronze, argent, or, saphir, diamant) et ses points.
+- **Overlay en jeu** (en haut à droite) : prochains succès, succès rares, ceux à ne pas rater, tes objectifs épinglés. Chaque déblocage s'affiche à la seconde, avec son trophée (bronze, argent, or, saphir, diamant) et ses points. Il s'efface quand tu quittes le jeu et revient avec toi.
+- **Accueil** : quand aucun jeu n'est lancé, la page Succès montre quoi reprendre, les jeux presque finis, ta série, ta place dans la saison, ton Bingo et ce que font tes amis.
 - **F6** : la grande fenêtre (succès, bibliothèque, profil, amis, bilan, réglages). **F9** masque l'overlay, **F10** révèle les succès cachés, **F4** affiche les succès rares dans l'overlay (en jeu). Touches modifiables.
 - **Amis Passione** : classement avec podium, activité du jour, profils, qui joue et qui a l'app ouverte. Quand un ami débloque un succès, son app te prévient en quelques secondes. Anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
 - **Fiche 100 % et plan de chasse** : pour chaque jeu, le nombre de parties qu'il faut probablement (estimé d'après les textes des succès), une difficulté sur 10, le temps des membres qui l'ont fini, et l'ordre conseillé pour ce qu'il reste.

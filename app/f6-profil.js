@@ -40,10 +40,11 @@ function statutProfil(i) {
 function pageProfil() {
   const id = idProfil(), moi = id === moiId(), pr = etat.amis?.profils || {};
   const membres = [moiId(), ...(etat.amis?.membres || [])].filter(Boolean);
-  const bande = membres.length > 1 ? `<div class="bande-profils">${membres.map((m) => `<button class="choix-profil ${m === id ? "actif" : ""}" data-profil="${m}">
-      <img src="${esc(pr[m]?.avatar || "")}" alt="">${m === moiId() ? "Moi" : esc(pr[m]?.nom || "Ami")}</button>`).join("")}</div>` : "";
+  const pres = etat.amis?.presence || {};
+  const autres = membres.length > 1 ? menu("profils", `${icone("amis", 14)}<span class="lib">Changer de profil</span>`, membres.map((m) => choixMenu(`data-profil="${m}"`, m === moiId() ? "Moi" : esc(pr[m]?.nom || "Ami"), { actif: m === id,
+    avant: `<img class="menu-avatar" src="${esc(pr[m]?.avatar || "")}" alt="">`, aide: m === moiId() ? "" : pres[m]?.jeu ? `<span class="joue-a">joue à ${esc(pres[m].jeu)}</span>` : pres[m]?.statut > 0 ? "En ligne" : "" })).join(""), { panneau: "panneau-m", titre: "Voir le profil d'un membre de Passione" }) : "";
   const d = etat.profils[id];
-  if (!d) return `<div class="profil">${bande}<div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
+  if (!d) return `<div class="profil"><div class="entete-page"><div></div>${autres}</div><div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
   const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [], o = i.objets, b = i.badges;
   const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";
   const [cs, txtStatut] = i.erreur ? ["hors", esc(i.erreur)] : statutProfil(i);
@@ -59,7 +60,6 @@ function pageProfil() {
       <span class="qui"><b>${esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
       <span class="pct chiffres">${pctTxt(x.pct)}</span></button>`; };
   return `<div class="profil">
-    ${bande}
     <section class="profil-hero ${o?.fond || o?.video ? "avec-fond" : ""}" style="--avatar:url('${esc(pr[id]?.avatar || i.avatar || "")}')">
       ${o?.video && !mouvementReduit() ? `<span class="fond-steam" data-video="${esc(JSON.stringify({ webm: o.video, mp4: o.videoMp4, image: o.fond }))}"></span>`
         : o?.fond ? imageSecours(o.fond, "fond-steam") : ""}
@@ -73,10 +73,11 @@ function pageProfil() {
           ${b?.nb ? `<span>${nb(b.nb, "badge")}</span>` : ""}
           ${i.cree ? `<span>Sur Steam depuis ${new Date(i.cree * 1000).getFullYear()}</span>` : ""}</div>
         <div class="boutons">${i.url ? `<button class="bouton second" data-ouvrir="${esc(i.url)}"><img class="steam" src="steam.svg" alt=""> Voir sur Steam</button>` : ""}
+          ${autres}
           <button class="bouton second petit" data-profil-maj="${id}" title="Recharger le profil">${icone("actualiser", 14)}</button></div>
       </div>
       ${t ? `<div class="rang-profil">
-        <span class="trophee-geant">${badgeRang(t.rang.niveau, 104)}</span>
+        <span class="trophee-geant">${badgeRang(t.rang.niveau, 92)}</span>
         <b class="large">${esc(t.rang.nom)}</b>
         <span class="points chiffres">${nombre(t.points)} points</span>
         ${t.rang.suivant ? `<span class="jauge progres"><i style="width:${((t.points - t.rang.min) / (t.rang.suivant - t.rang.min)) * 100}%"></i></span>

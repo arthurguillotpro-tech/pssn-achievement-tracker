@@ -8,7 +8,7 @@ function ilYa(ts) {
 
 function pageAmis() {
   const a = etat.amis;
-  const entete = (sous, actions) => `<div class="entete-page"><div><h1 class="large">Amis Passione</h1><p>${sous}</p></div><div class="boutons">${actions}</div></div>`;
+  const entete = (sous, actions) => `<div class="entete-page"><div><h1 class="large">Amis Passione</h1><p>${sous}</p></div><div class="entete-actions">${actions}</div></div>`;
   // --- choisir ses amis dans la liste Steam ---
   if (etat.amisListe) {
     if (etat.amisListe === "chargement") return entete("Ta liste d'amis Steam arrive…", "") + `<div class="vide">Chargement de ta liste d'amis Steam…</div>`;
@@ -27,9 +27,9 @@ function pageAmis() {
   }
   const membres = a?.membres || [];
   const maj = etat.amisProgres
-    ? `<button class="bouton" disabled>${icone("actualiser", 14)} ${esc(etat.amisProgres.nom)} ${etat.amisProgres.ami}/${etat.amisProgres.sur}</button>`
-    : `<button class="bouton second" data-amis-analyser title="Recalcule tous les scores maintenant (sinon c'est fait tout seul en fond)">${icone("actualiser", 14)} Mettre à jour</button>`;
-  const actions = (membres.length ? maj : "") + `<button class="bouton second" data-amis-choisir>${icone("amis", 14)} Choisir mes amis</button>`;
+    ? `<button class="bouton second" disabled>${icone("actualiser", 14)} ${esc(etat.amisProgres.nom)} ${etat.amisProgres.ami}/${etat.amisProgres.sur}</button>`
+    : menu("amis", icone("points", 16), choixMenu("data-amis-analyser", "Mettre à jour les scores", { avant: icone("actualiser", 15), aide: "Sinon c'est fait tout seul en fond" }) + choixMenu("data-amis-choisir", "Choisir mes amis", { avant: icone("amis", 15) }), { classe: "rond", titre: "Plus d'actions", fleche: false });
+  const actions = membres.length ? maj : `<button class="bouton second" data-amis-choisir>${icone("amis", 14)} Choisir mes amis</button>`;
   if (!membres.length) return entete("Le classement de tes amis du serveur, leurs trophées en direct et leurs profils.", actions) +
     `<div class="vide"><strong>Aucun ami pour l'instant</strong>Choisis les membres de Passione dans ta liste d'amis Steam pour lancer le classement.<br><button class="bouton" data-amis-choisir>${icone("amis", 14)} Choisir mes amis</button></div>`;
 
@@ -91,10 +91,10 @@ function pageAmis() {
   const ongletsAmis = `<div class="onglets-page" role="tablist">${[["classement", "trophee", "Classement"], ["saison", "calendrier", "Saison"], ["bingo", "grille", "Bingo"]]
     .map(([k, ic, lib]) => `<button role="tab" aria-selected="${vue === k}" class="${vue === k ? "actif" : ""}" data-vue-amis="${k}">${icone(ic, 14)} ${lib}</button>`).join("")}</div>`;
   const nApp = membres.filter((id) => app[id]).length;
-  const sousTitre = `${nb(membres.length, "membre suivi", "membres suivis")}${nApp ? ` · ${nApp} sur l'app` : ""}${enJeu.length ? ` · ${nb(enJeu.length, "joue", "jouent")} en ce moment` : ""}. Clique sur quelqu'un pour voir son profil.`;
-  if (vue === "saison") return entete(sousTitre, actions) + ongletsAmis + vueSaison(avatar, marqueApp);
-  if (vue === "bingo") return entete(sousTitre, actions) + ongletsAmis + vueBingo(avatar);
-  return entete(sousTitre, actions) + ongletsAmis + `
+  const sousTitre = `${nb(membres.length, "membre suivi", "membres suivis")}${nApp ? ` · ${nApp} sur l'app` : ""}${enJeu.length ? ` · ${nb(enJeu.length, "joue", "jouent")} en ce moment` : ""}`;
+  if (vue === "saison") return entete(sousTitre, ongletsAmis + actions) + vueSaison(avatar, marqueApp);
+  if (vue === "bingo") return entete(sousTitre, ongletsAmis + actions) + vueBingo(avatar);
+  return entete(sousTitre, ongletsAmis + actions) + `
     <section class="podium">${podium}${carteMoi}</section>
     <div class="amis-corps">
       <div class="panneau-amis">

@@ -11,32 +11,27 @@ function pageBiblio() {
     ${a.lien === "cle" ? `<button class="bouton second petit" data-ouvrir-reglage="compte">Changer ma clé</button>` : a.lien === "prive" ? `<button class="bouton second petit" data-ouvrir="https://steamcommunity.com/my/edit/settings">Ouvrir la confidentialité Steam</button>` : ""}</p>` : "";
   if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Lance une première analyse pour classer tes jeux.</p>${avis}</div>${analyse}</div>`;
   const jeux = etat.biblio.jeux;
-  const moi = etat.amis?.moi;
   const commences = jeux.filter((g) => g.faits > 0);
   const moyenne = commences.length ? commences.reduce((n, g) => n + g.pct, 0) / commences.length : 0;
   const heures = jeux.reduce((n, g) => n + (g.heures || 0), 0);
-  const stat = (valeur, libelle, classe = "") => `<div class="${classe}"><b>${valeur}</b><span>${libelle}</span></div>`;
+  // tes points et trophées sont dans Profil : ici, juste de quoi se situer
+  const resume = `${nb(jeux.length, "jeu", "jeux")} · <b>${jeux.filter((g) => g.total && !g.restants).length}</b> à 100 % · <b>${Math.round(moyenne)} %</b> de complétion moyenne · <b>${nombre(heures)} h</b> de jeu`;
   const liste = listeBiblio();
   if (!liste.some((g) => g.appid === etat.choixJeu)) etat.choixJeu = liste[0]?.appid ?? null;
   const g = jeux.find((x) => x.appid === etat.choixJeu);
   const vitrine = etat.filtreBiblio === "finis";
   const exception = (etat.biblio.exceptions || []).includes(g?.appid);
   return `
-    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${nb(jeux.length, "jeu")} avec des succès sur ton compte Steam.</p>${avis}</div>${analyse}</div>
-    ${aDesPoints() && moi ? `<div class="biblio-haut"><div class="stats">
-      ${stat(nombre(moi.points), `points · rang ${moi.rang.nom}`, "or")}
-      ${Object.entries(PALIERS).map(([id, p]) => stat(`${gemme(id)}${nombre(moi.paliers[id] || 0)}`, p.nom.toLowerCase(), `palier" style="--p:${p.couleur}`)).join("")}
-      ${stat(moi.finis, "jeux à 100 %")}
-      ${stat(Math.round(moyenne) + " %", "complétion moyenne")}
-      ${stat(nombre(heures) + " h", "de jeu")}
-    </div></div>` : `<div class="stats"><div><span>Clique sur « Mettre à jour » pour calculer tes points, tes trophées et ton activité.</span></div></div>`}
+    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${aDesPoints() ? resume : "Clique sur « Mettre à jour » pour calculer tes points, tes trophées et ton activité."}</p>${avis}</div>${analyse}</div>
     <div class="colonnes biblio-colonnes"><div class="biblio-gauche">
-      ${outils(FILTRES_BIBLIO, etat.filtreBiblio, jeux, "data-filtre-biblio", "Chercher").replace('class="outils"', 'class="outils biblio-outils"')}
+      ${outils("biblio", FILTRES_BIBLIO, etat.filtreBiblio, jeux, "data-filtre-biblio", "Chercher un jeu",
+        menu("tri", `${icone("trier", 14)}<span class="lib">${TRIS_BIBLIO[etat.triBiblio][0]}</span>`, `<h3>Trier par</h3>` + Object.entries(TRIS_BIBLIO).map(([k, [nom]]) => choixMenu(`data-tri-biblio="${k}"`, nom, { actif: etat.triBiblio === k })).join(""), { titre: "Trier les jeux" }))}
       <div class="grille ${vitrine ? "vitrine" : ""}">${liste.map((x) => `
         <button class="capsule ${x.restants === 0 ? "fini" : ""} ${x.appid === etat.choixJeu ? "choisi" : ""}" data-jeu="${x.appid}" title="${esc(x.nom)}">
           <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" onerror="this.remove()">
             ${x.suspect ? `<span class="suspect" title="Ne compte pas : déblocages suspects">${icone("alerte", 14)}</span>` : ""}
-            ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)} Jeu du mois</span>` : ""}</span>
+            ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)}<span class="lib">Jeu du mois</span></span>` : ""}</span>
+          <span class="titre-jeu">${esc(x.nom)}</span>
           ${vitrine ? `<span class="socle" ${debutChasse(x) ? `title="Fini ${dureeChasse(finiLe(x) - debutChasse(x))}"` : ""}>${gemme("diamant")}${finiLe(x) ? `${new Date(finiLe(x) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span>`
             : `<span class="bas"><span class="jauge ${x.restants === 0 ? "or" : "progres"}"><i style="width:${x.pct}%"></i></span><span class="chiffres">${Math.floor(x.pct)} %</span></span>`}
         </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div></div>

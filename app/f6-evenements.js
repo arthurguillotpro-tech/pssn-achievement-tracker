@@ -7,6 +7,7 @@ document.addEventListener("error", (e) => { const i = e.target; if (i.tagName ==
 document.addEventListener("click", async (e) => {
   const t = (sel) => e.target.closest(sel);
   let el;
+  if (t(".menu-choix, .menu-panneau .lien")) t("[popover]").hidePopover(); // un choix fait ferme son menu, puis agit comme n'importe quel bouton
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
   if (t("[data-maj]")) return ipcRenderer.send("maj-installer");
   if (t("[data-maj-verifier]")) return ipcRenderer.send("maj-verifier");
@@ -54,8 +55,14 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-profil-maj]"))) { delete etat.profils[el.dataset.profilMaj]; bulle("Profil rechargé depuis Steam", "actualiser"); return rendre(); }
   if ((el = t("[data-ouvrir]"))) return ipcRenderer.send("ouvrir", el.dataset.ouvrir);
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
+  if ((el = t("[data-aller]"))) { // raccourcis de l'accueil : page, puis l'onglet ou le filtre voulu
+    const [page, sous] = el.dataset.aller.split(":");
+    if (page === "profil") return ouvrirProfil(moiId());
+    Object.assign(etat, { page, recherche: "" }, page === "amis" ? { vueAmis: sous } : { filtreBiblio: sous, triBiblio: "auto" });
+    return rendre();
+  }
+  if ((el = t("[data-tri-biblio]"))) { etat.triBiblio = el.dataset.triBiblio; return rendre(); }
   if ((el = t("[data-filtre]"))) { etat.filtreSucces = el.dataset.filtre; return rendre(); }
-  if (t("[data-fiche]")) { etat.ficheOuverte = !etat.ficheOuverte; return rendre(); }
   if ((el = t("[data-aller-succes]"))) { etat.filtreSucces = "tous"; etat.recherche = ""; etat.choix = el.dataset.allerSucces; return rendre(); }
   if ((el = t("[data-filtre-biblio]"))) { etat.filtreBiblio = el.dataset.filtreBiblio; return rendre(); }
   if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
@@ -73,14 +80,13 @@ document.addEventListener("click", async (e) => {
   }
   if ((el = t("[data-bienvenue]"))) {
     etat.bienvenueVue = versionCourte();
-    const section = { obs: "overlay", ndd: "notifs" }[el.dataset.bienvenue];
-    if (section) { etat.page = "reglages"; etat.sectionReglage = section; etat.chercheReglage = ""; }
+    if (el.dataset.bienvenue === "couleurs") Object.assign(etat, { page: "reglages", sectionReglage: "apparence", chercheReglage: "" });
     return rendre();
   }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
   if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
   if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
-  if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
+  if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
   if ((el = t("[data-ouvrir-reglage]"))) { etat.page = "reglages"; etat.sectionReglage = el.dataset.ouvrirReglage; etat.chercheReglage = ""; return rendre(); }
@@ -129,12 +135,6 @@ document.addEventListener("click", async (e) => {
     return rendre();
   }
   if (t("[data-amis-analyser]")) { etat.amisProgres = { nom: "", ami: 0, sur: etat.amis?.membres.length || 0, n: 0, total: "…" }; rendre(); return ipcRenderer.send("amis-analyser"); }
-  if (t("[data-themes]")) {
-    etat.themesOuverts = !etat.themesOuverts;
-    rendre();
-    if (etat.themesOuverts) document.querySelector(".theme.actif")?.scrollIntoView({ inline: "center", block: "nearest" });
-    return;
-  }
   if ((el = t("[data-bascule-valeur]"))) { sauver(el.dataset.basculeValeur, el.dataset.valeur === "1"); return rendre(); } // choix oui / non en deux boutons
   if ((el = t("[data-bascule]"))) {
     const cle = el.dataset.bascule, val = ETEINTS_PAR_DEFAUT.includes(cle) ? etat.reglages[cle] !== true : etat.reglages[cle] === false;
@@ -143,15 +143,28 @@ document.addEventListener("click", async (e) => {
   }
   if (t("[data-retour]")) { etat.vu = null; etat.choix = null; return rendre(); }
   if (t("[data-analyser]")) { etat.avisBiblio = null; etat.analyse = { n: 0, total: "…" }; rendre(); return ipcRenderer.send("analyser-biblio"); }
-  if ((el = t("[data-reglage]"))) {
-    const defilement = $("bande-themes")?.scrollLeft; // rendre() recrée la bande : on garde sa position
-    sauver(el.dataset.reglage, el.dataset.reglage === "seuil" ? Number(el.dataset.valeur) : el.dataset.valeur);
-    rendre();
-    if (defilement !== undefined && $("bande-themes")) $("bande-themes").scrollLeft = defilement;
-    return;
-  }
+  if ((el = t("[data-reglage]"))) { sauver(el.dataset.reglage, el.dataset.reglage === "seuil" ? Number(el.dataset.valeur) : el.dataset.valeur); return rendre(); }
   if (t("#fermer")) ipcRenderer.send("fermer-details");
 });
+// ---------- menus déroulants ----------
+document.addEventListener("toggle", (e) => { // à l'ouverture, le clavier part du choix en cours ; à la fermeture, les vraies couleurs reviennent
+  if (!e.target.matches?.(".menu-panneau")) return;
+  if (e.newState === "open") (e.target.querySelector(".menu-choix.actif") || e.target.querySelector(".menu-choix"))?.focus();
+  else if (e.target.id === "menu-couleurs") teindre();
+}, true);
+const teindre = (id = etat.reglages.palette || "auto") => appliquerTheme(id, jeuAffiche()?.couleurs);
+// survoler (ou parcourir au clavier) une couleur l'essaie sur toute la fenêtre
+for (const ev of ["pointerover", "focusin"]) document.addEventListener(ev, (e) => { const c = e.target.closest?.("#menu-couleurs [data-valeur]"); if (c) teindre(c.dataset.valeur); });
+function clavierMenu(e, ouvert) {
+  const choix = [...ouvert.querySelectorAll("button")], i = choix.indexOf(document.activeElement);
+  const ici = choix[i]?.getBoundingClientRect();
+  // menu sur plusieurs colonnes : haut et bas restent dans la même colonne
+  const colonnes = ici ? choix.filter((c) => Math.abs(c.getBoundingClientRect().top - ici.top) < 2).length : 1;
+  const vers = { ArrowDown: i < 0 ? 0 : i + colonnes, ArrowUp: i - colonnes, ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: choix.length - 1 }[e.key];
+  if (vers === undefined) return; // Entrée, Tab et Échap : le navigateur s'en charge
+  e.preventDefault();
+  choix[Math.max(0, Math.min(choix.length - 1, vers))]?.focus();
+}
 let minuteurRecherche;
 document.addEventListener("input", (e) => {
   if (e.target.id === "texte-souci") { etat.texteSouci = e.target.value; return; }
@@ -173,11 +186,8 @@ document.addEventListener("input", (e) => {
     sauver("opacite", v / 100);
   }
 });
-// Molette sur la bande des thèmes : défilement horizontal.
 document.addEventListener("wheel", (e) => {
   if (e.ctrlKey) { e.preventDefault(); return zoomer(etat.zoom + (e.deltaY < 0 ? 0.1 : -0.1)); }
-  const bande = e.target.closest("#bande-themes");
-  if (bande && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); bande.scrollLeft += e.deltaY; }
 }, { passive: false });
 document.addEventListener("keydown", (e) => {
   if (etat.capture) { // choix d'un nouveau raccourci
@@ -190,6 +200,8 @@ document.addEventListener("keydown", (e) => {
     etat.capture = null;
     return ipcRenderer.send("changer-touche", { action, touche }); // le moteur réactive ensuite tous les raccourcis
   }
+  const ouvert = document.querySelector(".menu-panneau:popover-open");
+  if (ouvert) return clavierMenu(e, ouvert);
   const enSaisie = e.target.id === "recherche";
   if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return naviguer(e.key === "ArrowLeft" ? -1 : 1); }
   if (e.key === "Backspace" && !enSaisie && !e.target.matches?.("input, textarea")) { e.preventDefault(); return naviguer(-1); }
@@ -197,7 +209,6 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return zoomer(e.key === "0" ? 1 : etat.zoom + (e.key === "-" ? -0.1 : 0.1)); }
   if (e.key === "Escape") {
     if (enSaisie && etat.recherche) { etat.recherche = ""; return rendre(); }
-    if (etat.themesOuverts) { etat.themesOuverts = false; return rendre(); }
     if (etat.amisListe) { etat.amisListe = null; return rendre(); }
     if (etat.modeJeu) return ipcRenderer.send("fermer-details"); // hors jeu, Échap ne ferme pas la fenêtre par surprise
     return;
@@ -206,7 +217,7 @@ document.addEventListener("keydown", (e) => {
   if (etat.page === "reglages") return;
   const pas = { ArrowDown: 1, ArrowUp: -1, ArrowRight: etat.page === "biblio" ? 1 : 0, ArrowLeft: etat.page === "biblio" ? -1 : 0 }[e.key];
   if (pas) { e.preventDefault(); return deplacer(pas); }
-  if (e.key === "Enter") {
+  if (e.key === "Enter" && !e.target.closest(".menu-bouton, .tuile, .reprendre, .presque, .ami-ligne")) {
     if (etat.page === "succes") return ouvrirSoluce("video");
     if (etat.choixJeu) return voirJeu(etat.choixJeu);
   }
@@ -225,6 +236,9 @@ ipcRenderer.on("jeu", (_, j) => {
   const change = (etat.courant?.appid ?? null) !== (j?.appid ?? null);
   etat.courant = j;
   if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
+  if (change && j) { // un jeu démarre : F6 s'ouvrira sur ses succès ; si tu es déjà dans l'app, elle ne change pas de page sous tes yeux
+    if (document.hidden) { if (etat.page !== "accueil") etat.page = "succes"; } else if (etat.page !== "succes") bulle(`${j.nom} est lancé : ses succès sont dans Succès`, "lecture", 3500);
+  }
   if (etat.page !== "reglages") rendre();
 });
 ipcRenderer.on("epingles", (_, e) => {
