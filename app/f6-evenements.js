@@ -281,7 +281,7 @@ ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (etat.page === "ami
 ipcRenderer.on("profil", (_, d) => {
   recevoirProfil(d);
   if (d.fini) etat.profilsEnRoute.delete(d.steamid);
-  if (etat.page === "profil" && d.steamid === idProfil()) rendre(); else if (d.fini) preparerProfils();
+  if ((etat.page === "profil" && d.steamid === idProfil()) || (etat.page === "succes" && !jeuAffiche() && d.steamid === moiId())) rendre(); else if (d.fini) preparerProfils();
 });
 ipcRenderer.on("mode-jeu", (_, v) => { etat.modeJeu = v; document.body.classList.toggle("en-jeu", v); });
 ipcRenderer.on("agrandie", (_, v) => { $("agrandir").innerHTML = icone(v ? "restaurer" : "agrandir", 14); $("agrandir").title = v ? "Restaurer" : "Agrandir"; });

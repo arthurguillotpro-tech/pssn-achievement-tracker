@@ -26,10 +26,11 @@ function pageTableau() {
     ${tuile("profil", "flamme", serie?.actuelle || 0, serie?.actuelle ? (serie.aujourdhui ? `${serie.actuelle > 1 ? "jours" : "jour"} d'affilée` : "à prolonger aujourd'hui") : "série à lancer")}
     ${tuile("amis:saison", "trophee", place ? `${place}<sup>${place === 1 ? "er" : "e"}</sup>` : "–", place ? `de la saison, sur ${classe.length}` : "pas encore classé")}
     ${b ? tuile("amis:bingo", "grille", `${b.nb}<small>/9</small>`, b.lignes ? nb(b.lignes, "ligne") + " au Bingo" : "cases du Bingo", `<span class="mini-grille">${b.coches.map((c) => `<i class="${c ? "on" : ""}"></i>`).join("")}</span>`) : ""}</div>` : "";
-  // tes derniers trophées : [date, rareté, nom] de chaque déblocage
-  const miens = jeux.flatMap((g) => (g.deblocages || []).filter((d) => d[2]).map((d) => ({ g, quand: d[0], pct: d[1], nom: d[2] }))).sort((x, y) => y.quand - x.quand).slice(0, 6);
-  const trophee = (x) => `<button class="presque" data-voir-succes="" data-appid="${x.g.appid}" data-de="${moi}" data-nom="${esc(x.nom)}" title="${esc(x.nom)} · ${esc(x.g.nom)}">${gemme(palierDuPct(x.pct))}
-    <span class="qui"><b>${esc(x.nom)}</b><small>${esc(x.g.nom)} · ${ilYa(x.quand)}</small></span></button>`;
+  // tes derniers trophées, avec leur nom et leur icône : préparés par le moteur, comme sur ton profil
+  const miens = (etat.profils[moi]?.derniers || []).slice(0, 6);
+  const trophee = (x) => { const p = palierDuPct(x.pct), titre = x.nom || `Trophée ${PALIERS[p].article}`; return `<button class="presque" data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${moi}" data-nom="${esc(x.nom || "")}" title="${esc(titre)} · ${esc(x.jeu)}">
+    ${x.icone ? `<span class="icone-succes p-${p}"><img src="${esc(x.icone)}" alt="" loading="lazy"></span>` : gemme(p)}
+    <span class="qui"><b>${esc(titre)}</b><small>${esc(x.jeu)} · ${ilYa(x.quand)}</small></span></button>`; };
   const pres = a?.presence || {}, joue = (a?.membres || []).filter((id) => pres[id]?.jeu).slice(0, 5), fil = (etat.activite || a?.fil || []).slice(0, 15);
   const enCeMoment = joue.length ? `<section class="panneau"><h3 class="section">${icone("lecture", 15)} En ce moment</h3>
     ${joue.map((id) => `<button class="ami-ligne" data-profil="${id}" title="Voir le profil de ${esc(a.profils[id]?.nom || id)}"><span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[id]?.avatar || "")}" alt=""><i class="pastille jeu"></i></span>

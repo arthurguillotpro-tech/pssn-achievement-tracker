@@ -866,7 +866,7 @@ body.peu-anim .contenu:active { transform: none; }
 .presque > img { flex: none; width: 74px; height: 35px; border-radius: 7px; object-fit: cover; }
 .presque .reste { flex: none; min-width: 48px; text-align: right; font-weight: 700; font-size: 16px; } .presque .reste small { display: block; font-size: 10.5px; font-weight: 400; color: var(--texte-pale); }
 :is(.presque, .ami-ligne) .qui :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } :is(.presque, .ami-ligne) .qui b { font-size: 13.5px; }
-.ami-ligne .icone-succes { flex: none; width: 34px; height: 34px; border-radius: 10px; }
+:is(.ami-ligne, .presque) .icone-succes { flex: none; width: 34px; height: 34px; border-radius: 10px; }
 @media (max-width: 760px) { .tableau { grid-template-columns: minmax(0, 1fr); } }
 .titre-jeu { display: block; height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 20px; text-align: left; color: var(--texte-doux); }
 .capsule.choisi .titre-jeu, .capsule:hover .titre-jeu { color: var(--texte); }

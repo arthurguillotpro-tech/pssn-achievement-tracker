@@ -92,6 +92,7 @@ function rendre() {
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
   noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
+  else if (etat.page === "succes" && !j) demanderProfil(moiId()); // accueil : tes derniers trophées
   if ((etat.page === "amis" || (etat.page === "succes" && !j)) && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");

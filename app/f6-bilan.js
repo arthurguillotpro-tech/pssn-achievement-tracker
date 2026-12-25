@@ -27,7 +27,7 @@ function pageBilan() {
   const annee = [], parJeu = [];
   for (const g of jeux) {
     const d = (g.deblocages || []).filter(([q]) => q >= debut && q < fin);
-    if (d.length) { annee.push(...d.map((x) => [...x, g])); parJeu.push({ g, n: d.length }); }
+    if (d.length) { annee.push(...d.map(([quand, pct, nom]) => [quand, pct, nom, g])); /* le nom n'est gardé que pour les succès or et mieux */ parJeu.push({ g, n: d.length }); }
   }
   parJeu.sort((x, y) => y.n - x.n);
   if (!annee.length) return `<div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Aucun succès débloqué ${cetteAnnee}${an === actuelle ? " pour l'instant" : ""}.</p></div>${choixAn}</div>`;
