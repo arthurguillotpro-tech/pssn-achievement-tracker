@@ -1,4 +1,9 @@
 {
+  "1.2.1": [
+    "Accueil : tes amis en jeu et leurs derniers succès ont chacun leur cadre.",
+    "Accueil : « Tes derniers trophées » remplit l'espace vide, et le nom des jeux à reprendre se lit bien, sous l'image.",
+    "Profil : la liste des membres est à droite, comme sur Discord : en jeu, en ligne, hors ligne."
+  ],
   "1.2.0": [
     "De vrais menus déroulants partout : couleurs, filtres, tri, année, profils. Pour les couleurs, passe la souris dessus pour les essayer.",
     "Nouvel accueil quand aucun jeu n'est lancé : quoi reprendre, ce qui est presque fini, ta série, ta saison, ton Bingo et tes amis.",

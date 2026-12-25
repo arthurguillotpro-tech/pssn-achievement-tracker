@@ -660,7 +660,7 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 .carte-badges { container-type: inline-size; display: flex; flex-direction: column; }
 .carte-badges h3 small { margin-left: auto; font-weight: 500; font-size: 11.5px; color: var(--texte-pale); }
 .badges-saison { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(84px, 1fr); gap: 8px; margin: 4px 6px 6px; }
-@container (min-width: 640px) { .badges-saison { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 540px) { .badges-saison { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @container (max-width: 330px) { .badges-saison { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .badge-saison { --c: transparent; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 9px 4px 8px; border-radius: 12px; text-align: center;
   background: linear-gradient(color-mix(in srgb, var(--c) 13%, transparent), transparent 75%), rgba(255, 255, 255, .035); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 32%, transparent); }
@@ -813,7 +813,6 @@ body.peu-anim .contenu:active { transform: none; }
 .menu-coche { flex: none; width: 14px; height: 14px; color: var(--bleu); } .menu-coche .ic { display: block; }
 .menu-avatar { flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--marine); object-fit: cover; }
 .menu-aide { margin: 6px 10px 8px; font-size: 12.5px; color: var(--texte-doux); }
-.joue-a { color: #4ade80 !important; } .menu-nom .joue-a { display: block; overflow: hidden; text-overflow: ellipsis; }
 .menu-couleurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
 .menu-couleurs .menu-choix { gap: 8px; padding: 6px 8px; } .menu-couleurs .menu-choix:not(.actif) .menu-coche { display: none; }
 .menu-couleurs .menu-choix.actif { background: rgba(255, 255, 255, .07); }
@@ -838,10 +837,10 @@ body.peu-anim .contenu:active { transform: none; }
 .capsule { container-type: inline-size; } @container (max-width: 92px) { .badge-mois .lib { display: none; } }
 
 /* ---------- 1.2 : accueil sans jeu lancé ---------- */
-.tableau { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); gap: var(--gouttiere); align-items: start; padding-bottom: var(--gouttiere); }
+.tableau { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, 1fr); gap: var(--gouttiere); padding-bottom: var(--gouttiere); }
 .tableau:not(:has(> aside)) { grid-template-columns: minmax(0, 1fr); }
 .tableau-gauche { min-width: 0; display: flex; flex-direction: column; gap: var(--gouttiere); }
-.tableau .panneau { padding: 14px; box-shadow: inset 0 0 0 1px var(--bord); } .tableau .section { margin: 0 0 10px 4px; } .tableau .tete-panneau { padding: 0 4px 8px 0; } .tableau .tete-panneau .section { margin-bottom: 0; }
+.tableau .panneau { padding: 14px; box-shadow: inset 0 0 0 1px var(--bord); } .tableau .section { margin: 0 0 10px 4px; } .tableau .tete-panneau { padding: 0 4px 8px 0; flex-wrap: nowrap; } .tableau .tete-panneau .lien { flex: none; } .tableau .tete-panneau .section { margin-bottom: 0; }
 .tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gouttiere); }
 .tuile { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r-carte); cursor: pointer; font: inherit; text-align: left; color: var(--texte); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
 .tuile:hover { background: color-mix(in srgb, var(--panneau) 80%, #fff 5%); }
@@ -849,14 +848,19 @@ body.peu-anim .contenu:active { transform: none; }
 .tuile b { display: block; font-size: 21px; font-stretch: 112%; line-height: 1.15; } .tuile b small, .tuile sup { font-size: 12px; color: var(--texte-doux); }
 .tuile span > small { display: block; font-size: 12px; line-height: 1.35; color: var(--texte-doux); }
 .reprendre-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tableau-gauche { container-type: inline-size; } @container (min-width: 960px) { .reprendre-grille { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.reprendre { position: relative; isolation: isolate; overflow: hidden; min-height: 128px; display: flex; align-items: flex-end; padding: 12px 14px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; text-align: left; color: var(--texte); background: var(--marine); }
-.reprendre > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform 250ms var(--ease-out); }
-.reprendre::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent, rgba(0, 0, 0, .55) 45%, rgba(0, 0, 0, .88)); }
-@media (hover: hover) and (pointer: fine) { .reprendre:hover > img { transform: scale(1.03); } } .peu-anim .reprendre > img { transform: none !important; }
-.reprendre-texte { width: 100%; min-width: 0; } .reprendre-texte b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.reprendre-texte small { display: block; margin: 2px 0 7px; font-size: 12px; color: rgba(255, 255, 255, .78); }
+.reprendre { min-width: 0; overflow: hidden; display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 14px; cursor: pointer; font: inherit; text-align: left; color: var(--texte); background: rgba(255, 255, 255, .04); }
+.reprendre:hover { background: rgba(255, 255, 255, .08); }
+.reprendre > img { width: 100%; aspect-ratio: 460 / 215; object-fit: cover; background: var(--marine); }
+@container (max-width: 959px) { .reprendre { flex-direction: row; align-items: center; } .reprendre > img { width: 38%; max-width: 150px; aspect-ratio: auto; align-self: stretch; min-height: 78px; } .reprendre-texte { flex: 1; } }
+.reprendre-texte { width: 100%; min-width: 0; padding: 9px 12px 11px; } .reprendre-texte b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.reprendre-texte small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 2px 0 7px; font-size: 12px; color: var(--texte-doux); }
 .ligne-jauge { display: flex; align-items: center; gap: 9px; font-size: 12px; } .ligne-jauge .jauge { flex: 1; }
-.presque-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px 10px; }
+.presque-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; } @container (min-width: 820px) { .presque-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.presque > .gemme { flex: none; }
+/* colonne de droite : qui joue, puis les derniers succès, qui prennent toute la hauteur restante et défilent dans leur cadre */
+.tableau > aside { min-width: 0; display: flex; flex-direction: column; gap: var(--gouttiere); }
+.derniers { flex: 1; display: flex; flex-direction: column; } .fil-amis { flex: 1 1 0; min-height: 170px; overflow-y: auto; }
+.ami-ligne .vignette { flex: none; width: 74px; height: 35px; border-radius: 7px; object-fit: cover; }
 .presque, .ami-ligne { width: 100%; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px; border: 0; border-radius: 12px; background: none; cursor: pointer; font: inherit; text-align: left; color: var(--texte); }
 .presque:hover, .ami-ligne:hover { background: rgba(255, 255, 255, .06); }
 .presque > img { flex: none; width: 74px; height: 35px; border-radius: 7px; object-fit: cover; }
@@ -873,4 +877,17 @@ body.peu-anim .contenu:active { transform: none; }
   .podium-carte, .podium-carte.p1 { padding: 8px 10px; } .podium-carte .avatar-ami { --t: 38px !important; } .podium-rang, .podium-ecart { display: none; }
   .podium-carte .podium-nom { margin-top: 2px; font-size: 14px; } .podium-carte .podium-valeur { margin-top: 0; font-size: 18px; } .podium-gemme { top: 6px; left: 8px; }
 }
-@media (max-width: 920px) { .profil-hero .menu-bouton .lib { display: none; } }
+/* profil : liste des membres à droite, comme sur Discord */
+.profil-page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--gouttiere); padding-bottom: var(--gouttiere); }
+.profil-page:has(> .membres) { grid-template-columns: minmax(0, 1fr) 236px; } .profil-page .profil { padding-bottom: 0; }
+.membres { min-height: 0; overflow-y: auto; padding: 8px; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.membres h3 { display: flex; gap: 6px; margin: 16px 8px 6px; font-size: 12px; font-weight: 600; color: var(--texte-pale); }
+.membre { width: 100%; min-width: 0; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 0; border-radius: 11px; background: none; cursor: pointer; font: inherit; text-align: left; color: var(--texte); transition: background-color var(--t-court) ease, opacity var(--t-court) ease; }
+.membre:hover { background: rgba(255, 255, 255, .06); } .membre.actif { background: rgba(255, 255, 255, .11); }
+.membre .qui { gap: 1px; } .membre .qui :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .membre .qui b { font-size: 13.5px; font-weight: 600; } .membre .qui small { color: #4ade80; }
+.membre.absent { opacity: .5; } .membre.absent:is(:hover, .actif, :focus-visible) { opacity: 1; }
+.profil.entre { animation: ouvre-profil 200ms var(--ease-out); } @keyframes ouvre-profil { from { opacity: 0; transform: translateY(6px); } } .peu-anim .profil.entre { animation-name: fondu-profil; } @keyframes fondu-profil { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .profil.entre { animation-name: fondu-profil; } }
+/* fenêtre étroite : seulement les avatars, le nom au survol */
+@media (max-width: 1200px) { .profil-page:has(> .membres) { grid-template-columns: minmax(0, 1fr) 64px; } .membres { padding: 8px 6px; scrollbar-width: none; } .membres h3 { justify-content: center; margin: 10px 0 4px; } .membres h3 span:first-child, .membre .qui { display: none; } .membre { justify-content: center; padding: 5px 0; } }
+.membre .avatar-ami { border-radius: 30%; background: var(--marine); }

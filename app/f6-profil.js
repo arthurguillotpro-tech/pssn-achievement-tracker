@@ -37,14 +37,27 @@ function statutProfil(i) {
   return ["hors", i.vuLe ? `Hors ligne · vu ${ilYa(i.vuLe)}` : "Hors ligne"];
 }
 
+// Liste des membres à droite du profil, rangée comme sur Discord : en jeu, en ligne, hors ligne. Un clic ouvre le profil.
+function listeMembres(id) {
+  const a = etat.amis, pres = a?.presence || {}, app = a?.surApp || {}, nom = (m) => a.profils[m]?.nom || "Ami";
+  if (!a?.membres?.length) return "";
+  const ligne = (m, moi) => { const p = pres[m], jeu = moi ? etat.courant?.nom : p?.jeu, enLigne = moi || p?.statut > 0 || app[m];
+    return `<button class="membre ${m === id ? "actif" : ""} ${jeu || enLigne ? "" : "absent"}" data-profil="${m}" ${m === id ? 'aria-current="true"' : ""} title="${esc(nom(m))}${jeu ? ` joue à ${esc(jeu)}` : enLigne ? " est en ligne" : " est hors ligne"}">
+      <span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[m]?.avatar || "")}" alt="">${jeu ? '<i class="pastille jeu"></i>' : enLigne ? '<i class="pastille connecte"></i>' : ""}</span>
+      <span class="qui"><b>${esc(nom(m))}${moi ? " (toi)" : ""}${!moi && app[m] ? '<img class="sur-app" src="icone.png" alt="" title="Sur l\'app en ce moment">' : ""}</b>${jeu ? `<small>${esc(jeu)}</small>` : ""}</span></button>`; };
+  const tri = [...a.membres].sort((x, y) => nom(x).localeCompare(nom(y)));
+  const enJeu = tri.filter((m) => pres[m]?.jeu), enLigne = tri.filter((m) => !pres[m]?.jeu && (pres[m]?.statut > 0 || app[m])), hors = tri.filter((m) => !enJeu.includes(m) && !enLigne.includes(m));
+  return `<aside class="membres" aria-label="Membres de Passione">${ligne(moiId(), true)}
+    ${[["En jeu", enJeu], ["En ligne", enLigne], ["Hors ligne", hors]].map(([titre, l]) => l.length ? `<h3><span>${titre}</span> <span class="chiffres">${l.length}</span></h3>${l.map((m) => ligne(m)).join("")}` : "").join("")}</aside>`;
+}
+
 function pageProfil() {
+  return `<div class="profil-page">${contenuProfil()}${listeMembres(idProfil())}</div>`;
+}
+function contenuProfil() {
   const id = idProfil(), moi = id === moiId(), pr = etat.amis?.profils || {};
-  const membres = [moiId(), ...(etat.amis?.membres || [])].filter(Boolean);
-  const pres = etat.amis?.presence || {};
-  const autres = membres.length > 1 ? menu("profils", `${icone("amis", 14)}<span class="lib">Changer de profil</span>`, membres.map((m) => choixMenu(`data-profil="${m}"`, m === moiId() ? "Moi" : esc(pr[m]?.nom || "Ami"), { actif: m === id,
-    avant: `<img class="menu-avatar" src="${esc(pr[m]?.avatar || "")}" alt="">`, aide: m === moiId() ? "" : pres[m]?.jeu ? `<span class="joue-a">joue à ${esc(pres[m].jeu)}</span>` : pres[m]?.statut > 0 ? "En ligne" : "" })).join(""), { panneau: "panneau-m", titre: "Voir le profil d'un membre de Passione" }) : "";
   const d = etat.profils[id];
-  if (!d) return `<div class="profil"><div class="entete-page"><div></div>${autres}</div><div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
+  if (!d) return `<div class="profil"><div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
   const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [], o = i.objets, b = i.badges;
   const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";
   const [cs, txtStatut] = i.erreur ? ["hors", esc(i.erreur)] : statutProfil(i);
@@ -73,7 +86,6 @@ function pageProfil() {
           ${b?.nb ? `<span>${nb(b.nb, "badge")}</span>` : ""}
           ${i.cree ? `<span>Sur Steam depuis ${new Date(i.cree * 1000).getFullYear()}</span>` : ""}</div>
         <div class="boutons">${i.url ? `<button class="bouton second" data-ouvrir="${esc(i.url)}"><img class="steam" src="steam.svg" alt=""> Voir sur Steam</button>` : ""}
-          ${autres}
           <button class="bouton second petit" data-profil-maj="${id}" title="Recharger le profil">${icone("actualiser", 14)}</button></div>
       </div>
       ${t ? `<div class="rang-profil">

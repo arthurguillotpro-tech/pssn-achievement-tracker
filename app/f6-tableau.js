@@ -26,18 +26,24 @@ function pageTableau() {
     ${tuile("profil", "flamme", serie?.actuelle || 0, serie?.actuelle ? (serie.aujourdhui ? `${serie.actuelle > 1 ? "jours" : "jour"} d'affilée` : "à prolonger aujourd'hui") : "série à lancer")}
     ${tuile("amis:saison", "trophee", place ? `${place}<sup>${place === 1 ? "er" : "e"}</sup>` : "–", place ? `de la saison, sur ${classe.length}` : "pas encore classé")}
     ${b ? tuile("amis:bingo", "grille", `${b.nb}<small>/9</small>`, b.lignes ? nb(b.lignes, "ligne") + " au Bingo" : "cases du Bingo", `<span class="mini-grille">${b.coches.map((c) => `<i class="${c ? "on" : ""}"></i>`).join("")}</span>`) : ""}</div>` : "";
-  const pres = a?.presence || {}, joue = (a?.membres || []).filter((id) => pres[id]?.jeu).slice(0, 4);
-  const fil = (etat.activite || a?.fil || []).slice(0, joue.length ? 4 : 6);
-  const amisBloc = a?.membres?.length ? `<section class="panneau"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Tes amis</h3><button class="lien" data-aller="amis:classement">Tout voir</button></div>
-    ${joue.map((id) => `<button class="ami-ligne" data-profil="${id}"><span class="avatar-ami" style="--t:32px"><img src="${esc(a.profils[id]?.avatar || "")}" alt=""><i class="pastille jeu"></i></span>
-      <span class="qui"><b>${esc(a.profils[id]?.nom || id)}</b><small class="joue-a">joue à ${esc(pres[id].jeu)}</small></span></button>`).join("")}
-    ${fil.map((e) => { const p = e.palier || palierDuPct(e.pct); return `<button class="ami-ligne" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
+  // tes derniers trophées : [date, rareté, nom] de chaque déblocage
+  const miens = jeux.flatMap((g) => (g.deblocages || []).filter((d) => d[2]).map((d) => ({ g, quand: d[0], pct: d[1], nom: d[2] }))).sort((x, y) => y.quand - x.quand).slice(0, 6);
+  const trophee = (x) => `<button class="presque" data-voir-succes="" data-appid="${x.g.appid}" data-de="${moi}" data-nom="${esc(x.nom)}" title="${esc(x.nom)} · ${esc(x.g.nom)}">${gemme(palierDuPct(x.pct))}
+    <span class="qui"><b>${esc(x.nom)}</b><small>${esc(x.g.nom)} · ${ilYa(x.quand)}</small></span></button>`;
+  const pres = a?.presence || {}, joue = (a?.membres || []).filter((id) => pres[id]?.jeu).slice(0, 5), fil = (etat.activite || a?.fil || []).slice(0, 15);
+  const enCeMoment = joue.length ? `<section class="panneau"><h3 class="section">${icone("lecture", 15)} En ce moment</h3>
+    ${joue.map((id) => `<button class="ami-ligne" data-profil="${id}" title="Voir le profil de ${esc(a.profils[id]?.nom || id)}"><span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[id]?.avatar || "")}" alt=""><i class="pastille jeu"></i></span>
+      <span class="qui"><b>${esc(a.profils[id]?.nom || id)}</b><small>${esc(pres[id].jeu)}</small></span>
+      ${pres[id].jeuId ? `<img class="vignette" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" onerror="this.remove()">` : ""}</button>`).join("")}</section>` : "";
+  const derniers = a?.membres?.length ? `<section class="panneau derniers"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Succès de tes amis</h3><button class="lien" data-aller="amis:classement">Tout voir</button></div>
+    <div class="fil-amis">${fil.map((e) => { const p = e.palier || palierDuPct(e.pct); return `<button class="ami-ligne" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
       <span class="icone-succes p-${p}">${e.icone ? `<img src="${esc(e.icone)}" alt="" loading="lazy">` : gemme(p)}</span>
-      <span class="qui"><b>${esc(e.succes || `Un trophée ${PALIERS[p].article}`)}</b><small>${esc(e.nom)} · ${esc(e.jeu)} · ${ilYa(e.quand)}</small></span></button>`; }).join("") || (joue.length ? "" : `<p class="desc-petite">Rien de neuf chez tes amis ces derniers jours.</p>`)}</section>` : "";
+      <span class="qui"><b>${esc(e.succes || `Un trophée ${PALIERS[p].article}`)}</b><small>${esc(e.nom)} · ${esc(e.jeu)} · ${ilYa(e.quand)}</small></span></button>`; }).join("") || `<p class="desc-petite">Rien de neuf chez tes amis ces derniers jours.</p>`}</div></section>` : "";
   return `${entete("Aucun jeu lancé. Voici où tu en étais.")}
     <div class="tableau"><div class="tableau-gauche">
       ${tuiles}
       ${reprendre.length ? `<section class="panneau"><h3 class="section">${icone("lecture", 15)} Reprendre</h3><div class="reprendre-grille">${reprendre.map(carte).join("")}</div></section>` : ""}
       ${presque.length ? `<section class="panneau"><div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} À portée de main</h3><button class="lien" data-aller="biblio:presque">Tout voir</button></div><div class="presque-grille">${presque.map(ligne).join("")}</div></section>` : ""}
-    </div>${amisBloc ? `<aside>${amisBloc}</aside>` : ""}</div>`;
+      ${miens.length ? `<section class="panneau"><div class="tete-panneau"><h3 class="section">${icone("trophee", 15)} Tes derniers trophées</h3><button class="lien" data-aller="profil">Tout voir</button></div><div class="presque-grille">${miens.map(trophee).join("")}</div></section>` : ""}
+    </div>${enCeMoment || derniers ? `<aside>${enCeMoment}${derniers}</aside>` : ""}</div>`;
 }

@@ -3,7 +3,7 @@
 // ---------- rendu ----------
 const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .tableau";
+const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
 let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
@@ -92,13 +92,17 @@ function rendre() {
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
   noterPosition();
   if (etat.page === "profil") demanderProfil(idProfil());
-  if (etat.page === "amis" && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
+  if ((etat.page === "amis" || (etat.page === "succes" && !j)) && Date.now() - (etat.activiteDate || 0) > 60000 && (etat.amis?.membres || []).length) { etat.activiteDate = Date.now(); ipcRenderer.send("activite"); }
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
   const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
   const contenu = bienvenue() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
-  if (nouvellePage) { adressesAbsentes.clear(); $("page").innerHTML = contenu; } else poser($("page"), contenu);
-  if (nouvellePage) { derniereEntree = cleEntree; $("page").classList.remove("entre", "recule", "avance"); rejouer($("page"), sensArrivee < 0 ? "recule" : sensArrivee > 0 ? "avance" : "entre"); }
+  // d'un profil à l'autre : la liste des membres reste en place, seul le profil change et repart du haut
+  const autreProfil = nouvellePage && etat.page === "profil" && !!$("page").querySelector(".profil-page");
+  if (nouvellePage) adressesAbsentes.clear();
+  if (nouvellePage && !autreProfil) $("page").innerHTML = contenu; else poser($("page"), contenu);
+  if (autreProfil) { derniereEntree = cleEntree; const p = $("page").querySelector(".profil"); p.scrollTop = 0; rejouer(p, "entre"); }
+  else if (nouvellePage) { derniereEntree = cleEntree; $("page").classList.remove("entre", "recule", "avance"); rejouer($("page"), sensArrivee < 0 ? "recule" : sensArrivee > 0 ? "avance" : "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
   cadrerGrille(); // tailles exactes avant de remettre le défilement, sinon la grille « saute »
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
