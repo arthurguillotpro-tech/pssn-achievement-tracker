@@ -1,4 +1,8 @@
 {
+  "0.9.5": [
+    "Mises à jour : une notification Windows te prévient dès qu'une nouvelle version est prête (un clic dessus redémarre l'app pour l'installer), même si la fenêtre est fermée ou si aucun jeu n'est lancé.",
+    "Le menu de l'icône près de l'horloge propose aussi « Rechercher une mise à jour »."
+  ],
   "0.9.4": [
     "Nouvelles gemmes de palier en pixel art : bronze, argent, or, saphir et diamant, partout où un trophée est affiché (et elles brillent dans les notifications).",
     "Badge de rang en haut de la fenêtre : sans cadre autour.",

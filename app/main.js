@@ -1,6 +1,6 @@
 // PSSN Achievement Tracker (serveur Discord Passione) : détecte le jeu Steam lancé et affiche ses succès en direct.
 // F6 grande fenêtre de détails · F9 afficher/masquer l'overlay · F10 révéler/flouter les succès cachés
-const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog } = require("electron");
+const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification } = require("electron");
 const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -655,7 +655,8 @@ function creerDetails(montrer) {
 function menuTray() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...(majPrete ? [{ label: `Redémarrer pour passer à la version ${majPrete}`, click: installerMaj }, { type: "separator" }] : []),
+    ...(majPrete ? [{ label: `Redémarrer pour passer à la version ${majPrete}`, click: installerMaj }, { type: "separator" }]
+      : verifierMaj ? [{ label: "Rechercher une mise à jour", click: () => verifierMaj() }, { type: "separator" }] : []),
     { label: `Ouvrir PSSN Achievement Tracker (${touches.details})`, click: () => ouvrirPage() },
     { type: "separator" },
     { label: "Succès du jeu en cours", click: () => ouvrirPage("succes") },
@@ -960,12 +961,20 @@ function preparerMisesAJour() {
   majOutil.on("update-not-available", () => etatMaj({ quoi: "ajour" }));
   majOutil.on("update-available", (info) => etatMaj({ quoi: "telecharge", version: info.version, pct: 0 }));
   majOutil.on("download-progress", (p) => { if (Math.round(p.percent) !== majEtat?.pct) etatMaj({ quoi: "telecharge", version: majEtat?.version, pct: Math.round(p.percent) }); });
-  majOutil.on("update-downloaded", (info) => { majPrete = info.version; menuTray(); etatMaj({ quoi: "prete", version: info.version }); });
+  majOutil.on("update-downloaded", (info) => {
+    majPrete = info.version; menuTray(); etatMaj({ quoi: "prete", version: info.version });
+    // prévenir aussi hors de l'app (centre de notifications de Windows) : on ne regarde pas forcément F6
+    if (Notification.isSupported()) {
+      const n = new Notification({ title: "PSSN Achievement Tracker", body: `La version ${info.version} est prête. Clique ici pour redémarrer l'app et l'installer (sinon, elle s'installera quand tu la fermeras).`, icon: ICONE });
+      n.on("click", installerMaj); n.show();
+    }
+  });
   majOutil.on("error", (e) => { console.log("Mise à jour impossible pour l'instant :", e.message); etatMaj({ quoi: "erreur" }); });
   verifierMaj = () => majOutil.checkForUpdates().catch(() => {});
   const verifier = () => verifierMaj();
   setTimeout(verifier, 30000);
   setInterval(verifier, 6 * 3600000);
+  menuTray(); // ajoute « Rechercher une mise à jour » au menu de l'icône
 }
 function installerMaj() {
   if (!majOutil || !majPrete) return;
