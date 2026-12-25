@@ -973,14 +973,41 @@ ipcMain.on("triche-ami", (_, { steamid, appid: id }) => amis.basculerTriche(stea
 
 // Mise à jour automatique en fond : ta bibliothèque puis celles de tes amis, toutes les 30 min, seulement hors jeu.
 // Incrémentale (seuls les jeux rejoués sont relus) et 2 requêtes à la fois : en général une seule requête par joueur.
-let analyseEnCours = false;
+let analyseEnCours = false; // analyse des amis (ou mise à jour automatique) en cours
+
+// Analyse de ta bibliothèque, à part de celle des amis : un clic sur « Mettre à jour » marche même pendant qu'ils sont relus.
+// Si elle tourne déjà en fond, le clic s'y raccroche et suit sa progression. L'écran reçoit toujours une fin, réussie ou non.
+let biblioEnCours = null, suiviBiblio = false;
+function analyserBiblio({ paralleles = 4, suivi = false } = {}) {
+  suiviBiblio ||= suivi;
+  return (biblioEnCours ||= (async () => {
+    let avis = null;
+    try {
+      const r = await scanner(cfg, (n, total) => { if (suiviBiblio) details?.webContents.send("biblio-progres", { n, total }); }, { exceptions, paralleles, fichier: FICHIER_BIBLIO });
+      chargerBiblio();
+      if (r.reportes?.length) {
+        const n = r.reportes.length;
+        noter(`Analyse de la bibliothèque : ${n} jeu(x) sans réponse de Steam, à refaire : ${r.reportes.slice(0, 5).join(", ")}`);
+        avis = { texte: `Steam n'a pas répondu pour ${n === 1 ? r.reportes[0] : `${n} jeux`}. ${n === 1 ? "Il sera réessayé" : "Ils seront réessayés"} à la prochaine mise à jour, le reste est à jour.` };
+      }
+    } catch (e) {
+      const cause = e.message === "CLE" ? "ta clé API Steam est refusée (Réglages, Compte et données)" : /timeout|aborted|fetch failed/i.test(e.message) ? "Steam est injoignable, vérifie ta connexion" : e.message;
+      noter(`Analyse de la bibliothèque impossible : ${e.message === "CLE" ? "clé API refusée" : e.message}`);
+      avis = { erreur: true, texte: `Analyse impossible : ${cause.replace(/\.$/, "")}. Tes données d'avant sont gardées.` };
+    } finally {
+      biblioEnCours = null; suiviBiblio = false;
+    }
+    details?.webContents.send("biblio-avis", avis);
+    envoyer("biblio", lireBiblio());
+    return !avis?.erreur;
+  })());
+}
+
 async function majAuto() {
   if (analyseEnCours || appid > 0 || !cfg.apiKey || !pret()) return;
   analyseEnCours = true;
   try {
-    await scanner(cfg, () => {}, { exceptions, paralleles: 2, fichier: FICHIER_BIBLIO });
-    chargerBiblio();
-    envoyer("biblio", lireBiblio());
+    if (!(await analyserBiblio({ paralleles: 2 }))) return; // Steam ne répond pas : inutile d'enchaîner sur les amis
     if (amis.etat().membres.length) await amis.analyser(() => {}, { paralleles: 2 });
     amis.publier();
   } catch (e) {
@@ -995,7 +1022,8 @@ async function succesJoueur(steamid, id) {
   const k = `${steamid}:${id}`, c = cacheSuccesJoueur.get(k);
   if (c && Date.now() - c.t < 600000) return c.v;
   const r = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamid}&appid=${id}&l=french`).catch(() => null);
-  const v = r?.playerstats?.achievements || [];
+  if (!r) return c?.v || []; // Steam n'a pas répondu : on ne retient pas un échec, on redemandera
+  const v = r.playerstats?.achievements || [];
   cacheSuccesJoueur.set(k, { v, t: Date.now() });
   return v;
 }
@@ -1073,18 +1101,7 @@ ipcMain.on("epingler", (_, { appid: id, succes }) => {
   sauverEpingles(id, [...liste]);
 });
 ipcMain.on("analyser-biblio", async () => {
-  if (analyseEnCours) return; // la mise à jour automatique tourne déjà : son résultat arrivera tout seul
-  analyseEnCours = true;
-  try {
-    await scanner(cfg, (n, total) => details?.webContents.send("biblio-progres", { n, total }), { exceptions, fichier: FICHIER_BIBLIO });
-    chargerBiblio();
-    amis?.publier();
-  } catch (e) {
-    noter(["Analyse de la bibliothèque impossible :", e.message === "CLE" ? "clé API refusée" : e.message].join(" "));
-  } finally {
-    analyseEnCours = false;
-  }
-  details?.webContents.send("biblio", lireBiblio());
+  if (await analyserBiblio({ suivi: true })) amis?.publier();
 });
 // Réglages modifiés dans l'app : appliqués tout de suite et gardés dans config.json.
 ipcMain.on("reglages", (_, modif) => changerReglages(modif));

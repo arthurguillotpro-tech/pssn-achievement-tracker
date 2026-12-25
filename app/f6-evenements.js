@@ -124,7 +124,7 @@ document.addEventListener("click", async (e) => {
     return rendre();
   }
   if (t("[data-retour]")) { etat.vu = null; etat.choix = null; return rendre(); }
-  if (t("[data-analyser]")) { etat.analyse = { n: 0, total: "…" }; rendre(); return ipcRenderer.send("analyser-biblio"); }
+  if (t("[data-analyser]")) { etat.avisBiblio = null; etat.analyse = { n: 0, total: "…" }; rendre(); return ipcRenderer.send("analyser-biblio"); }
   if ((el = t("[data-reglage]"))) {
     const defilement = $("bande-themes")?.scrollLeft; // rendre() recrée la bande : on garde sa position
     sauver(el.dataset.reglage, el.dataset.reglage === "seuil" ? Number(el.dataset.valeur) : el.dataset.valeur);
@@ -229,6 +229,7 @@ ipcRenderer.on("jeu-vu", (_, j) => {
   rendre();
 });
 ipcRenderer.on("biblio", (_, b) => { etat.biblio = b; etat.analyse = null; rendre(); });
+ipcRenderer.on("biblio-avis", (_, a) => { etat.avisBiblio = a; }); // suivi de « biblio », qui redessine
 ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (etat.page === "biblio") rendre(); });
 ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
@@ -264,7 +265,7 @@ ipcRenderer.on("amis", (_, a) => {
   if (etat.page !== "reglages") rendre(); // les réglages n'affichent rien des amis : pas de nouveau rendu pendant qu'on y règle un curseur
 });
 ipcRenderer.on("amis-liste", (_, l) => { etat.amisListe = l; if (Array.isArray(l)) for (const f of l) if (f.membre) etat.amisChoix.add(f.steamid); rendre(); });
-ipcRenderer.on("amis-progres", (_, p) => { etat.amisProgres = p; if (etat.page === "amis") rendre(); });
+ipcRenderer.on("amis-progres", (_, p) => { etat.amisProgres = p; if (!p) etat.activiteDate = 0; /* analyse finie : l'activité est à redemander */ if (etat.page === "amis") rendre(); });
 
 $("fermer").innerHTML = icone("fermer", 16);
 $("precedent").innerHTML = icone("retour", 16);

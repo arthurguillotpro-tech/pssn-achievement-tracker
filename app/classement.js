@@ -28,10 +28,20 @@ function resume(succes, pourcents) {
 async function get(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // sinon une requête bloquée fige l'analyse (et son verrou)
   if (r.status === 403 || r.status === 401) throw new Error("CLE");
-  if (r.status === 429) throw new Error("Steam limite les requêtes (429). Réessaie dans quelques minutes.");
+  if (r.status === 429) throw Object.assign(new Error("Steam limite les requêtes (429). Réessaie dans quelques minutes."), { limite: true });
   if (r.status >= 500) throw new Error(`Steam a répondu ${r.status}`); // panne passagère : on réessaiera, sans rien conclure sur le jeu
   if (!r.ok) return null; // jeu sans succès, stats privées, etc.
   return r.json();
+}
+// Clé refusée, profil privé, trop de requêtes : inutile d'insister. Le reste (500, délai dépassé, coupure) mérite un nouvel essai.
+const definitive = (e) => e.message === "CLE" || e.limite || /^Profil privé/.test(e.message);
+async function insister(f, pauses) {
+  for (let n = 0; ; n++) {
+    try { return await f(); } catch (e) {
+      if (definitive(e) || n >= pauses.length) throw e;
+      await new Promise((ok) => setTimeout(ok, pauses[n]));
+    }
+  }
 }
 
 // Les % mondiaux d'un jeu changent peu : partagés entre toi et tes amis pendant une analyse.
@@ -69,13 +79,18 @@ async function jeu(cfg, g, steamId, exceptions) {
 // Analyse incrémentale : un jeu dont le temps de jeu n'a pas bougé depuis la dernière analyse n'a pas pu gagner de succès,
 // on garde son résultat. Analyse complète si la précédente a plus de 7 jours (les % de rareté évoluent) ou si complet = true.
 const SEPT_JOURS = 7 * 86400000;
-async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier = BIBLIO, exceptions = new Set(), complet = false, paralleles = 4 } = {}) {
-  const owned = await get(`${API}/IPlayerService/GetOwnedGames/v1/?key=${cfg.apiKey}&steamid=${steamId}&include_appinfo=1&include_played_free_games=1`);
+// Un jeu que Steam n'arrive pas à donner (certains répondent 500 pendant des heures) n'arrête pas l'analyse : son ancien
+// résultat est gardé, marqué aRefaire, et il est redemandé la fois suivante. resultats.reportes donne leurs noms.
+const PANNE = 8; // autant d'échecs de suite : c'est Steam qui est en panne, pas un jeu
+async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier = BIBLIO, exceptions = new Set(), complet = false, paralleles = 4, pauses = [1500, 4000] } = {}) {
+  const owned = await insister(() => get(`${API}/IPlayerService/GetOwnedGames/v1/?key=${cfg.apiKey}&steamid=${steamId}&include_appinfo=1&include_played_free_games=1`), pauses);
   const tous = (owned?.response?.games || []).filter((g) => g.playtime_forever > 0);
-  let avant = new Map();
+  let avant = new Map(), anciens = new Map(); // anciens : tout ce qu'on savait, même périmé, au cas où un jeu ne répond pas
   try {
+    const l = JSON.parse(fs.readFileSync(fichier, "utf8"));
+    anciens = new Map(l.map((r) => [r.appid, r]));
     if (!complet && Date.now() - fs.statSync(fichier).mtimeMs < SEPT_JOURS)
-      avant = new Map(JSON.parse(fs.readFileSync(fichier, "utf8")).filter((r) => r.minutes != null).map((r) => [r.appid, r]));
+      avant = new Map(l.filter((r) => r.minutes != null && !r.aRefaire).map((r) => [r.appid, r]));
   } catch {} // pas encore d'analyse : tout est analysé
   // jeux sans succès (logiciels, démos…) : notés à part avec leur temps de jeu, pour ne pas les redemander à Steam à chaque fois
   const fichierVides = fichier.replace(/\.json$/, "") + "-sans-succes.json";
@@ -89,17 +104,29 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
     : "Profil privé : ses détails de jeux ne sont pas publics.");
   // 4 requêtes en parallèle quand tu cliques sur « Mettre à jour », 2 pour la mise à jour automatique en fond.
   // les jeux inchangés gardent leur résultat ; le compteur de progression ne compte que ce qui est vraiment analysé
-  const resultats = [...inchanges];
-  let i = 0, faits = 0;
+  const resultats = [...inchanges], reportes = [];
+  let i = 0, faits = 0, deSuite = 0, arret = null;
+  const reporter = (g) => { reportes.push(g.name); if (anciens.has(g.appid)) resultats.push({ ...anciens.get(g.appid), aRefaire: true }); };
   await Promise.all(
     Array.from({ length: paralleles }, async () => {
-      while (i < jeux.length) {
-        const g = jeux[i++], r = await jeu(cfg, g, steamId, exceptions);
-        if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
-        progres(++faits, jeux.length);
+      while (i < jeux.length && !arret) {
+        const g = jeux[i++];
+        try {
+          const r = await insister(() => jeu(cfg, g, steamId, exceptions), pauses);
+          if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
+          deSuite = 0;
+        } catch (e) {
+          reporter(g);
+          if (definitive(e) || ++deSuite >= PANNE) arret ||= e;
+        }
+        if (!arret) progres(++faits, jeux.length); // plus aucun compteur envoyé une fois l'analyse arrêtée
       }
     })
   );
+  if (arret && !arret.limite && definitive(arret)) throw arret; // clé refusée ou profil privé : rien à garder
+  while (i < jeux.length) reporter(jeux[i++]); // analyse interrompue : ce qui est déjà lu est gardé, le reste attend la prochaine fois
+  if (arret && reportes.length === jeux.length) throw arret; // rien n'a pu être lu
+  resultats.reportes = reportes;
   if (!jeux.length) progres(0, 0);
   fs.mkdirSync(path.dirname(fichier), { recursive: true });
   ecrireSur(fichier, JSON.stringify(resultats));

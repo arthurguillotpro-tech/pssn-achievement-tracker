@@ -127,7 +127,8 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
           { steamId: id, fichier: fichierAmi(id), paralleles });
         noter(id, jeux);
       } catch (e) {
-        d.scores[id] = { erreur: e.message, date: Date.now() };
+        // Steam en panne : le dernier score connu reste affiché ; un profil devenu privé, lui, s'affiche comme tel
+        if (/^Profil privé/.test(e.message) || d.scores[id]?.points == null) d.scores[id] = { erreur: e.message === "CLE" ? "Clé API refusée" : e.message, date: Date.now() };
       }
       sauver();
       publier();

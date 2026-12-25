@@ -802,3 +802,5 @@ body.peu-anim .contenu:active { transform: none; }
 /* succès caché : le trophée sombre à la place de l'icône floutée */
 .trophee-cache { display: grid; place-items: center; padding: 6px 0 2px; }
 @media (max-height: 620px) { .biblio-haut { display: none; } } /* fenêtre minimale : la place va aux jeux */
+/* bibliothèque : ce qui n'a pas pu être lu chez Steam pendant l'analyse */
+.avis-biblio { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12.5px; } .avis-biblio .ic { flex: none; } .avis-biblio.ko { color: #ff9b9b; }

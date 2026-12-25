@@ -1,4 +1,10 @@
 {
+  "1.1.1": [
+    "Correction : l'analyse de la bibliothèque ne reste plus bloquée (par exemple à 32/33). Si Steam ne répond pas pour un jeu, il est réessayé puis mis de côté, et tous les autres sont analysés.",
+    "Un message sous « Bibliothèque » dit quel jeu n'a pas répondu, ou pourquoi l'analyse n'a pas pu se faire.",
+    "« Mettre à jour » marche aussi pendant que l'app relit les bibliothèques de tes amis en fond.",
+    "Le score d'un ami ne disparaît plus du classement quand Steam est en panne."
+  ],
   "1.1.0": [
     "Jeu de base et DLC séparés : quand Steam range les succès par contenu, chacun a sa progression sur la page Succès (un clic ne montre que les siens) et dans l'overlay. Visible pour les jeux déjà lancés sur ce PC.",
     "Notification « terminé à 100 % » quand tu finis le jeu de base ou un DLC, même si le reste n'est pas fini.",

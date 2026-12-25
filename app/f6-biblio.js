@@ -7,7 +7,8 @@ function pageBiblio() {
   const analyse = etat.analyse
     ? `<button class="bouton second" disabled>${icone("actualiser", 14)} Analyse ${etat.analyse.n} / ${etat.analyse.total}</button>`
     : `<button class="bouton second" data-analyser>${icone("actualiser", 14)} Mettre à jour</button>`;
-  if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Lance une première analyse pour classer tes jeux.</p></div>${analyse}</div>`;
+  const a = etat.avisBiblio, avis = a && !etat.analyse ? `<p class="avis-biblio ${a.erreur ? "ko" : ""}">${icone(a.erreur ? "alerte" : "info", 14)} ${esc(a.texte)}</p>` : "";
+  if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Lance une première analyse pour classer tes jeux.</p>${avis}</div>${analyse}</div>`;
   const jeux = etat.biblio.jeux;
   const moi = etat.amis?.moi;
   const commences = jeux.filter((g) => g.faits > 0);
@@ -20,7 +21,7 @@ function pageBiblio() {
   const vitrine = etat.filtreBiblio === "finis";
   const exception = (etat.biblio.exceptions || []).includes(g?.appid);
   return `
-    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${nb(jeux.length, "jeu")} avec des succès sur ton compte Steam.</p></div>${analyse}</div>
+    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${nb(jeux.length, "jeu")} avec des succès sur ton compte Steam.</p>${avis}</div>${analyse}</div>
     ${aDesPoints() && moi ? `<div class="biblio-haut"><div class="stats">
       ${stat(nombre(moi.points), `points · rang ${moi.rang.nom}`, "or")}
       ${Object.entries(PALIERS).map(([id, p]) => stat(`${gemme(id)}${nombre(moi.paliers[id] || 0)}`, p.nom.toLowerCase(), `palier" style="--p:${p.couleur}`)).join("")}
