@@ -28,7 +28,9 @@ function rendre() {
     $("ambiance").classList.toggle("leger", !!j?.fond);
   }
   $("menu").innerHTML = Object.entries(PAGES).map(([k, v]) => `<button data-page="${k}" class="${etat.page === k ? "actif" : ""}">${v}</button>`).join("");
-  const focus = document.activeElement?.id === "recherche" ? document.activeElement.selectionStart : null;
+  // champ de saisie en cours (recherche, ami, réglage) : il garde le curseur même si une mise à jour en direct redessine la page
+  const champ = document.activeElement?.matches?.("input[id]") ? document.activeElement : null;
+  const focus = champ ? { id: champ.id, pos: champ.type === "range" ? null : champ.selectionStart } : null;
   const vue = [etat.page, etat.filtreSucces, etat.filtreBiblio, j?.appid, etat.recherche, etat.profilId].join("|"), choix = `${etat.choix}|${etat.choixJeu}`;
   const garde = vue === derniereVue ? [...$("page").querySelectorAll(DEFILABLES)].map((e) => (e.classList.contains("detail") && choix !== dernierChoix ? 0 : e.scrollTop)) : [];
   noterPosition();
@@ -46,7 +48,7 @@ function rendre() {
   $("rang").title = moi?.rang?.suivant ? `Voir mon profil · ${moi.rang.nomSuivant} à ${nombre(moi.rang.suivant)} points` : "Voir mon profil";
   $("rang").innerHTML = moi && aDesPoints() ? `${badgeRang(moi.rang.niveau, 30)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
     ${moi.rang.suivant ? `<span class="jauge progres"><i style="width:${((moi.points - moi.rang.min) / (moi.rang.suivant - moi.rang.min)) * 100}%"></i></span>` : ""}` : "";
-  if (focus !== null && $("recherche")) { $("recherche").focus(); $("recherche").setSelectionRange(focus, focus); }
+  if (focus && $(focus.id)) { $(focus.id).focus(); if (focus.pos != null) try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
   const c = etat.courant;
   $("etat").innerHTML = (c ? `<span class="point"></span><span class="texte-etat">Suivi en direct : ${esc(c.nom)}, ${c.succes.filter((s) => s.fait).length} succès sur ${c.succes.length}</span>`
     : `<span class="point off"></span><span class="texte-etat">Aucun jeu Steam lancé pour l'instant</span>`) +

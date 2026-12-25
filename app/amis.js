@@ -202,7 +202,8 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
         const r = await get(`${API}/IPlayerService/GetRecentlyPlayedGames/v1/?key=${cfg.apiKey}&steamid=${id}&count=5`);
         const vus = (tempsVu[id] ||= {});
         for (const g of r.response?.games || []) {
-          if (vus[g.appid] === g.playtime_forever) continue;
+          // le jeu auquel il joue en ce moment est toujours revérifié (Steam ne met pas toujours son temps de jeu à jour pendant la partie)
+          if (vus[g.appid] === g.playtime_forever && g.appid !== p?.jeuId) continue;
           // un jeu sans succès (logiciel, démo…) fait répondre 400 à Steam : on passe au jeu suivant au lieu d'abandonner l'ami
           try { await verifierJeu(id, g.appid, g.name); vus[g.appid] = g.playtime_forever; }
           catch (e) { if (/400/.test(e.message)) vus[g.appid] = g.playtime_forever; else journal(`${nomDe(id)} : ${g.name} illisible (${e.message})`); }
@@ -228,8 +229,11 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       presence = p2;
       for (const p of joueurs) if (d.profils[p.steamid]) d.profils[p.steamid].avatar = p.avatarmedium || d.profils[p.steamid].avatar; // avatar changé sur Steam
       const enJeu = joueurs.filter((p) => p.gameid);
+      // un ami dont l'app est ouverte annonce lui-même ses succès à la seconde : inutile de redemander à Steam chaque minute
+      // (la vérification toutes les 5 minutes confirme quand même ses succès et ses points)
+      const aVerifier = enJeu.filter((p) => !surApp[p.steamid]?.annonce);
       if (enJeu.length) journal(`en jeu : ${enJeu.map((p) => `${nomDe(p.steamid)} (${p.gameextrainfo || p.gameid})`).join(", ")}`);
-      for (const p of enJeu) {
+      for (const p of aVerifier) {
         try { change = (await verifierJeu(p.steamid, Number(p.gameid), p.gameextrainfo)) || change; }
         catch (e) { if (!/400/.test(e.message)) journal(`${nomDe(p.steamid)} : succès illisibles (${e.message})`); }
       }

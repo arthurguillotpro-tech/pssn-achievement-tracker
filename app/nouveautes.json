@@ -1,4 +1,18 @@
 {
+  "1.0.0": [
+    "Alertes d'amis instantanées : quand un ami Passione débloque un succès, son app te prévient en quelques secondes, sans attendre Steam (avant, il fallait parfois plusieurs minutes). Ses points comptent dès que Steam confirme le succès.",
+    "Réglages, Notifications : bouton « Tester les notifications » pour vérifier en un clic que l'overlay s'affiche bien sur ton écran, avec le son.",
+    "Réglages, À propos : « Copier le rapport » prépare un rapport (version, réglages, état du suivi et de tes amis, journal) à coller sur Discord si quelque chose ne marche pas. Ta clé API n'y est jamais.",
+    "Bilan : tu peux revoir les années précédentes. En janvier, l'année qui vient de finir s'affiche d'abord.",
+    "Plusieurs alertes d'un coup passent maintenant toutes, l'une après l'autre (avant, l'overlay pouvait se fermer au milieu).",
+    "Hors jeu, les notifications respectent aussi ton choix de son et de durée.",
+    "« Copier le nom » d'un succès marche de nouveau.",
+    "Images de Steam qui ne chargent pas (hors ligne, jeu retiré) : plus d'icône d'image cassée.",
+    "Plus solide : les fichiers (config, bibliothèque, amis) sont écrits d'un seul coup et ne peuvent plus être abîmés par une coupure ; la détection du jeu se relance seule si Windows l'arrête ; le lien avec tes amis se refait seul après une mise en veille ; les erreurs imprévues sont notées dans un journal au lieu d'afficher une fenêtre d'erreur.",
+    "Plus léger : les jeux sans succès (logiciels, démos) ne sont plus redemandés à Steam à chaque mise à jour, et les amis qui ont l'app ouverte ne sont plus interrogés chaque minute.",
+    "Traduction automatique : un message clair quand le service gratuit a atteint sa limite du jour.",
+    "Activité des amis : le nom du jeu reste sur la ligne du trophée. Survoler l'icône près de l'horloge montre ta progression sur le jeu en cours."
+  ],
   "0.9.7": [
     "Page Amis entièrement refaite : un podium pour les trois premiers (et ta place si tu n'y es pas, avec ce qu'il te manque pour passer devant), un classement triable par points, jeux à 100 % ou trophées rares, le statut en direct de chacun, et l'activité regroupée par jour avec un filtre « Rares ».",
     "Présence sur l'app : tu vois quels amis ont l'app ouverte (petit logo à côté de leur nom), en plus de leur statut Steam. Se coupe dans Réglages, Compte et données.",

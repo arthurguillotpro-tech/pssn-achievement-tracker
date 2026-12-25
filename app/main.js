@@ -754,7 +754,7 @@ function menuTray() {
     { label: "Bibliothèque", click: () => ouvrirPage("biblio") },
     { label: "Mon profil", click: () => ouvrirPage("profil") },
     { label: "Amis Passione", click: () => ouvrirPage("amis") },
-    { label: `Bilan ${new Date().getFullYear()}`, click: () => ouvrirPage("bilan") },
+    { label: "Bilan de l'année", click: () => ouvrirPage("bilan") },
     { type: "separator" },
     { label: `${masque ? "Afficher" : "Masquer"} l'overlay (${touches.overlay})`, click: basculerOverlay },
     { label: `Révéler les succès cachés (${touches.reveler})`, click: () => envoyer("reveler") },
@@ -1096,7 +1096,7 @@ async function signalerPresence(ferme = false) {
   dernierSignal = { t: Date.now(), jeu: jeuNom };
   try {
     await fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(ferme ? 1500 : 10000), headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: ferme ? null : jeuNom, f: ferme || undefined }) });
+      body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: ferme ? null : jeuNom, f: ferme || undefined, an: 1 }) }); // an : cette app annonce ses succès elle-même
   } catch {} // pas grave : on réessaiera au prochain signal
 }
 // Tes succès, annoncés tout de suite sur le même canal (regroupés s'il en tombe plusieurs en 2 secondes).
@@ -1116,15 +1116,15 @@ function annoncerSucces(j, neufs) {
 // Lecture en continu du canal : présence de tes amis et leurs succès annoncés, à la seconde.
 const vusApp = {};
 function majSurApp() {
-  amis?.definirSurApp(Object.fromEntries(Object.entries(vusApp).filter(([, v]) => !v.ferme && Date.now() - v.t < FRAIS_MS).map(([k, v]) => [k, { depuis: v.t, version: v.version, jeu: v.jeu }])));
+  amis?.definirSurApp(Object.fromEntries(Object.entries(vusApp).filter(([, v]) => !v.ferme && Date.now() - v.t < FRAIS_MS).map(([k, v]) => [k, { depuis: v.t, version: v.version, jeu: v.jeu, annonce: v.annonce }])));
 }
 function traiterMessagePresence(m) {
+  if (m.event !== "message" || !amis) return; // « open », « keepalive » : signes de vie du relais
   if (m.id) dernierMessage = m.id; // reprise après une coupure : à partir de là, sans relire ce qu'on a déjà vu
-  if (m.event !== "message" || !amis) return;
   let x; try { x = JSON.parse(m.message); } catch { return; }
   if (!/^\d{17}$/.test(x?.s) || x.s === cfg.steamId || !amis.etat().membres.includes(x.s)) return; // seulement tes amis suivis
   const t = (m.time || 0) * 1000;
-  if (!vusApp[x.s] || t >= vusApp[x.s].t) vusApp[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null };
+  if (!vusApp[x.s] || t >= vusApp[x.s].t) vusApp[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null, annonce: !!x.an || Array.isArray(x.u) };
   if (Array.isArray(x.u)) amis.relayer(x.s, x.j ? String(x.j).slice(0, 80) : null, x.u.slice(0, 20).filter((u) => Number.isInteger(u?.a) && typeof u.i === "string")
     .map((u) => ({ appid: u.a, id: u.i.slice(0, 120), succes: String(u.n || u.i).slice(0, 120), pct: Number.isFinite(u.p) ? u.p : null, quand: Number(u.q) || Math.floor(t / 1000) })),
     Number.isInteger(x.f100) && x.f100 > 0 ? x.f100 : 0);

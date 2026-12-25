@@ -57,6 +57,7 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
+  if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
   if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
   if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
@@ -233,7 +234,7 @@ ipcRenderer.on("amis", (_, a) => {
   etat.amis = a;
   // nouvelles données d'amis : activité rafraîchie (au plus toutes les 5 s)
   if (etat.page === "amis") etat.activiteDate = Math.min(etat.activiteDate || 0, Date.now() - 55000);
-  if (!document.querySelector("select:focus") && document.activeElement?.id !== "recherche") rendre();
+  if (etat.page !== "reglages") rendre(); // les réglages n'affichent rien des amis : pas de nouveau rendu pendant qu'on y règle un curseur
 });
 ipcRenderer.on("amis-liste", (_, l) => { etat.amisListe = l; if (Array.isArray(l)) for (const f of l) if (f.membre) etat.amisChoix.add(f.steamid); rendre(); });
 ipcRenderer.on("amis-progres", (_, p) => { etat.amisProgres = p; if (etat.page === "amis") rendre(); });
