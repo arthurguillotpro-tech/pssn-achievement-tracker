@@ -50,9 +50,31 @@ etape("succès relayés par l'app d'un ami", () => {
   fs.rmSync(dossier, { recursive: true, force: true });
 });
 
+// analyse de la bibliothèque : un jeu sans succès n'est redemandé à Steam que si on y rejoue
+const testSansSucces = (async () => {
+  const os = require("os"), dossier = fs.mkdtempSync(path.join(os.tmpdir(), "pssn-")), fichier = path.join(dossier, "biblio.json");
+  const { scanner } = require(path.join(app, "classement.js"));
+  let minutes = 60;
+  const demandes = [], vraiFetch = global.fetch;
+  global.fetch = async (url) => {
+    const u = String(url), rep = (status, corps) => ({ status, ok: status < 400, json: async () => corps });
+    if (u.includes("GetOwnedGames")) return rep(200, { response: { games: [{ appid: 1, name: "Jeu", playtime_forever: 100 }, { appid: 2, name: "Logiciel", playtime_forever: minutes }] } });
+    if (u.includes("GetPlayerAchievements")) { demandes.push(u.match(/appid=(\d+)/)[1]); return u.includes("appid=2") ? rep(400, {}) : rep(200, { playerstats: { achievements: [{ apiname: "A", achieved: 1, unlocktime: 10 }] } }); }
+    return rep(200, { achievementpercentages: { achievements: [{ name: "A", percent: 50 }] } });
+  };
+  const cfg = { apiKey: "x", steamId: "76561198000000002" };
+  try {
+    await scanner(cfg, () => {}, { fichier });
+    await scanner(cfg, () => {}, { fichier }); // rien n'a bougé : aucune demande
+    minutes = 90; await scanner(cfg, () => {}, { fichier }); // on a rouvert le logiciel : redemandé une fois
+    assert.deepStrictEqual(demandes, ["1", "2", "2"]);
+    ok++; console.log("✅ jeux sans succès pas redemandés");
+  } finally { global.fetch = vraiFetch; fs.rmSync(dossier, { recursive: true, force: true }); }
+})();
+
 // textes des nouveautés : la version de package.json a les siennes
 etape("nouveautés de la version", () => {
   const v = require("../package.json").version;
   assert.ok((JSON.parse(fs.readFileSync(path.join(app, "nouveautes.json"), "utf8"))[v] || []).length, `aucune nouveauté pour ${v}`);
 });
-console.log(`\n${ok} tests réussis`);
+testSansSucces.then(() => console.log(`\n${ok} tests réussis`), (e) => { console.error("❌ jeux sans succès pas redemandés :", e.message); process.exit(1); });

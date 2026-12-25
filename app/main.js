@@ -1104,12 +1104,15 @@ let aAnnoncer = [], minuteurAnnonce = null;
 function annoncerSucces(j, neufs) {
   if (!pret() || !R.visibleApp || j.de) return;
   const fini = j.succes.length > 0 && j.succes.every((x) => x.fait); // platine : l'annonce le dit aussi
-  aAnnoncer.push(...neufs.map((x) => ({ a: j.id, i: x.id, n: x.nom, p: x.pct, q: x.quand || Math.floor(Date.now() / 1000) })));
+  aAnnoncer.push(...neufs.map((x) => ({ a: j.id, i: x.id.slice(0, 100), n: String(x.nom).slice(0, 80), p: x.pct, q: x.quand || Math.floor(Date.now() / 1000) })));
   clearTimeout(minuteurAnnonce);
   minuteurAnnonce = setTimeout(() => {
-    const u = aAnnoncer.splice(0, 20);
-    fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: j.nom, u, ...(fini ? { f100: j.succes.length } : {}) }) }).catch(() => {});
+    // 10 succès au plus par message : le relais refuse les messages de plus de 4 Ko
+    while (aAnnoncer.length) {
+      const u = aAnnoncer.splice(0, 10), dernier = !aAnnoncer.length;
+      fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ s: cfg.steamId, v: app.getVersion(), j: j.nom.slice(0, 80), u, an: 1, ...(fini && dernier ? { f100: j.succes.length } : {}) }) }).catch(() => {});
+    }
     dernierSignal = { t: Date.now(), jeu: j.nom }; // vaut aussi signal de présence
   }, 2000);
 }
