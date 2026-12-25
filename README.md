@@ -19,7 +19,9 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 - **Amis Passione** : classement avec podium, activité du jour, profils, qui joue et qui a l'app ouverte. Quand un ami débloque un succès, son app te prévient en quelques secondes. Anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
 - **Fiche 100 % et plan de chasse** : pour chaque jeu, le nombre de parties qu'il faut probablement (estimé d'après les textes des succès), une difficulté sur 10, le temps des membres qui l'ont fini, et l'ordre conseillé pour ce qu'il reste.
 - **Saisons, séries et Bingo Passione** : un classement du mois, le jeu du mois, tes jours d'affilée, et une carte de Bingo commune chaque semaine. Tout est calculé à partir des dates de déblocage Steam, sans serveur.
-- **Discord** : relie un salon (webhook) et l'app y publie tes 100 %, tes trophées diamant, tes rangs et tes lignes de Bingo.
+- **Discord** : relie un salon (webhook) et l'app y publie, à ton nom, tes 100 %, tes DLC finis, tes trophées diamant, tes rangs et tes lignes de Bingo.
+- **Jeu de base et DLC** : quand Steam range les succès par contenu, chacun a sa progression et sa notification « terminé à 100 % ». La durée de ta chasse (du premier au dernier succès) s'affiche pour chaque jeu fini.
+- **Stream et tranquillité** : une fenêtre pour OBS (source Navigateur, fond transparent, seulement sur ton PC) et un mode Ne pas déranger dans le menu de l'icône près de l'horloge.
 - **Bilan de l'année** (partageable en image), vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
 
 ## Tes données

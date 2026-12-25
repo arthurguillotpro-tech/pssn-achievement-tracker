@@ -180,3 +180,15 @@ function touchesDansTexte(html, manette = "xbox") {
     return `<span class="combo">${icones.map(([dossier, t, nom]) => `<img class="touche-img" src="touches/${dossier}/${t}.png" alt="${nom}" title="${nom}">`).join(`<span class="plus">+</span>`)}</span>`;
   });
 }
+
+// Temps de chasse (du premier au dernier succès), en secondes : « en 3 h », « en 12 jours », « en 4 mois », « en 2 ans ».
+function dureeChasse(sec) {
+  if (sec == null || sec < 0) return null;
+  const h = sec / 3600, j = h / 24;
+  if (h < 1) return "en moins d'une heure";
+  if (j < 2) return `en ${Math.round(h)} h`;
+  if (j < 60) return `en ${Math.round(j)} jours`;
+  if (j < 730) return `en ${Math.round(j / 30.44)} mois`;
+  return `en ${Math.round(j / 365.25)} ans`;
+}
+if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse }; // aussi pour main.js

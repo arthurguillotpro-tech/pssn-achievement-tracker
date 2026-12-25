@@ -159,7 +159,26 @@ function analyser(succes, textes = {}, reglage = null) {
   return { etiquettes, parties, difficulte, plan, prochain };
 }
 
-module.exports = { analyser, ETIQUETTES };
+// Ensembles Steam (jeu de base, DLC) : seulement quand le jeu en a au moins deux, sinon c'est le 100 % habituel.
+// succes : liste fusionnée (id, fait) ; infos : { id: { ens } } du schéma local ; groupes : { id: nom } du schéma.
+// Un succès sans ensemble va avec le jeu de base.
+function ensembles(succes, infos = {}, groupes = {}) {
+  const par = new Map();
+  for (const s of succes) {
+    const g = infos[s.id]?.ens ?? "base";
+    if (!par.has(g)) par.set(g, []);
+    par.get(g).push(s);
+  }
+  if (par.size < 2) return null;
+  const ordre = [...par.keys()].sort((a, b) => (a === "base" ? -1 : b === "base" ? 1 : Number(a) - Number(b)));
+  return ordre.map((g, i) => {
+    const l = par.get(g), brut = (groupes[g] || "").trim();
+    const nom = /^base game$/i.test(brut) ? "Jeu de base" : brut || (i === 0 ? "Jeu de base" : `Contenu additionnel ${i}`);
+    return { id: String(g), nom, ids: l.map((s) => s.id), faits: l.filter((s) => s.fait).length, total: l.length };
+  });
+}
+
+module.exports = { analyser, ETIQUETTES, ensembles };
 
 if (require.main === module) {
   const assert = require("assert");
@@ -176,6 +195,12 @@ if (require.main === module) {
   assert.deepStrictEqual(f.etiquettes.b.sort(), ["contrainte", "difficulte", "histoire"]);
   assert.ok(f.etiquettes.e.includes("grind") && f.etiquettes.d.includes("collection"));
   assert.strictEqual(f.prochain, "c");
+  // ensembles : un seul, rien ; deux, le premier est le jeu de base ; « Base Game » en français
+  const ss = [{ id: "a", fait: true }, { id: "b", fait: true }, { id: "c", fait: false }];
+  assert.strictEqual(ensembles(ss, { a: { ens: 0 }, b: { ens: 0 }, c: { ens: 0 } }), null);
+  const ens = ensembles(ss, { a: { ens: 0 }, b: { ens: 0 }, c: { ens: 7 } }, { 0: "Base Game", 7: "Le Retour" });
+  assert.deepStrictEqual(ens.map((e) => [e.nom, e.faits, e.total]), [["Jeu de base", 2, 2], ["Le Retour", 0, 1]]);
+  assert.deepStrictEqual(ensembles(ss, { c: { ens: 3 } }).map((e) => e.nom), ["Jeu de base", "Contenu additionnel 1"]);
   // deux difficultés « ou plus » : ça se cumule, 1 partie
   const cumul = analyser([{ id: "x", desc: "Finish the game on Hard or higher.", pct: 20 }, { id: "y", desc: "Finish the game on Normal or higher.", pct: 40 }]);
   assert.strictEqual(cumul.parties.min, 1);

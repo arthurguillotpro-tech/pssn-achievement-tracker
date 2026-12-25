@@ -45,7 +45,7 @@ function rendre() {
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
   const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
-  $("page").innerHTML = bienvenue10() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
+  $("page").innerHTML = bienvenue() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
   if (nouvellePage) { derniereEntree = cleEntree; rejouer($("page"), "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
   cadrerGrille(); // tailles exactes avant de remettre le défilement, sinon la grille « saute »
@@ -64,6 +64,7 @@ function rendre() {
   const c = etat.courant;
   $("etat").innerHTML = (c ? `<span class="point"></span><span class="texte-etat">Suivi en direct : ${esc(c.nom)}, ${c.succes.filter((s) => s.fait).length} succès sur ${c.succes.length}</span>`
     : `<span class="point off"></span><span class="texte-etat">Aucun jeu Steam lancé pour l'instant</span>`) +
+    (etat.reglages.nePasDeranger ? `<button class="ndd" data-bascule="nePasDeranger" title="Clique pour réactiver les notifications">${icone("cloche", 13)} Ne pas déranger</button>` : "") +
     (etat.reglages.majPrete ? `<button class="bouton petit maj" data-maj>${icone("actualiser", 13)} Version ${esc(etat.reglages.majPrete)} prête : redémarrer</button>` : "") +
     `<span class="version"><img class="steam" src="steam.svg" alt=""> Données Steam · PSSN Achievement Tracker ${esc(etat.reglages.version || "0.9")}</span>`;
 }
@@ -232,11 +233,13 @@ function cadrerGrille() {
 }
 
 // Arrivée de la 1.0 : un bandeau unique qui montre les grandes nouveautés, jusqu'à ce qu'on le ferme.
-function bienvenue10() {
-  if (etat.bienvenueVue || etat.page === "accueil" || !/^1\./.test(etat.reglages.version || "")) return "";
-  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Bienvenue dans la 1.0</b></span>
-    <span class="bienvenue-texte">Fiche 100 % et plan de chasse sur chaque jeu, Saison et Bingo Passione, publication sur Discord.</span>
-    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="bingo">${icone("grille", 13)} Voir le Bingo</button>
-      <button class="bouton second petit" data-bienvenue="discord">${icone("message", 13)} Relier Discord</button>
+// Bandeau de bienvenue d'une nouvelle version (1.1, 1.2…) : une fois fermé, il ne revient qu'à la version suivante.
+const versionCourte = () => (etat.reglages.version || "").split(".").slice(0, 2).join(".");
+function bienvenue() {
+  if (etat.page === "accueil" || versionCourte() !== "1.1" || etat.bienvenueVue === versionCourte()) return "";
+  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.1</b></span>
+    <span class="bienvenue-texte">Jeu de base et DLC séparés, durée de ta chasse, fenêtre pour ton stream, Discord à ton nom.</span>
+    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="obs">${icone("ecran", 13)} Fenêtre pour le stream</button>
+      <button class="bouton second petit" data-bienvenue="ndd">${icone("cloche", 13)} Ne pas déranger</button>
       <button class="ctrl" data-bienvenue="fermer" title="Fermer" aria-label="Fermer">${icone("fermer", 14)}</button></span></section>`;
 }

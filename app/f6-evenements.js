@@ -25,6 +25,7 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-zoom]"))) return zoomer(Number(el.dataset.zoom));
   if (t("[data-zoom-auto]")) { etat.zoomAuto = !etat.zoomAuto; memoriser(); appliquerZoom(); return rendre(); }
   if (t("[data-effacer]")) { etat.recherche = ""; return rendre(); }
+  if ((el = t("[data-copier-texte]"))) { ipcRenderer.send("copier", el.dataset.copierTexte); bulle("Adresse copiée", "copier"); return; }
   if (t("[data-copier]")) {
     const s = jeuAffiche()?.succes.find((x) => x.id === etat.choix);
     if (s) { ipcRenderer.send("copier", s.nom); bulle(`« ${s.nom} » copié`, "copier"); }
@@ -61,9 +62,9 @@ document.addEventListener("click", async (e) => {
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
   if ((el = t("[data-bienvenue]"))) {
-    etat.bienvenueVue = true;
-    if (el.dataset.bienvenue === "bingo") { etat.page = "amis"; etat.vueAmis = "bingo"; }
-    if (el.dataset.bienvenue === "discord") { etat.page = "reglages"; etat.sectionReglage = "discord"; etat.chercheReglage = ""; }
+    etat.bienvenueVue = versionCourte();
+    const section = { obs: "overlay", ndd: "notifs" }[el.dataset.bienvenue];
+    if (section) { etat.page = "reglages"; etat.sectionReglage = section; etat.chercheReglage = ""; }
     return rendre();
   }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
@@ -89,6 +90,7 @@ document.addEventListener("click", async (e) => {
   if (t("[data-diagnostic]")) { const ok = await ipcRenderer.invoke("diagnostic"); return bulle(ok ? "Rapport copié : colle-le sur Discord" : "Impossible de préparer le rapport", ok ? "copier" : "alerte", 3000); }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
   if ((el = t("[data-lien]"))) return ouvrirSoluce(el.dataset.lien);
+  if ((el = t("[data-ensemble]"))) { etat.ensemble = etat.ensemble === el.dataset.ensemble ? null : el.dataset.ensemble; return rendre(); }
   if ((el = t("[data-jeu]"))) { etat.choixJeu = Number(el.dataset.jeu); return rendre(); }
   if ((el = t("[data-voir]"))) return voirJeu(Number(el.dataset.voir));
   if (t("[data-epingler]")) return epingler();
@@ -117,7 +119,7 @@ document.addEventListener("click", async (e) => {
   }
   if ((el = t("[data-bascule-valeur]"))) { sauver(el.dataset.basculeValeur, el.dataset.valeur === "1"); return rendre(); } // choix oui / non en deux boutons
   if ((el = t("[data-bascule]"))) {
-    const cle = el.dataset.bascule, val = cle === "compagnon" ? etat.reglages[cle] !== true : etat.reglages[cle] === false;
+    const cle = el.dataset.bascule, val = ETEINTS_PAR_DEFAUT.includes(cle) ? etat.reglages[cle] !== true : etat.reglages[cle] === false;
     if (cle === "auDemarrage") { etat.reglages.auDemarrage = val; ipcRenderer.send("demarrage", val); } else sauver(cle, val);
     return rendre();
   }
@@ -202,7 +204,7 @@ ipcRenderer.on("jeu", (_, j) => {
   if (j) etat.reglages = { ...etat.reglages, ...j.reglages };
   const change = (etat.courant?.appid ?? null) !== (j?.appid ?? null);
   etat.courant = j;
-  if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); }
+  if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
   if (etat.page !== "reglages") rendre();
 });
 ipcRenderer.on("epingles", (_, e) => {
@@ -213,6 +215,7 @@ ipcRenderer.on("jeu-vu-echec", () => { etat.chargement = null; rendre(); });
 ipcRenderer.on("jeu-vu", (_, j) => {
   etat.chargement = null;
   const memeJeu = j && etat.vu?.appid === j.appid; // rafraîchissement (marque ratable…) : on garde filtre et sélection
+  if (!memeJeu) etat.ensemble = null;
   etat.vu = j && (j.de || !etat.courant || j.appid !== etat.courant.appid) ? j : null;
   // jeu d'un ami ou jeu fini : on ouvre sur les succès débloqués (avec leurs dates) plutôt que sur une liste « À faire » vide
   const filtre = j && (j.de || j.succes.every((s) => s.fait)) ? "faits" : "afaire";

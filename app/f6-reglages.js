@@ -4,7 +4,7 @@
 function pageReglages() {
   const r = etat.reglages;
   const choix = (cle, options) => `<div class="choix">${options.map(([v, lib]) => `<button data-reglage="${cle}" data-valeur="${v}" class="${r[cle] == v ? "actif" : ""}">${lib}</button>`).join("")}</div>`;
-  const actif = (cle) => (cle === "compagnon" ? r[cle] === true : r[cle] !== false); // l'écran compagnon est désactivé par défaut
+  const actif = (cle) => (ETEINTS_PAR_DEFAUT.includes(cle) ? r[cle] === true : r[cle] !== false);
   const bascule = (cle) => `<button class="interrupteur ${actif(cle) ? "on" : ""}" data-bascule="${cle}" role="switch" aria-checked="${actif(cle)}"></button>`;
   const v = Math.round(r.opacite * 100);
   const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide.replace(/ %/g, "\u00a0%")}</small></div><div class="val">${controle}</div></div>`; // « 100 % » jamais coupé
@@ -65,8 +65,13 @@ function pageReglages() {
         : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran ou utilise l'écran compagnon ci-dessous.", bascule("ecranSecours")),
       ligne("Écran compagnon (téléphone, tablette)", r.adresseCompagnon
         ? `Ouvre <b class="chiffres">${esc(r.adresseCompagnon)}</b> dans le navigateur de ton téléphone, connecté au même Wi-Fi. Windows peut te demander d'autoriser l'accès au réseau la première fois.`
-        : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon"))] },
+        : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon")),
+      ligne("Fenêtre pour le stream (OBS)", r.adresseObs
+        ? `Dans OBS : Sources, +, Navigateur, puis colle <b class="chiffres">${esc(r.adresseObs)}</b> avec une largeur de 420 et une hauteur de 600. Tes notifications de trophées apparaissent sur ton live, sur fond transparent. Ajoute <b>?panneau</b> à la fin de l'adresse pour montrer aussi tes objectifs.`
+        : "Tes notifications de trophées sur ton live, sur fond transparent, avec une source « Navigateur » dans OBS. Seul ton PC peut ouvrir cette page.",
+        `${r.adresseObs ? `<button class="bouton second petit" data-copier-texte="${esc(r.adresseObs)}">${icone("copier", 13)} Copier l'adresse</button>` : ""}${bascule("obs")}`)] },
     { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient.", lignes: [
+      ligne("Ne pas déranger", "Plus aucune notification à l'écran, même en jeu : pratique pendant une partie en ligne ou un live. Tes succès comptent toujours, et l'écran compagnon et la fenêtre OBS les affichent encore. Aussi dans le menu de l'icône près de l'horloge.", bascule("nePasDeranger")),
       ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.",
         choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
       ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
@@ -82,7 +87,7 @@ function pageReglages() {
       ligne("Bingo", "Un ami fait une ligne ou un carton plein au Bingo de la semaine.", bascule("alerteBingo")),
       `<h3 class="sous-titre">Ce que tes amis voient</h3>`,
       ligneVisible] },
-    { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon du serveur Passione.", lignes: lignesDiscord(r) },
+    { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon du serveur Passione.", lignes: lignesDiscord(r, ligne, bascule) },
     { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
       ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
       ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
@@ -136,7 +141,7 @@ const videRecherche = () => `<div class="vide"><strong>Rien ne correspond à « 
 
 
 // Réglages > Discord : relier un salon par son webhook, puis choisir ce qui y est publié.
-function lignesDiscord(r) {
+function lignesDiscord(r, ligne, bascule) { // helpers de pageReglages (ligne, interrupteur)
   if (!r.discordOk) return [
     `<div class="reglage colonne etapes-discord"><div class="lib"><b>Relier un salon</b>
       <small>Le propriétaire du serveur crée le lien une fois : Paramètres du salon, Intégrations, Webhooks, Nouveau webhook, puis Copier l'URL du webhook. Il le partage aux membres en privé (pas dans un salon public : n'importe qui pourrait publier avec).</small></div>
@@ -146,8 +151,9 @@ function lignesDiscord(r) {
   return [
     ligne("Salon relié", "Le lien reste sur ton PC (config.json). Un petit message de test confirme que tout marche.",
       `<span class="ok">${icone("ok", 14)} Relié</span><button class="bouton second petit" data-discord-test>Tester</button><button class="bouton second petit" data-discord-retirer>Retirer</button>`),
+    ligne("Messages à ton nom", "Les messages s'affichent avec ton pseudo et ton avatar Steam, au lieu de « PSSN Achievement Tracker ».", bascule("discordNom")),
     `<h3 class="sous-titre">Ce que l'app publie pour toi</h3>`,
-    ligne("Jeux finis à 100 %", "Une carte avec l'image du jeu et ton temps de jeu.", bascule("discordCent")),
+    ligne("Jeux finis à 100 %", "Une carte avec l'image du jeu, ton temps de jeu et la durée de ta chasse. Aussi quand tu finis le jeu de base ou un DLC.", bascule("discordCent")),
     ligne("Trophées diamant", "Les succès que moins de 1 % des joueurs ont.", bascule("discordDiamant")),
     ligne("Nouveau rang", "Quand tu passes au rang suivant.", bascule("discordRang")),
     ligne("Bingo", "Tes lignes et ton carton plein au Bingo de la semaine.", bascule("discordBingo")),

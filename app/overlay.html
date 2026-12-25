@@ -12,6 +12,9 @@
   body.web { background: var(--ardoise); min-height: 100vh; padding: 14px; max-width: 520px; margin: 0 auto; font-size: 14px; }
   body.web .hud { --opa: 1; }
   body.web .pied { display: none; }
+  /* fenêtre pour le stream (OBS, source navigateur) : fond transparent, rien autour */
+  body.web.obs { background: transparent; min-height: 0; max-width: 420px; margin: 0; padding: 12px; }
+  body.obs .toast { box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
   body.bas { height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; } /* overlay placé en bas de l'écran */
   .hud { position: relative; overflow: hidden;
          background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--bleu) 22%, transparent), transparent 65%), rgba(var(--fond-rgb), var(--opa)); border-radius: 16px; padding: 12px 12px 10px; margin-bottom: 8px; }
@@ -29,6 +32,12 @@
   .avancee .jauge { flex: 1; height: 6px; }
   .avancee .jauge > i { transition: width 900ms var(--ease-in-out); }
 
+  /* jeu de base et DLC : un petit compteur chacun, celui qui est fini passe en couleur */
+  .ensembles { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 7px; }
+  .ens { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: 8px; font-size: 10.5px; color: var(--texte-doux); background: rgba(0, 0, 0, .28); text-shadow: none; }
+  .ens span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ens b { flex: none; font-weight: 600; color: var(--texte); }
+  .ens.fini { color: var(--bleu); background: color-mix(in srgb, var(--bleu) 16%, rgba(0, 0, 0, .3)); } .ens.fini b { color: var(--bleu); }
   /* titres de section : même forme partout, la couleur dit de quoi il s'agit */
   h2 { --c: var(--texte-doux); font-size: 12px; font-weight: 650; color: var(--c); margin: 14px 0 5px; display: flex; align-items: center; gap: 6px; }
   h2 .ic { flex: none; }
@@ -185,6 +194,7 @@ function rendu() {
       <span class="compte chiffres"><b>${faits}</b> / ${tous.length}</span>
     </div>
     <div class="avancee"><div class="jauge progres"><i style="width:${pctAvant}%"></i></div><span class="chiffres">${Math.floor((faits / tous.length) * 100)} %</span></div>
+    ${jeu.ensembles ? `<div class="ensembles">${jeu.ensembles.map((e) => `<span class="ens ${e.faits === e.total ? "fini" : ""}" title="${esc(e.nom)}">${e.faits === e.total ? icone("ok", 11) : ""}<span>${esc(e.nom)}</span><b class="chiffres">${e.faits}/${e.total}</b></span>`).join("")}</div>` : ""}
     ${!restants.length ? `<h2 class="fini">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
     ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans F6</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
@@ -231,6 +241,10 @@ function contenu(n) {
         <div style="min-width:0;flex:1"><div class="quoi">${icone("grille", 13)} Bingo Passione</div>
           <div class="titre large">${n.moi ? (n.plein ? "Carton plein !" : `Tu as ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`) : `${esc(n.nom)} ${n.plein ? "a fait carton plein" : `a ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`}`}</div>
           <small>${n.moi ? "Ta carte de la semaine est dans F6, Amis, Bingo" : "Et toi, où en est ta carte ?"}</small></div></div>` };
+  if (n.type === "ensemble") return { couleur: "var(--bleu)", son: "rang", duree: 8000, fete: true, html: `
+      <div class="corps"><span class="rang">${icone("ruban", 40)}</span>
+        <div style="min-width:0;flex:1"><div class="quoi">${icone("ok", 13)} Terminé à 100 %</div>
+          <div class="titre large">${esc(n.nom)}</div><small>${n.total} succès sur ${n.total}${n.chrono ? `, ${esc(n.chrono)}` : ""} · ${esc(n.jeu)}</small></div></div>` };
   if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
       <div class="corps"><span class="rang">${badgeRang(n.niveau, 56)}</span>
         <div><div class="quoi">Nouveau rang</div><div class="titre large rang">${esc(n.nom)}</div>
@@ -288,7 +302,9 @@ ipcRenderer.on("reglages", (_, r) => { reglages = r; document.body.classList.tog
 let maSerie = null;
 ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.actuelle; maSerie = p?.series?.[p.moi] || null; if (maSerie?.actuelle !== avant) rendu(); });
 ipcRenderer.on("bingo", (_, b) => notifier({ ...b, type: "bingo" }));
-ipcRenderer.on("seul-toast", (_, v) => document.body.classList.toggle("seul-toast", v));
+const OBS = location.pathname === "/obs", OBS_PANNEAU = OBS && new URLSearchParams(location.search).has("panneau");
+if (OBS) document.body.classList.add("obs", ...(OBS_PANNEAU ? [] : ["seul-toast"]));
+ipcRenderer.on("seul-toast", (_, v) => { if (!OBS) document.body.classList.toggle("seul-toast", v); });
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
 ipcRenderer.on("erreur", (_, m) => {
@@ -297,6 +313,7 @@ ipcRenderer.on("erreur", (_, m) => {
 ipcRenderer.on("debloque", (_, s) => notifier(s));
 ipcRenderer.on("ami-rare", (_, e) => notifier({ ...e, type: "ami" }));
 ipcRenderer.on("rang", (_, r) => notifier({ ...r, type: "rang" }));
+ipcRenderer.on("ensemble", (_, e) => notifier({ ...e, type: "ensemble" }));
 ipcRenderer.on("depasse", (_, r) => notifier({ ...r, type: "depasse" }));
 </script>
 </body>

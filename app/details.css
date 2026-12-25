@@ -177,7 +177,8 @@ button.lien { border: 0; background: none; padding: 0; color: var(--bleu); font:
   .menu-reglages .entree { padding: 9px 11px; } }
 .reglage { display: flex; align-items: center; justify-content: space-between; gap: 28px; padding: 14px 0; }
 .reglage + .reglage { border-top: 1px solid var(--bord); }
-.reglage .lib b { display: block; font-weight: 600; }
+.reglage .lib > b { display: block; font-weight: 600; }
+.reglage .lib small b { font-weight: 600; color: var(--texte); } /* adresse ou mot mis en avant dans le texte d'aide : reste dans la phrase */
 .reglage .lib small { display: block; color: var(--texte-doux); font-size: 12.5px; line-height: 1.5; margin-top: 3px; max-width: 480px; }
 .reglage .val { color: var(--texte-doux); display: flex; align-items: center; gap: 8px; flex: none; }
 .choix { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px var(--bord); }
@@ -765,3 +766,23 @@ body.peu-anim .bouton:active, body.peu-anim .filtre:active, body.peu-anim nav bu
   .fiche-resume { padding: 4px 6px; } .fiche-case b { font-size: 15px; } .fiche-case > small { display: none; }
   .fiche-detail { max-height: 120px; }
 }
+
+/* ---------- 1.1 : jeu de base et DLC ---------- */
+.contenus { display: flex; gap: 8px; flex: none; overflow-x: auto; padding-bottom: 2px; }
+.contenu { flex: 1 1 0; min-width: 150px; max-width: 320px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; padding: 10px 13px 11px; border: 0; border-radius: 14px; cursor: pointer; text-align: left; font: inherit;
+  color: var(--texte-doux); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); transition: background var(--t-court, .15s) ease, box-shadow var(--t-court, .15s) ease, transform 140ms var(--ease-out); }
+.contenu:hover { color: var(--texte); background: color-mix(in srgb, var(--panneau) 80%, #fff 4%); }
+.contenu:active { transform: scale(.97); }
+.contenu.actif { color: var(--texte); box-shadow: inset 0 0 0 1.5px var(--bleu), 0 0 0 4px color-mix(in srgb, var(--bleu) 12%, transparent); }
+.contenu .nom-contenu { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: 13px; }
+.contenu .nom-contenu > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contenu .chiffres { font-size: 12px; }
+.contenu .jauge { grid-column: 1 / -1; height: 4px; }
+.contenu.fini .nom-contenu { color: var(--or); }
+body.peu-anim .contenu:active { transform: none; }
+.chrono-chasse { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--texte-doux); font-size: 13px; }
+.chrono-chasse b { color: var(--texte); }
+/* barre du bas : rappel du mode « Ne pas déranger », un clic le coupe */
+.ndd { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; padding: 3px 10px; border: 0; border-radius: 99px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600;
+  color: #ffb36b; background: color-mix(in srgb, #ff9a4d 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #ff9a4d 35%, transparent); }
+.ndd:hover { background: color-mix(in srgb, #ff9a4d 24%, transparent); }

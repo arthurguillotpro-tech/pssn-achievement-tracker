@@ -112,6 +112,15 @@ function listePlan(j, liste) {
     return l.length ? `<h4 class="etape-plan"><span>${esc(e.titre)} <span class="n chiffres">${l.length}</span></span>${e.aide ? `<small>${esc(e.aide)}</small>` : ""}</h4>${l.map(ligneSucces).join("")}` : ""; }).join("");
 }
 
+// Jeu de base et DLC (ensembles Steam) : un bouton chacun avec sa progression ; un clic ne montre que ses succès.
+function contenusJeu(j) {
+  if (!j.ensembles) return "";
+  const bouton = (e) => `<button class="contenu ${etat.ensemble === e.id ? "actif" : ""} ${e.faits === e.total ? "fini" : ""}" data-ensemble="${esc(e.id)}" title="${esc(e.nom)} : ${e.faits} succès sur ${e.total}${etat.ensemble === e.id ? ". Clique à nouveau pour tout revoir" : ""}">
+    <span class="nom-contenu">${e.faits === e.total ? icone("ok", 13) : ""}<span>${esc(e.nom)}</span></span><span class="chiffres">${e.faits}/${e.total}</span>
+    <span class="jauge ${e.faits === e.total ? "or" : "progres"}"><i style="width:${(e.faits / e.total) * 100}%"></i></span></button>`;
+  return `<div class="contenus">${j.ensembles.map(bouton).join("")}</div>`;
+}
+
 function pageSucces() {
   const j = jeuAffiche();
   if (!j) return `<div class="vide"><strong>Aucun jeu lancé</strong>Lance un jeu Steam, ou choisis-en un dans la bibliothèque pour voir ses succès.</div>`;
@@ -140,9 +149,10 @@ function pageSucces() {
     ${j.de ? `<div class="bandeau-ami">${icone("amis", 15)}<span>Tu regardes les succès de <b>${esc(j.de.nom)}</b> : les dates de déblocage aident à repérer une triche.</span>
       <button class="bouton second petit" data-triche="${j.appid}" data-de="${j.de.steamid}">${(etat.amis?.triche?.[j.de.steamid] || []).includes(j.appid) ? "Retirer le signalement" : `${icone("alerte", 14)} Signaler comme triché`}</button></div>` : ""}
     ${j.fiche || j.coop?.length ? `<div class="fiche-et-coop">${ficheJeu(j)}${bandeCoop(j)}</div>` : ""}
-    ${outils(FILTRES_SUCCES, etat.filtreSucces, tous, "data-filtre", "Chercher un succès")}
+    ${contenusJeu(j)}
+    ${outils(FILTRES_SUCCES, etat.filtreSucces, succesDuContenu(j), "data-filtre", "Chercher un succès")}
     <div class="colonnes">
-      <div class="liste">${(etat.filtreSucces === "plan" && j.fiche && !etat.recherche ? listePlan(j, liste) : liste.map(ligneSucces).join("")) || (etat.recherche ? videRecherche() : etat.filtreSucces === "ratables" ? videRatables(j) : `<div class="vide">${etat.filtreSucces === "afaire" ? "<strong>Tout est débloqué</strong>Ce jeu est terminé à 100 %." : "Aucun succès ici."}</div>`)}</div>
+      <div class="liste">${(etat.filtreSucces === "plan" && j.fiche && !etat.recherche ? listePlan(j, liste) : liste.map(ligneSucces).join("")) || (etat.recherche ? videRecherche() : etat.filtreSucces === "ratables" ? videRatables(j) : `<div class="vide">${etat.filtreSucces === "afaire" ? `<strong>Tout est débloqué</strong>${j.ensembles?.some((e) => e.id === etat.ensemble) ? "Ce contenu" : "Ce jeu"} est terminé à 100 %.` : "Aucun succès ici."}</div>`)}</div>
       <aside class="detail">${choisi ? detailSucces(choisi) : ""}</aside>
     </div>`;
 }

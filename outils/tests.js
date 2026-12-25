@@ -8,8 +8,23 @@ let ok = 0;
 const etape = (nom, f) => { f(); ok++; console.log(`✅ ${nom}`); };
 
 // tests intégrés aux modules (ils s'arrêtent en erreur si une vérification échoue)
-for (const [f, args] of [["trophees.js", []], ["fusion.js", []], ["classement.js", ["--test"]]])
+for (const [f, args] of [["trophees.js", []], ["fusion.js", []], ["classement.js", ["--test"]], ["fiche.js", []], ["discord.js", []], ["passione.js", []]])
   etape(f, () => execFileSync(process.execPath, [path.join(app, f), ...args], { stdio: "pipe" }));
+
+// schéma local de Steam : ensembles de succès (jeu de base, DLC) lus avec leurs noms
+etape("ensembles de succès du schéma local", () => {
+  const os = require("os"), { lireSchema } = require(path.join(app, "steamstats.js"));
+  const kv = (o) => Buffer.concat([...Object.entries(o).map(([k, v]) => typeof v === "object"
+    ? Buffer.concat([Buffer.from([0]), Buffer.from(k + "\0"), kv(v)])
+    : typeof v === "number" ? Buffer.concat([Buffer.from([2]), Buffer.from(k + "\0"), (() => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; })()])
+    : Buffer.concat([Buffer.from([1]), Buffer.from(k + "\0"), Buffer.from(v + "\0")])), Buffer.from([8])]);
+  const bit = (nom, g) => ({ name: nom, display: { name: { english: nom }, desc: { english: "d" } }, ...(g != null ? { groupid: g } : {}) });
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pssn-")), "s.bin");
+  fs.writeFileSync(f, kv({ 10: { stats: { 1: { type: "4", bits: { 0: bit("A", 0), 1: bit("B", 0), 2: bit("C", 5) } } }, groups: { 0: { name: { english: "Base Game" } }, 5: { name: { english: "DLC", french: "Le DLC" } } } } }));
+  const l = lireSchema(f);
+  assert.deepStrictEqual(l.map((s) => s.ens), [0, 0, 5]);
+  assert.deepStrictEqual(l.groupes, { 0: "Base Game", 5: "Le DLC" });
+});
 
 // touches dans les astuces : on charge ui.js comme le fait la fenêtre
 const ui = new Function(`${fs.readFileSync(path.join(app, "ui.js"), "utf8")}; return { touchesDansTexte, MANETTE, CLAVIER, PALIERS };`)();

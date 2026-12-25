@@ -5,7 +5,8 @@ const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const ecrireSur = require("./ecrire");
-const { analyser: analyserFiche } = require("./fiche");
+const { analyser: analyserFiche, ensembles: ensemblesJeu } = require("./fiche");
+const { dureeChasse } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
 const passione = require("./passione");
 const http = require("http");
 const os = require("os");
@@ -54,7 +55,7 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
-  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations"];
+  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -72,8 +73,11 @@ const R = {
   discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true, discordBingo: cfg.discordBingo ?? true,
   discordRecap: cfg.discordRecap ?? false, // récap de fin de saison : une seule personne du serveur doit l'activer
   animations: cfg.animations ?? "normal", // normal · reduit (moins de mouvements)
+  discordNom: cfg.discordNom ?? true, // les messages Discord portent ton pseudo et ton avatar Steam
+  obs: cfg.obs ?? false, // fenêtre pour le stream : http://localhost:7777/obs dans une source navigateur d'OBS
+  nePasDeranger: cfg.nePasDeranger ?? false, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
 };
-const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l) });
+const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l), aMonNom: () => R.discordNom });
 const moiPourDiscord = () => ({ nom: amis?.etat().profils[cfg.steamId]?.nom, avatar: amis?.etat().profils[cfg.steamId]?.avatarGrand || amis?.etat().profils[cfg.steamId]?.avatar });
 const PORT_COMPAGNON = 7777;
 const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
@@ -218,6 +222,7 @@ function calculer(j) {
   // textes anglais : ceux du fichier local de Steam si l'API n'a pas répondu
   const textes = Object.keys(j.textesEn || {}).length ? j.textesEn : Object.fromEntries(Object.entries(j.infos || {}).map(([k, v]) => [k, { nom: v.nomEn, desc: v.desc }]));
   j.fiche = analyserFiche(succes, textes, j.aides?._parties);
+  j.ensembles = ensemblesJeu(succes, j.infos, j.local?.groupes);
   return succes;
 }
 
@@ -260,8 +265,12 @@ async function traduireManquants(j, apres) {
   apres();
 }
 
+// Ne pas déranger : les notifications n'arrivent plus dans l'overlay (sauf « Tester les notifications ») ;
+// F6, l'écran compagnon et la fenêtre OBS les reçoivent toujours.
+const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "bingo", "ensemble"]);
+const silence = () => R.nePasDeranger && Date.now() >= testJusqua;
 function envoyer(canal, donnee) {
-  for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send(canal, donnee);
+  for (const w of [win, details]) if (w && !w.isDestroyed() && !(w === win && silence() && NOTIFICATIONS.has(canal))) w.webContents.send(canal, donnee);
   diffuserCompagnon(canal, donnee);
 }
 
@@ -269,6 +278,7 @@ const paquet = (j) => j && {
   appid: j.id, nom: j.nom, succes: j.succes, reglages: R, touches: { ...touches }, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
   ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
   fiche: j.fiche || null, // fiche 100 % : parties, étiquettes, difficulté, plan de chasse
+  ensembles: j.ensembles || null, // jeu de base et DLC (ensembles Steam), quand il y en a au moins deux
   coop: amis?.quiAJeu(j.id).filter((x) => x.steamid !== j.de) || [], // qui, dans Passione, a ce jeu
   de: j.de ? { steamid: j.de, nom: amis?.etat().profils[j.de]?.nom || "Ton ami" } : null, // succès d'un ami (aperçu)
 };
@@ -317,7 +327,7 @@ async function couleursDuJeu(id) {
 function envoyerJeu() {
   envoyer("jeu", paquet(jeu));
   // l'icône près de l'horloge dit où tu en es, au survol
-  tray?.setToolTip(jeu ? `PSSN Achievement Tracker · ${jeu.nom.slice(0, 60)} : ${jeu.succes.filter((s) => s.fait).length}/${jeu.succes.length}` : "PSSN Achievement Tracker");
+  tray?.setToolTip((jeu ? `PSSN Achievement Tracker · ${jeu.nom.slice(0, 60)} : ${jeu.succes.filter((s) => s.fait).length}/${jeu.succes.length}` : "PSSN Achievement Tracker") + (R.nePasDeranger ? " · Ne pas déranger" : ""));
 }
 
 const auDemarrage = () => app.getLoginItemSettings(DEMARRAGE).openAtLogin;
@@ -362,6 +372,7 @@ function reglagesPublics() {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
     pret: pret(), tradPause: Date.now() < quotaTradJusqua, discordOk: discord.valide(cfg.discord), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
+    adresseObs: R.obs || R.compagnon ? `http://localhost:${PORT_COMPAGNON}/obs` : null,
   };
 }
 
@@ -495,7 +506,7 @@ function placerOverlay() {
 let seulToast = false, minuteurFlash = null, testJusqua = 0;
 let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois les fenêtres créées)
 function majVisibilite() {
-  const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua;
+  const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua && !silence();
   const hud = enAvant && !masque;
   const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !masque)));
   // overlay masqué (F9) ou hors jeu : seule la notification apparaît, sans la liste des succès
@@ -514,7 +525,14 @@ function basculerOverlay() {
   menuTray();
 }
 
+// Temps entre le premier et le dernier succès d'un jeu (ou d'un ensemble), en secondes ; null si inconnu.
+function chronoChasse(liste) {
+  const q = liste.map((s) => s.quand).filter((x) => x > 0);
+  return q.length > 1 ? Math.max(...q) - Math.min(...q) : null;
+}
+
 function recalculer() {
+  const finisAvant = new Set((jeu.ensembles || []).filter((e) => e.faits === e.total).map((e) => e.id));
   const apres = calculer(jeu);
   const neufs = nouveaux(jeu.succes, apres);
   jeu.succes = apres;
@@ -528,9 +546,17 @@ function recalculer() {
   annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
   // Discord : trophées diamant et 100 % (seulement en direct, jamais pour un vieux succès retrouvé)
   if (R.discordDiamant) for (const s of neufs.filter((x) => x.palier === "diamant" && Date.now() / 1000 - (x.quand || 0) < 3600)) discord.diamant(moiPourDiscord(), jeu, s);
-  if (R.discordCent && jeu.succes.every((x) => x.fait)) discord.cent(moiPourDiscord(), jeu, jeu.succes.length, Math.round((biblio?.find((g) => g.appid === jeu.id)?.minutes || 0) / 60));
+  const toutFini = jeu.succes.every((x) => x.fait);
+  if (R.discordCent && toutFini) discord.cent(moiPourDiscord(), jeu, jeu.succes.length, Math.round((biblio?.find((g) => g.appid === jeu.id)?.minutes || 0) / 60), dureeChasse(chronoChasse(jeu.succes)));
+  // jeu de base ou DLC terminé (le jeu entier, lui, a déjà sa notification 100 %)
+  const ensFinis = toutFini ? [] : (jeu.ensembles || []).filter((x) => x.faits === x.total && !finisAvant.has(x.id) && neufs.some((n) => x.ids.includes(n.id)));
+  for (const e of ensFinis) {
+    const ids = new Set(e.ids), chrono = dureeChasse(chronoChasse(jeu.succes.filter((x) => ids.has(x.id))));
+    envoyer("ensemble", { nom: e.nom, jeu: jeu.nom, total: e.total, chrono });
+    if (R.discordCent) discord.ensemble(moiPourDiscord(), jeu, e, chrono);
+  }
   majBiblioJeu(jeu);
-  flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * neufs.length * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
+  flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * (neufs.length + ensFinis.length) * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
   majVisibilite();
 }
 
@@ -628,7 +654,7 @@ function surveillerFichiers() {
 // Utile pour les jeux en plein écran exclusif. Désactivé par défaut ; ne sert que les fichiers de l'overlay et les images des jeux.
 let serveur = null;
 const clientsCompagnon = new Set();
-const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg" };
+const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/obs": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/steam.svg": "steam.svg" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg" };
 
 function ipLocale() {
@@ -670,7 +696,9 @@ function demarrerCompagnon() {
     fs.createReadStream(path.join(__dirname, fichier)).pipe(res);
   });
   serveur.on("error", (e) => noter(`⚠️ Écran compagnon indisponible : ${e.message}`));
-  serveur.listen(PORT_COMPAGNON, () => noter(`📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}`));
+  // OBS seul : le serveur n'écoute que ce PC ; l'écran compagnon a besoin du Wi-Fi
+  const hote = R.compagnon ? undefined : "127.0.0.1";
+  serveur.listen(PORT_COMPAGNON, hote, () => noter(R.compagnon ? `📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}` : `🎥 Fenêtre OBS : http://localhost:${PORT_COMPAGNON}/obs`));
 }
 
 function arreterCompagnon() {
@@ -837,6 +865,7 @@ function menuTray() {
     { label: `${masque ? "Afficher" : "Masquer"} l'overlay (${touches.overlay})`, click: basculerOverlay },
     { label: `Révéler les succès cachés (${touches.reveler})`, click: () => envoyer("reveler") },
     { label: "Sons des trophées", type: "checkbox", checked: R.son, click: (i) => changerReglages({ son: i.checked }) },
+    { label: "Ne pas déranger", type: "checkbox", checked: R.nePasDeranger, click: (i) => changerReglages({ nePasDeranger: i.checked }) },
     { type: "separator" },
     { label: "Réglages", click: () => ouvrirPage("reglages") },
     { label: "Lancer avec Windows", type: "checkbox", checked: auDemarrage(), click: (i) => definirDemarrage(i.checked) },
@@ -1050,7 +1079,8 @@ function changerReglages(modif) {
   if ("visibleApp" in modif && !R.visibleApp) signalerPresence(true); // disparaît tout de suite chez tes amis
   if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
   ecrireConfig(R);
-  if ("compagnon" in modif) R.compagnon ? demarrerCompagnon() : arreterCompagnon();
+  if ("compagnon" in modif || "obs" in modif) { arreterCompagnon(); if (R.compagnon || R.obs) demarrerCompagnon(); }
+  if ("nePasDeranger" in modif) { majVisibilite(); envoyerJeu(); }
   placerOverlay();
   envoyerJeu();
   envoyer("reglages", reglagesPublics());
@@ -1350,7 +1380,7 @@ app.whenReady().then(async () => {
 
   for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
 
-  if (R.compagnon) demarrerCompagnon();
+  if (R.compagnon || R.obs) demarrerCompagnon();
   screen.on("display-added", placerOverlay);
   screen.on("display-removed", placerOverlay);
 

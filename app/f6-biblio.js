@@ -35,13 +35,14 @@ function pageBiblio() {
           <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" onerror="this.remove()">
             ${x.suspect ? `<span class="suspect" title="Ne compte pas : déblocages suspects">${icone("alerte", 14)}</span>` : ""}
             ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)} Jeu du mois</span>` : ""}</span>
-          ${vitrine ? `<span class="socle">${gemme("diamant")}${finiLe(x) ? `${new Date(finiLe(x) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span>`
+          ${vitrine ? `<span class="socle" ${debutChasse(x) ? `title="Fini ${dureeChasse(finiLe(x) - debutChasse(x))}"` : ""}>${gemme("diamant")}${finiLe(x) ? `${new Date(finiLe(x) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span>`
             : `<span class="bas"><span class="jauge ${x.restants === 0 ? "or" : "progres"}"><i style="width:${x.pct}%"></i></span><span class="chiffres">${Math.floor(x.pct)} %</span></span>`}
         </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div>
       <aside class="detail jeu">${g ? `
         <img class="entete-jeu" src="${esc(g.images?.header || art(g.appid, "header.jpg"))}" onerror="this.remove()">
         <h2 class="large">${esc(g.nom)}</h2>
         <p class="desc">${g.restants ? `Il te reste ${nb(g.restants, "succès").replace("succèss", "succès")} sur ${g.total}${g.raresRestants ? `, dont ${g.raresRestants} rare${g.raresRestants > 1 ? "s" : ""}` : ""}.` : `Terminé à 100 %${finiLe(g) ? " le " + dateFr(finiLe(g)) : ""}.`} Tu y as joué ${nb(g.heures || 0, "heure")}.</p>
+        ${!g.restants && debutChasse(g) ? `<p class="chrono-chasse">${icone("chrono", 14)} Du premier au dernier succès : <b>${dureeChasse(finiLe(g) - debutChasse(g)).replace(/^en /, "")}</b></p>` : ""}
         <div class="bloc"><p>${g.faits} / ${g.total} succès, ${Math.floor(g.pct)} %${"points" in g ? ` · <b class="chiffres">${nombre(g.points)}</b> points` : ""}</p><div class="jauge ${g.restants ? "progres" : "or"}"><i style="width:${g.pct}%"></i></div>
           ${g.paliers ? `<div class="mini-paliers">${Object.entries(PALIERS).filter(([id]) => g.paliers[id]).map(([id, p]) => `<span style="color:${p.couleur}">${gemme(id)} ${g.paliers[id]}</span>`).join("")}</div>` : ""}</div>
         ${g.suspect || exception ? `<div class="bloc ratable-bloc"><h3>${icone("alerte", 14)} ${exception ? "Compté malgré l'anti-triche" : "Ne compte pas dans tes points"}</h3>

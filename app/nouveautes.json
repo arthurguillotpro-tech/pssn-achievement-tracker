@@ -1,4 +1,13 @@
 {
+  "1.1.0": [
+    "Jeu de base et DLC séparés : quand Steam range les succès par contenu, chacun a sa progression sur la page Succès (un clic ne montre que les siens) et dans l'overlay. Visible pour les jeux déjà lancés sur ce PC.",
+    "Notification « terminé à 100 % » quand tu finis le jeu de base ou un DLC, même si le reste n'est pas fini.",
+    "Durée de ta chasse : du premier au dernier succès, affichée pour chaque jeu fini dans la bibliothèque et sur Discord.",
+    "Fenêtre pour le stream : tes notifications de trophées dans OBS (source Navigateur, fond transparent). Ajoute ?panneau pour montrer aussi tes objectifs. Seul ton PC peut l'ouvrir.",
+    "Ne pas déranger : plus aucune notification à l'écran, depuis le menu de l'icône près de l'horloge ou les réglages. Tes succès comptent toujours, et un rappel s'affiche en bas de F6.",
+    "Discord : les messages portent ton pseudo et ton avatar Steam (réglage « Messages à ton nom »).",
+    "Correction : la page Réglages, Discord ne s'ouvrait plus une fois un salon relié."
+  ],
   "1.0.1": [
     "Overlay retravaillé : titres de section plus clairs, rareté dans une pastille lisible, le compteur et la barre avancent quand un succès tombe, et les nouveaux objectifs glissent en place.",
     "Overlay plus léger : les raccourcis clavier ne sont plus rappelés en bas (ils se règlent dans F6, Réglages).",

@@ -24,11 +24,13 @@ function parseKV(buf) {
   return objet();
 }
 
-// Liste des succès du schéma : { id, stat, bit, nomEn, desc, fr, progres }
+// Liste des succès du schéma : { id, stat, bit, nomEn, desc, fr, progres, ens }
+// ens : l'ensemble Steam du succès (jeu de base, chaque DLC) ; liste.groupes donne leurs noms { id: nom }.
 // progres : pour un succès à compteur (« marquez 100 buts »), la stat suivie et l'objectif { statId, flottant, min, max }.
 function lireSchema(fichier) {
   const racine = parseKV(fs.readFileSync(fichier));
   const stats = Object.values(racine)[0]?.stats || {};
+  const groupes = Object.values(racine)[0]?.groups || {};
   const parNom = Object.fromEntries(Object.entries(stats).filter(([, st]) => st.name).map(([id, st]) => [st.name, { id, type: st.type }]));
   const liste = [];
   for (const [statId, st] of Object.entries(stats)) {
@@ -39,9 +41,11 @@ function lireSchema(fichier) {
       liste.push({
         id: b.name, stat: statId, bit: Number(bit), nomEn: b.display?.name?.english || b.name, desc: d.french || d.english || "", fr: !!b.display?.name?.french,
         progres: suivie ? { statId: suivie.id, flottant: /FLOAT/i.test(suivie.type || ""), min: Number(p.min_val) || 0, max: Number(p.max_val) || 0 } : null,
+        ens: b.groupid ?? null,
       });
     }
   }
+  liste.groupes = Object.fromEntries(Object.entries(groupes).map(([id, g]) => [id, g?.name?.french || g?.name?.english || ""]));
   return liste;
 }
 
