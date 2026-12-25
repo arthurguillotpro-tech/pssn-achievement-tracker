@@ -32,6 +32,11 @@
   .avancee .jauge { flex: 1; height: 6px; }
   .avancee .jauge > i { transition: width 900ms var(--ease-in-out); }
 
+  /* overlay réduit : titre plus petit, une ligne */
+  .hud.reduit { padding-bottom: 8px; } .hud.reduit .tete { min-height: 26px; align-items: center; } .hud.reduit .tete .logo { max-height: 30px; max-width: 150px; }
+  .hud.reduit .tete .nom { font-size: 14px; -webkit-line-clamp: 1; } .hud.reduit .ensembles { display: none; } .hud.reduit .s small { -webkit-line-clamp: 1; }
+  .note { display: none; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0 0 8px auto; padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--texte); background: rgba(var(--fond-rgb), .94); }
+  .note.vue { display: flex; animation: hud-arrive 200ms var(--ease-out); } .note .ic { flex: none; color: var(--bleu); }
   /* jeu de base et DLC : un petit compteur chacun, celui qui est fini passe en couleur */
   .ensembles { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 7px; }
   .ens { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0; padding: 2px 8px; border-radius: 8px; font-size: 10.5px; color: var(--texte-doux); background: rgba(0, 0, 0, .28); text-shadow: none; }
@@ -130,6 +135,7 @@
 </style>
 </head>
 <body>
+<div id="note" class="note"></div>
 <div id="toast" class="toast"></div>
 <div id="hud" class="hud"><div class="vide">En attente d'un jeu Steam…</div></div>
 <script src="ui.js"></script>
@@ -178,16 +184,21 @@ function rendu() {
   const ratables = restants.filter((s) => s.ratable); // à faire avant qu'il soit trop tard (donnees/aides.json)
   const cibles = restants.filter((s) => epingles.has(s.id) && !s.ratable); // succès que tu as épinglés depuis F6
   const libres = restants.filter((s) => !epingles.has(s.id) && !s.ratable);
-  const rares = libres.filter((s) => estRare(s, seuil)).sort((a, b) => a.pct - b.pct).slice(0, cibles.length ? 2 : 3);
+  const tousRares = libres.filter((s) => estRare(s, seuil)).sort((a, b) => a.pct - b.pct);
   // prochains : l'ordre du plan de chasse (fiche 100 %), sinon les plus faciles
   const ordre = jeu.fiche ? new Map(jeu.fiche.plan.flatMap((e) => e.ids).map((id, i) => [id, i])) : null;
   const prochains = libres.filter((s) => !estRare(s, seuil)).sort((a, b) => (ordre ? (ordre.get(a.id) ?? 1e9) - (ordre.get(b.id) ?? 1e9) : 0)).slice(0, cibles.length ? 2 : 3);
   const affRatables = ratables.slice(0, 3);
+  // rares : cachés de base (touche F4) ; montrés quand même s'il ne reste qu'eux, sinon l'overlay serait vide
+  const queRares = !affRatables.length && !cibles.length && !prochains.length;
+  const rares = reglages.overlayRares || queRares ? tousRares.slice(0, cibles.length ? 2 : 3) : [];
   const autres = restants.length - affRatables.length - cibles.length - prochains.length - rares.length;
   const nouveauJeu = avant?.appid !== jeu.appid, monte = !nouveauJeu && faits > avant.faits;
   const pctAvant = nouveauJeu ? (faits / tous.length) * 100 : (avant.faits / tous.length) * 100;
   if (nouveauJeu) vus = new Set();
   k = 0;
+  const reduit = reglages.overlayReduit, suivant1 = affRatables[0] || cibles[0] || prochains[0] || rares[0];
+  hud.classList.toggle("reduit", !!reduit);
   // Logo officiel du jeu ; si Steam n'en a pas, on affiche le nom.
   hud.innerHTML = `
     <div class="tete">
@@ -198,12 +209,13 @@ function rendu() {
     <div class="avancee"><div class="jauge progres"><i style="width:${pctAvant}%"></i></div><span class="chiffres">${Math.floor((faits / tous.length) * 100)} %</span></div>
     ${jeu.ensembles ? `<div class="ensembles">${jeu.ensembles.map((e) => `<span class="ens ${e.faits === e.total ? "fini" : ""}" title="${esc(e.nom)}">${e.faits === e.total ? icone("ok", 11) : ""}<span>${esc(e.nom)}</span><b class="chiffres">${e.faits}/${e.total}</b></span>`).join("")}</div>` : ""}
     ${!restants.length ? `<h2 class="fini">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
+    ${reduit ? (suivant1 ? ligne(suivant1) : "") : `
     ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans F6</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
     ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains objectifs<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2 class="rares">${icone("etoile", 13)} Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
-    ${maSerie?.actuelle > 1 || autres > 0 ? `<div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`;
-  for (const s of [...affRatables, ...cibles, ...prochains, ...rares]) vus.add(s.id);
+    ${maSerie?.actuelle > 1 || autres > 0 ? `<div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`}`;
+  vus = new Set((reduit ? [suivant1].filter(Boolean) : [...affRatables, ...cibles, ...prochains, ...rares]).map((s) => s.id));
   // entrée du panneau à l'arrivée d'un jeu ; jauge et compteur qui avancent quand un succès tombe
   if (nouveauJeu) { hud.classList.remove("arrive"); void hud.offsetWidth; hud.classList.add("arrive"); }
   if (monte) {
@@ -316,6 +328,13 @@ ipcRenderer.on("erreur", (_, m) => {
 });
 ipcRenderer.on("debloque", (_, s) => notifier(s));
 ipcRenderer.on("ami-rare", (_, e) => notifier({ ...e, type: "ami" }));
+// petit mot après une touche : sans son, deux secondes ; le dernier remplace le précédent
+let finNote;
+ipcRenderer.on("note", (_, n) => {
+  const e = document.getElementById("note");
+  e.innerHTML = `${icone(n.ic, 14)}<span>${esc(n.texte)}</span>`; e.classList.add("vue");
+  clearTimeout(finNote); finNote = setTimeout(() => e.classList.remove("vue"), 2300);
+});
 ipcRenderer.on("rang", (_, r) => notifier({ ...r, type: "rang" }));
 ipcRenderer.on("ensemble", (_, e) => notifier({ ...e, type: "ensemble" }));
 ipcRenderer.on("depasse", (_, r) => notifier({ ...r, type: "depasse" }));

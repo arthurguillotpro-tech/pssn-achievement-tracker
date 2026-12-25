@@ -10,14 +10,15 @@ function pageReglages() {
   const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide.replace(/ %/g, "\u00a0%")}</small></div><div class="val">${controle}</div></div>`; // « 100 % » jamais coupé
   const touches = (liste) => liste.map((t) => `<span class="touche">${t}</span>`).join(" ");
   const ligneTouche = (action, titre, aide) => {
-    const t = r.touches?.[action] || { details: "F6", overlay: "F9", reveler: "F10" }[action];
+    const t = r.touches?.[action] ?? TOUCHES_BASE[action];
     const enCapture = etat.capture === action;
     const note = etat.erreurTouche?.action === action ? `<span class="ko">${esc(etat.erreurTouche.erreur)}</span>`
       : enCapture ? `<b class="capture">Appuie sur la nouvelle touche ou combinaison… Échap pour annuler.</b>`
       : r.touchesPrises?.[action] ? `<span class="ko">Un autre programme utilise déjà ${esc(t)} : choisis-en une autre.</span>` : aide;
-    return ligne(titre, note, `${enCapture ? `<span class="touche attente">…</span>` : touches(t.split("+"))}
-      <button class="bouton second petit" data-capturer="${action}">${enCapture ? "Annuler" : `${icone("clavier", 14)} Changer`}</button>
-      ${t !== { details: "F6", overlay: "F9", reveler: "F10" }[action] && !enCapture ? `<button class="bouton second petit" data-touche-defaut="${action}" title="Revenir à la touche d'origine">${icone("actualiser", 13)}</button>` : ""}`);
+    return ligne(titre, note, `${enCapture ? `<span class="touche attente">…</span>` : t ? touches(t.split("+")) : `<span class="sans-touche">Aucune</span>`}
+      <button class="bouton second petit" data-capturer="${action}">${enCapture ? "Annuler" : `${icone("clavier", 14)} ${t ? "Changer" : "Choisir"}`}</button>
+      ${t && action !== "details" && !enCapture ? `<button class="bouton second petit" data-touche-retirer="${action}" title="Ne plus utiliser de touche" aria-label="Ne plus utiliser de touche">${icone("fermer", 13)}</button>` : ""}
+      ${TOUCHES_BASE[action] && t !== TOUCHES_BASE[action] && !enCapture ? `<button class="bouton second petit" data-touche-defaut="${action}" title="Revenir à la touche d'origine">${icone("actualiser", 13)}</button>` : ""}`);
   };
   const theme = (() => {
     const actuel = THEMES.find((t) => t[0] === (r.palette || "auto")) || THEMES[0];
@@ -58,6 +59,8 @@ function pageReglages() {
         choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]])),
       ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]])),
       r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : "",
+      ligne("Succès rares", `La section des succès que très peu de joueurs ont. ${r.touches?.rares ? `En jeu : touche ${esc(r.touches.rares)}. ` : ""}S'il ne reste que des succès rares, ils s'affichent toujours.`, bascule("overlayRares")),
+      ligne("Overlay réduit", `Seulement ta progression et ton prochain objectif.${r.touches?.reduit ? ` En jeu : touche ${esc(r.touches.reduit)}.` : ""}`, bascule("overlayReduit")),
       ligne("Jeux en plein écran", "La plupart des jeux en plein écran passent par les optimisations de Windows : l'overlay s'affiche par-dessus sans rien régler.",
         r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`),
       ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
@@ -97,6 +100,11 @@ function pageReglages() {
       ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
       ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
+      `<h3 class="sous-titre">Pour l'overlay, seulement quand ton jeu est au premier plan</h3>`,
+      ligneTouche("rares", "Succès rares", "Affiche ou cache la section Rares de l'overlay. Elle est cachée de base, pour prendre moins de place."),
+      ligneTouche("reduit", "Overlay réduit", "Ne garde que la progression et ton prochain objectif."),
+      ligneTouche("silence", "Ne pas déranger", "Coupe ou remet toutes les notifications sans quitter ton jeu."),
+      `<h3 class="sous-titre">Dans l'app</h3>`,
       ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 7 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
         touches(["↑", "↓", "Entrée", "P", "/"]))] },
     { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [

@@ -824,3 +824,4 @@ body.peu-anim .contenu:active { transform: none; }
 .galerie-rangs b { margin-top: 8px; font-size: 13px; } .galerie-rangs small { color: var(--texte-pale); font-size: 11px; }
 /* demande d'accord : ce qui est envoyé reste toujours lisible, même sur une petite fenêtre */
 .bienvenue.accord { flex-wrap: wrap; } .bienvenue.accord .bienvenue-texte { display: block; flex: 1 1 260px; white-space: normal; }
+.sans-touche { color: var(--texte-pale); font-size: 12.5px; }

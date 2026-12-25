@@ -21,6 +21,7 @@ document.addEventListener("click", async (e) => {
     else { etat.capture = action; ipcRenderer.send("capture-touche", true); }
     return rendre();
   }
+  if ((el = t("[data-touche-retirer]"))) { arreterCapture(); return ipcRenderer.send("changer-touche", { action: el.dataset.toucheRetirer, touche: "" }); }
   if ((el = t("[data-touche-defaut]"))) { arreterCapture(); return ipcRenderer.send("changer-touche", { action: el.dataset.toucheDefaut, touche: null }); }
   if ((el = t("[data-zoom]"))) return zoomer(Number(el.dataset.zoom));
   if (t("[data-zoom-auto]")) { etat.zoomAuto = !etat.zoomAuto; memoriser(); appliquerZoom(); return rendre(); }

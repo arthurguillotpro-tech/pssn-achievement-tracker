@@ -204,6 +204,9 @@ function dureeChasse(sec) {
   return `en ${Math.round(j / 365.25)} ans`;
 }
 
+// Touches d'origine des raccourcis ; "" = pas de touche tant que la personne n'en choisit pas une (pour ne pas en voler à ses jeux).
+const TOUCHES_BASE = { details: "F6", overlay: "F9", reveler: "F10", rares: "F4", reduit: "", silence: "" };
+
 // Battement des effets : toutes les 4 s, body.eclat pendant 2,6 s (voir theme.css). Rien si la fenêtre est cachée, si F6 n'est pas
 // au premier plan, en animations réduites, ou s'il n'y a rien à animer : entre deux battements, l'app ne redessine plus rien.
 const VIVANTS = ".badge-rang.rare, .gemme.anime, .stats .gemme, .avatar-ami .pastille, .point:not(.off), .s-jeu .pastille, .brille";
@@ -213,7 +216,7 @@ function battement(toujours = false) {
   document.body.classList.add("eclat");
   clearTimeout(battement.fin); battement.fin = setTimeout(() => document.body.classList.remove("eclat"), 2600);
 }
-if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse }; // aussi pour main.js
+if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse, TOUCHES_BASE }; // aussi pour main.js
 
 // Erreurs de la fenêtre : transmises au moteur, qui les note et, si la personne est d'accord, les envoie (rapports.js).
 (() => {

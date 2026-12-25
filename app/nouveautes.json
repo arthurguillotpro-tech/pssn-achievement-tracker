@@ -1,4 +1,10 @@
 {
+  "1.1.6": [
+    "Overlay plus léger : les succès rares sont cachés de base. En jeu, F4 les affiche ou les cache.",
+    "Overlay réduit : seulement ta progression et ton prochain objectif. Dans Réglages, Overlay, ou avec une touche de ton choix.",
+    "« Ne pas déranger » peut aussi avoir sa touche, pour couper les notifications sans quitter ton jeu.",
+    "Raccourcis : tu peux maintenant retirer une touche. Celles de l'overlay ne sont prises que quand ton jeu est au premier plan."
+  ],
   "1.1.5": [
     "« Signaler un souci » dans Réglages, À propos : une phrase, un clic, et le problème arrive à son créateur avec ce qu'il faut pour le comprendre.",
     "Rapports d'erreur automatiques, seulement si tu acceptes. L'app te pose la question une fois, et tu peux changer d'avis dans les réglages.",

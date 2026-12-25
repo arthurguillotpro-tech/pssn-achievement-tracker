@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const ecrireSur = require("./ecrire");
 const { analyser: analyserFiche, ensembles: ensemblesJeu } = require("./fiche");
-const { dureeChasse } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
+const { dureeChasse, TOUCHES_BASE } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
 const passione = require("./passione");
 const http = require("http");
 const os = require("os");
@@ -58,7 +58,7 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
-  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports"];
+  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -78,6 +78,8 @@ const R = {
   animations: cfg.animations ?? "normal", // normal · reduit (moins de mouvements)
   discordNom: cfg.discordNom ?? true, // les messages Discord portent ton pseudo et ton avatar Steam
   obs: cfg.obs ?? false, // fenêtre pour le stream : http://localhost:7777/obs dans une source navigateur d'OBS
+  overlayRares: cfg.overlayRares ?? false, // section « Rares » de l'overlay : cachée de base, elle prend de la place
+  overlayReduit: cfg.overlayReduit ?? false, // overlay réduit : la progression et un seul objectif
   rapports: cfg.rapports ?? null, // rapports d'erreur à Sentry : null = pas encore demandé (rien ne part), true, false
   nePasDeranger: cfg.nePasDeranger ?? false, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
 };
@@ -345,37 +347,78 @@ function envoyerJeu() {
 const auDemarrage = () => app.getLoginItemSettings(DEMARRAGE).openAtLogin;
 
 // Raccourcis clavier globaux, modifiables dans Réglages (gardés dans config.json sous "raccourcis").
-const TOUCHES_DEFAUT = { details: "F6", overlay: "F9", reveler: "F10" };
-const ACTIONS_TOUCHES = { details: () => basculerDetails(), overlay: () => basculerOverlay(), reveler: () => envoyer("reveler") };
+const TOUCHES_DEFAUT = TOUCHES_BASE;
+const ACTIONS_TOUCHES = { details: () => basculerDetails(), overlay: () => basculerOverlay(), reveler: () => envoyer("reveler"),
+  rares: () => basculerRares(), reduit: () => basculerReduit(), silence: () => basculerSilence() };
+// Ces touches ne servent qu'à l'overlay : elles sont prises quand ton jeu est au premier plan, et rendues à Windows dès que tu le quittes.
+const TOUCHES_EN_JEU = new Set(["rares", "reduit", "silence"]);
 const touches = { ...TOUCHES_DEFAUT, ...cfg.raccourcis };
+// touche d'origine d'une nouveauté déjà choisie pour autre chose : ton choix gagne
+for (const a of Object.keys(TOUCHES_DEFAUT)) if (!(a in (cfg.raccourcis || {})) && Object.entries(touches).some(([b, t]) => b !== a && t && t.toLowerCase() === touches[a].toLowerCase())) touches[a] = "";
 const touchesPrises = {}; // action -> true si Windows a refusé la touche (déjà utilisée par un autre programme)
+let touchesJeu = false, captureTouche = false;
 function lierTouche(action, touche) {
+  if (!touche) { touchesPrises[action] = false; return true; }
   try { touchesPrises[action] = !globalShortcut.register(touche, ACTIONS_TOUCHES[action]); }
   catch { touchesPrises[action] = true; } // combinaison que Windows ne connaît pas
   if (touchesPrises[action]) noter(`⚠️ La touche ${touche} est déjà prise par un autre programme.`);
   return !touchesPrises[action];
 }
+function lierToutes() {
+  for (const a of Object.keys(ACTIONS_TOUCHES)) if (touches[a] && (touchesJeu || !TOUCHES_EN_JEU.has(a)) && !globalShortcut.isRegistered(touches[a])) lierTouche(a, touches[a]);
+}
+function majTouchesJeu(enAvant) {
+  if (enAvant === touchesJeu) return;
+  touchesJeu = enAvant;
+  if (captureTouche) return;
+  if (enAvant) lierToutes(); else for (const a of TOUCHES_EN_JEU) if (touches[a]) globalShortcut.unregister(touches[a]);
+}
 // Pendant qu'on choisit une nouvelle touche, les raccourcis sont suspendus pour que l'app reçoive la touche pressée.
 ipcMain.on("capture-touche", (_, active) => {
-  if (active) return globalShortcut.unregisterAll();
-  for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
+  captureTouche = active;
+  if (active) globalShortcut.unregisterAll(); else lierToutes();
 });
+// touche : la nouvelle, "" pour ne plus en avoir, null pour revenir à celle d'origine
 ipcMain.on("changer-touche", (_, { action, touche }) => {
-  if (!(action in ACTIONS_TOUCHES)) return;
-  touche = touche || TOUCHES_DEFAUT[action];
-  const ancienne = touches[action];
-  const doublon = Object.entries(touches).find(([a, t]) => a !== action && t.toLowerCase() === touche.toLowerCase());
+  captureTouche = false;
+  if (!(action in ACTIONS_TOUCHES)) return lierToutes();
+  touche ??= TOUCHES_DEFAUT[action];
+  if (!touche && action === "details") touche = TOUCHES_DEFAUT.details; // il faut toujours pouvoir ouvrir l'app
+  const doublon = touche && Object.entries(touches).find(([a, t]) => a !== action && t && t.toLowerCase() === touche.toLowerCase());
   let erreur = doublon ? "Cette touche sert déjà à une autre action de l'app." : null;
-  if (!erreur && touche !== ancienne) {
+  if (!erreur && touche !== touches[action]) {
     globalShortcut.unregisterAll(); // la capture les a déjà suspendus ; on repart propre
     if (lierTouche(action, touche)) touches[action] = touche;
     else erreur = "Un autre programme utilise déjà cette touche. Essaie une autre combinaison.";
+    if (touche && !erreur && TOUCHES_EN_JEU.has(action) && !touchesJeu) globalShortcut.unregister(touche); // elle était libre : on la rend jusqu'au prochain jeu
   }
-  for (const a of Object.keys(ACTIONS_TOUCHES)) if (!globalShortcut.isRegistered(touches[a])) lierTouche(a, touches[a]);
-  if (!erreur) { cfg.raccourcis = { ...touches }; ecrireConfig({ raccourcis: cfg.raccourcis }); menuTray(); if (jeu) envoyerJeu(); } // le pied de l'overlay suit
+  lierToutes();
+  if (!erreur) { cfg.raccourcis = { ...touches }; ecrireConfig({ raccourcis: cfg.raccourcis }); menuTray(); if (jeu) envoyerJeu(); }
   details?.webContents.send("touche-changee", { action, erreur });
   envoyer("reglages", reglagesPublics());
 });
+
+// Petit mot dans l'overlay quand une touche ne change rien de visible (overlay masqué, aucun succès rare…) ou coupe les notifications.
+function dire(texte, ic) {
+  testJusqua = flashJusqua = Math.max(flashJusqua, Date.now()) + 3000;
+  win.webContents.send("note", { texte, ic });
+  majVisibilite();
+}
+function basculerRares() {
+  changerReglages({ overlayRares: !R.overlayRares });
+  const n = jeu ? jeu.succes.filter((s) => !s.fait && s.pct != null && s.pct < R.seuil).length : 0;
+  if (masque) dire(`Succès rares ${R.overlayRares ? "affichés" : "cachés"}, mais l'overlay est masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "etoile");
+  else if (!n) dire("Plus aucun succès rare à débloquer dans ce jeu", "etoile");
+  else if (R.overlayReduit) dire(`Succès rares ${R.overlayRares ? "affichés" : "cachés"} quand l'overlay n'est pas réduit`, "etoile");
+}
+function basculerReduit() {
+  changerReglages({ overlayReduit: !R.overlayReduit });
+  if (masque) dire(`Overlay ${R.overlayReduit ? "réduit" : "complet"}, mais masqué${touches.overlay ? ` (${touches.overlay})` : ""}`, "ecran");
+}
+function basculerSilence() {
+  changerReglages({ nePasDeranger: !R.nePasDeranger });
+  dire(R.nePasDeranger ? "Notifications coupées" : "Notifications réactivées", "cloche");
+}
 
 const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
 let nouvelleVersion = null;
@@ -520,6 +563,7 @@ let seulToast = false, minuteurFlash = null, testJusqua = 0;
 let envoyerAmis = () => {}; // alertes des amis vers l'overlay (prêt une fois les fenêtres créées)
 function majVisibilite() {
   const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua && !silence();
+  majTouchesJeu(!!enAvant);
   const hud = enAvant && !masque;
   const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !masque)));
   // overlay masqué (F9) ou hors jeu : seule la notification apparaît, sans la liste des succès
@@ -876,12 +920,13 @@ function creerDetails(montrer) {
 }
 
 // Icône dans la zone de notification : l'app tourne sans fenêtre noire, on la pilote d'ici.
+const entre = (t) => (t ? ` (${t})` : "");
 function menuTray() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(majPrete ? [{ label: `Redémarrer pour passer à la version ${majPrete}`, click: installerMaj }, { type: "separator" }]
       : verifierMaj ? [{ label: "Rechercher une mise à jour", click: () => verifierMaj() }, { type: "separator" }] : []),
-    { label: `Ouvrir PSSN Achievement Tracker (${touches.details})`, click: () => ouvrirPage() },
+    { label: `Ouvrir PSSN Achievement Tracker${entre(touches.details)}`, click: () => ouvrirPage() },
     { type: "separator" },
     { label: "Succès du jeu en cours", click: () => ouvrirPage("succes") },
     { label: "Bibliothèque", click: () => ouvrirPage("biblio") },
@@ -889,10 +934,12 @@ function menuTray() {
     { label: "Amis Passione", click: () => ouvrirPage("amis") },
     { label: "Bilan de l'année", click: () => ouvrirPage("bilan") },
     { type: "separator" },
-    { label: `${masque ? "Afficher" : "Masquer"} l'overlay (${touches.overlay})`, click: basculerOverlay },
-    { label: `Révéler les succès cachés (${touches.reveler})`, click: () => envoyer("reveler") },
+    { label: `${masque ? "Afficher" : "Masquer"} l'overlay${entre(touches.overlay)}`, click: basculerOverlay },
+    { label: `Succès rares dans l'overlay${entre(touches.rares)}`, type: "checkbox", checked: R.overlayRares, click: (i) => changerReglages({ overlayRares: i.checked }) },
+    { label: `Overlay réduit${entre(touches.reduit)}`, type: "checkbox", checked: R.overlayReduit, click: (i) => changerReglages({ overlayReduit: i.checked }) },
+    { label: `Révéler les succès cachés${entre(touches.reveler)}`, click: () => envoyer("reveler") },
     { label: "Sons des trophées", type: "checkbox", checked: R.son, click: (i) => changerReglages({ son: i.checked }) },
-    { label: "Ne pas déranger", type: "checkbox", checked: R.nePasDeranger, click: (i) => changerReglages({ nePasDeranger: i.checked }) },
+    { label: `Ne pas déranger${entre(touches.silence)}`, type: "checkbox", checked: R.nePasDeranger, click: (i) => changerReglages({ nePasDeranger: i.checked }) },
     { type: "separator" },
     { label: "Réglages", click: () => ouvrirPage("reglages") },
     { label: "Lancer avec Windows", type: "checkbox", checked: auDemarrage(), click: (i) => definirDemarrage(i.checked) },
@@ -1449,7 +1496,7 @@ app.whenReady().then(async () => {
   win.loadFile(path.join(__dirname, "overlay.html"));
   win.webContents.on("did-finish-load", () => { seulToast = false; win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
 
-  for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
+  lierToutes();
 
   if (R.compagnon || R.obs) demarrerCompagnon();
   screen.on("display-added", placerOverlay);
