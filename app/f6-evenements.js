@@ -26,7 +26,8 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-zoom]"))) return zoomer(Number(el.dataset.zoom));
   if (t("[data-zoom-auto]")) { etat.zoomAuto = !etat.zoomAuto; memoriser(); appliquerZoom(); return rendre(); }
   if (t("[data-effacer]")) { etat.recherche = ""; return rendre(); }
-  if ((el = t("[data-copier-texte]"))) { ipcRenderer.send("copier", el.dataset.copierTexte); bulle("Adresse copiée", "copier"); return; }
+  if ((el = t("[data-telephone]"))) { ipcRenderer.send(`telephone-${el.dataset.telephone}`); if (el.dataset.telephone === "code") bulle("Nouveau code : rescanne-le sur tes appareils", "telephone", 3000); return; }
+  if ((el = t("[data-copier-texte]"))) { ipcRenderer.send("copier", el.dataset.copierTexte); bulle("Lien copié", "copier"); return; }
   if (t("[data-copier]")) {
     const s = jeuAffiche()?.succes.find((x) => x.id === etat.choix);
     if (s) { ipcRenderer.send("copier", s.nom); bulle(`« ${s.nom} » copié`, "copier"); }

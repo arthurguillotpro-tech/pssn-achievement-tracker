@@ -8,8 +8,6 @@ const ecrireSur = require("./ecrire");
 const { analyser: analyserFiche, ensembles: ensemblesJeu } = require("./fiche");
 const { dureeChasse, TOUCHES_BASE } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
 const passione = require("./passione");
-const http = require("http");
-const { pipeline } = require("stream");
 const os = require("os");
 const { fusion, nouveaux } = require("./fusion");
 const { lireSchema, lireJoueur } = require("./steamstats");
@@ -96,7 +94,6 @@ rapports = require("./rapports")({ dsn: process.env.PSSN_SENTRY || undefined, ac
   infos: () => ({ version: app.getVersion(), id: numeroRapport(), installee: EMBALLEE, electron: process.versions.electron, windows: os.release() }) });
 const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l), aMonNom: () => R.discordNom });
 const moiPourDiscord = () => ({ nom: amis?.etat().profils[cfg.steamId]?.nom, avatar: amis?.etat().profils[cfg.steamId]?.avatarGrand || amis?.etat().profils[cfg.steamId]?.avatar });
-const PORT_COMPAGNON = 7777;
 const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
 const SECOURS_API_MS = 60000; // l'API Web ne sert plus que de filet de sécurité
 const DUREE_CACHE_MS = 30 * 60000;
@@ -219,7 +216,7 @@ function lireLocal(j) {
 }
 
 // steamid : un ami (succès lus chez Steam seulement, pas de fichiers locaux ni de suivi en direct)
-async function charger(id, steamid = cfg.steamId) {
+async function charger(id, steamid = cfg.steamId, discret = false) { // discret : ouvert depuis le téléphone, rien ne doit bouger dans F6
   // textes anglais : langue d'origine des succès, la plus sûre pour la fiche 100 % (nombre de parties, étiquettes)
   const [defs, stats, aides, anglais] = await Promise.all([defsJeu(id), statsJoueur(id, steamid), resoudreAides(id, lireAides(id)), defsJeu(id, "english").catch(() => [])]);
   const j = {
@@ -231,7 +228,7 @@ async function charger(id, steamid = cfg.steamId) {
   if (!j.de) lireLocal(j);
   j.succes = calculer(j);
   // textes seulement en anglais : traduits en fond, puis la page se met à jour
-  traduireManquants(j, () => { if (j === jeu) envoyerJeu(); else if (details && !details.isDestroyed()) details.webContents.send("jeu-vu", paquet(j)); });
+  traduireManquants(j, () => { if (j === jeu) envoyerJeu(); else if (!discret && details && !details.isDestroyed()) details.webContents.send("jeu-vu", paquet(j)); });
   return j;
 }
 
@@ -430,9 +427,9 @@ function reglagesPublics() {
   return {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
     pret: pret(), tradPause: Date.now() < quotaTradJusqua, discordOk: discord.valide(cfg.discord), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
-    ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
+    ecrans: screen.getAllDisplays().length, exclusif, telephone: telephonePublic(),
     rapportId: cfg.rapportId || null,
-    adresseObs: R.obs || R.compagnon ? `http://localhost:${PORT_COMPAGNON}/obs` : null,
+    adresseObs: R.obs ? `http://localhost:${creerCompagnon.PORT_OBS}/obs` : null,
   };
 }
 
@@ -598,6 +595,7 @@ const overlayMasque = () => masque || masqueFini;
 function basculerOverlay() {
   masque = !overlayMasque(); masqueFini = false;
   flashJusqua = 0;
+  diffuserCompagnon("reglages");
   majVisibilite();
   menuTray();
 }
@@ -711,7 +709,7 @@ function surveillerFichiers() {
   try {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
-  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports)\.js$|^premier-plan\.ps1$/;
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports|compagnon)\.js$|^premier-plan\.ps1$/;
   const VUES = /\.(html|css)$|^(ui|overlay|pont|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
@@ -729,65 +727,76 @@ function surveillerFichiers() {
   });
 }
 
-// ---------- Écran compagnon : l'overlay sur ton téléphone ou ta tablette, en Wi-Fi ----------
-// Utile pour les jeux en plein écran exclusif. Désactivé par défaut ; ne sert que les fichiers de l'overlay et les images des jeux.
-let serveur = null;
-const clientsCompagnon = new Set();
-const FICHIERS_WEB = { "/": "overlay.html", "/overlay.html": "overlay.html", "/obs": "overlay.html", "/theme.css": "theme.css", "/ui.js": "ui.js", "/overlay.js": "overlay.js", "/steam.svg": "steam.svg" };
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
-
-function ipLocale() {
-  for (const liste of Object.values(os.networkInterfaces()))
-    for (const i of liste || []) if (i.family === "IPv4" && !i.internal) return i.address;
-  return "localhost";
+// ---------- Téléphone, tablette et fenêtre OBS (serveurs : compagnon.js) ----------
+const creerCompagnon = require("./compagnon");
+const avecImages = (id) => Object.fromEntries(["logo", "hero", "capsule", "header"].map((k) => [k, `/img/${id}/${k}`]));
+const paquetWeb = (j) => j && { ...paquet(j), images: avecImages(j.id) };
+// Ce que le téléphone reçoit : seulement ce qu'il affiche. Ni ta clé, ni tes dossiers, ni toute la bibliothèque.
+const jeuTelephone = (j) => { if (!j) return null; const { reglages, touches, coop, de, ...p } = paquetWeb(j); return { ...p, coop: coop.filter((x) => !x.suspect).slice(0, 8).map(({ steamid, nom, avatar, faits, total, enJeu }) => ({ steamid, nom, avatar, faits, total, enJeu })) }; };
+const reglagesTelephone = () => ({ palette: R.palette, seuil: R.seuil, animations: R.animations, manette: R.manette, silence: R.nePasDeranger, rares: R.overlayRares, reduit: R.overlayReduit, overlay: !overlayMasque(), version: app.getVersion() });
+function amisTelephone() {
+  const e = amis?.etat(); if (!e) return null;
+  const t = totauxMoi(), un = (id, moi) => { const p = e.presence[id], a = e.surApp[id], sc = moi ? { points: t.points, niveau: t.rang.niveau, rang: t.rang.nom } : e.scores[id] || {};
+    return { id, moi, nom: e.profils[id]?.nom || (moi ? "Toi" : "Un ami"), avatar: e.profils[id]?.avatar || null, jeu: moi ? jeu?.nom || null : p?.jeu || null, jeuId: moi ? jeu?.id || null : p?.jeuId || null, enLigne: moi || p?.statut > 0 || !!a, app: !moi && !!a, points: sc.points ?? null, niveau: sc.niveau ?? null, rang: sc.rang ?? null }; };
+  return { membres: [un(cfg.steamId, true), ...e.membres.map((id) => un(id, false))], fil: e.fil.slice(0, 20).map(({ nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand }) => ({ nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand })) };
 }
-
-const paquetWeb = (j) => j && { ...paquet(j), images: Object.fromEntries(["logo", "hero", "capsule", "header"].map((k) => [k, `/img/${j.id}/${k}`])) };
-
+function moiTelephone() {
+  const t = totauxMoi(), v = dernierPassione ? JSON.parse(dernierPassione) : null, moi = cfg.steamId, dernier = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0]));
+  const resume = (g) => ({ appid: g.appid, nom: g.nom, pct: g.pct, restants: g.restants, quand: dernier(g) }), l = (biblio || []).filter((g) => !g.suspect && g.faits && g.restants);
+  const reprendre = [...l].sort((a, b) => dernier(b) - dernier(a)).slice(0, 6), pris = new Set(reprendre.map((g) => g.appid));
+  const classe = v?.saison?.classement || [], b = v?.bingo, carte = b?.joueurs.find((x) => x.id === moi);
+  return { points: t.points, rang: t.rang, finis: t.finis, succes: t.succes, paliers: t.paliers, serie: v?.series?.[moi] || null, saison: v?.saison ? { nom: v.saison.nom || null, place: classe.findIndex((x) => x.id === moi) + 1, sur: classe.length, jours: v.saison.joursRestants } : null,
+    bingo: b ? { cases: b.cases.map((c) => c.texte), coches: carte?.coches || [], nb: carte?.nb || 0, lignes: carte?.lignes || 0, jours: b.semaine.joursRestants, jeuMois: b.jeuMois?.nom || null } : null,
+    reprendre: reprendre.map(resume), presque: l.filter((g) => !pris.has(g.appid)).sort((a, b2) => a.restants + (a.raresRestants || 0) * 4 - b2.restants - (b2.raresRestants || 0) * 4).slice(0, 6).map(resume) };
+}
+// autre jeu ouvert depuis le téléphone (pour préparer une session) : gardé 5 minutes, un seul chargement à la fois par jeu
+const jeuxTelephone = new Map();
+function jeuDe(id) {
+  if (jeu?.id === id) return Promise.resolve(jeuTelephone(jeu));
+  if (!(biblio || []).some((g) => g.appid === id)) return Promise.resolve(null);
+  const c = jeuxTelephone.get(id);
+  if (c && Date.now() - c.t < 300000) return c.p;
+  if (jeuxTelephone.size > 20) jeuxTelephone.clear();
+  const p = Promise.all([charger(id, cfg.steamId, true), couleursDuJeu(id), fondDuJeu(id)]).then(([j, couleurs, fond]) => jeuTelephone(Object.assign(j, { couleurs, fond })));
+  p.catch(() => jeuxTelephone.delete(id));
+  jeuxTelephone.set(id, { t: Date.now(), p });
+  return p;
+}
+// Les seules choses que le téléphone peut faire faire au PC.
+const ACTIONS_TELEPHONE = {
+  epingler: ({ appid: id, succes }) => { if (!Number.isInteger(id) || typeof succes !== "string" || succes.length > 200) return false; basculerEpingle(id, succes); jeuxTelephone.delete(id); return true; },
+  overlay: () => { basculerOverlay(); return true; }, rares: () => { basculerRares(); return true; }, reduit: () => { basculerReduit(); return true; }, silence: () => { basculerSilence(); return true; },
+};
+const compagnon = creerCompagnon({ dossier: __dirname, noter, code: () => cfg.codeTelephone, change: () => { clearTimeout(attenteTelephone); attenteTelephone = setTimeout(() => { for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send("reglages", reglagesPublics()); }, 200); },
+  image: (id, genre) => { const im = imagesJeu(dossierSteam, id); return { local: im.fichiers[genre] || null, distante: im[genre] }; },
+  etatObs: () => [["reglages", { ...R }], ["jeu", paquetWeb(jeu)]], jeuDe, action: (d) => { const f = Object.hasOwn(ACTIONS_TELEPHONE, d?.type) && ACTIONS_TELEPHONE[d.type]; return !!f && f(d); },
+  etatTelephone: () => ({ jeu: jeuTelephone(jeu), amis: amisTelephone(), moi: moiTelephone(), reglages: reglagesTelephone() }) });
+let attenteTelephone = null, attenteEnvoi = null;
+// Vers le téléphone : les notifications partent tout de suite ; le reste est regroupé, et n'est renvoyé que s'il a changé.
+const PARTIES = { jeu: () => jeuTelephone(jeu), amis: amisTelephone, moi: moiTelephone, reglages: reglagesTelephone }, SOURCES = { jeu: "jeu", epingles: "jeu", amis: "amis", passione: "moi", biblio: "moi", reglages: "reglages" };
+const aEnvoyer = new Set(), dejaEnvoye = {};
 function diffuserCompagnon(canal, donnee) {
-  if (!clientsCompagnon.size) return;
-  const ligne = `data: ${JSON.stringify({ canal, donnee: canal === "jeu" ? paquetWeb(jeu) : donnee })}\n\n`;
-  for (const c of clientsCompagnon) c.write(ligne);
+  if (compagnon.aObs) compagnon.versObs(canal, canal === "jeu" ? paquetWeb(jeu) : canal === "reglages" ? { ...R } : donnee);
+  if (!compagnon.actif) return;
+  if (NOTIFICATIONS.has(canal) || canal === "erreur") return compagnon.versTelephones(canal, donnee);
+  const partie = SOURCES[canal]; if (!partie) return;
+  aEnvoyer.add(partie);
+  attenteEnvoi ??= setTimeout(() => { attenteEnvoi = null; for (const p of aEnvoyer) { const d = PARTIES[p](), t = JSON.stringify(d); if (t !== dejaEnvoye[p]) { dejaEnvoye[p] = t; compagnon.versTelephones(p, d); } } aEnvoyer.clear(); }, 120);
 }
-
-function demarrerCompagnon() {
-  if (serveur) return;
-  serveur = http.createServer((req, res) => {
-    // lecture seule, et seulement par l'adresse du PC : un site web ne peut pas s'y faire passer pour l'écran compagnon
-    const url = URL.canParse(req.url, "http://x") ? new URL(req.url, "http://x") : null;
-    if (!url || req.method !== "GET" || !/^(localhost|[\d.]+)(:\d+)?$/.test(req.headers.host || "")) { res.writeHead(403); return res.end(); }
-    if (url.pathname === "/flux") {
-      if (clientsCompagnon.size >= 20) { res.writeHead(503); return res.end(); }
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-      res.write(`data: ${JSON.stringify({ canal: "jeu", donnee: paquetWeb(jeu) })}\n\n`);
-      clientsCompagnon.add(res);
-      return req.on("close", () => clientsCompagnon.delete(res));
-    }
-    const img = /^\/img\/(\d+)\/(logo|hero|capsule|header)$/.exec(url.pathname);
-    if (img) {
-      const im = imagesJeu(dossierSteam, Number(img[1]));
-      const local = im.fichiers[img[2]];
-      if (local) { res.writeHead(200, { "Content-Type": TYPES[path.extname(local)] || "image/jpeg" }); return pipeline(fs.createReadStream(local), res, () => {}); }
-      res.writeHead(302, { Location: im[img[2]] });
-      return res.end();
-    }
-    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-\d{1,2}-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
-    const fichier = FICHIERS_WEB[url.pathname] || police;
-    if (!fichier) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
-    pipeline(fs.createReadStream(path.join(__dirname, fichier)), res, () => {}); // fichier illisible ou appareil parti : sans conséquence
-  });
-  serveur.on("error", (e) => noter(`⚠️ Écran compagnon indisponible : ${e.message}`));
-  // OBS seul : le serveur n'écoute que ce PC ; l'écran compagnon a besoin du Wi-Fi
-  const hote = R.compagnon ? undefined : "127.0.0.1";
-  serveur.listen(PORT_COMPAGNON, hote, () => noter(R.compagnon ? `📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}` : `🎥 Fenêtre OBS : http://localhost:${PORT_COMPAGNON}/obs`));
+function reglerCompagnon() {
+  if (R.compagnon && !cfg.codeTelephone) { cfg.codeTelephone = creerCompagnon.nouveauCode(); ecrireConfig({ codeTelephone: cfg.codeTelephone }); }
+  compagnon.regler({ telephone: !!R.compagnon, fenetreObs: !!R.obs });
 }
-
-function arreterCompagnon() {
-  for (const c of clientsCompagnon) c.end();
-  clientsCompagnon.clear();
-  serveur?.close();
-  serveur = null;
+// QR code : dessiné ici, une seule fois par adresse.
+let dernierQr = { url: null, trace: null };
+function telephonePublic() {
+  const i = compagnon.infos(), lien = i.adresse && cfg.codeTelephone ? `${i.adresse}?c=${cfg.codeTelephone}` : null;
+  if (lien && dernierQr.url !== lien) {
+    const q = require("qrcode-generator")(0, "M"); q.addData(lien); q.make(); const n = q.getModuleCount(); let trace = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) trace += `M${x} ${y}h1v1h-1z`;
+    dernierQr = { url: lien, trace, n };
+  }
+  return { ...i, lien, qr: lien ? { trace: dernierQr.trace, n: dernierQr.n } : null };
 }
 
 // Une seule fois : l'ancienne version avait tous ses fichiers à la racine. On range les données dans donnees/
@@ -1186,11 +1195,15 @@ ipcMain.on("marquer-ratable", async (_, { appid: id, succes }) => {
   if (jeu?.id === id) { jeu.aides = await resoudreAides(id, lireAides(id)); return recalculer(); }
   try { const j = await charger(id); j.couleurs = await couleursDuJeu(id); details?.webContents.send("jeu-vu", paquet(j)); } catch {}
 });
-ipcMain.on("epingler", (_, { appid: id, succes }) => {
+function basculerEpingle(id, succes) {
   const liste = new Set(epingles[id] || []);
   liste.has(succes) ? liste.delete(succes) : liste.add(succes);
   sauverEpingles(id, [...liste]);
-});
+}
+ipcMain.on("epingler", (_, { appid: id, succes }) => basculerEpingle(id, succes));
+ipcMain.on("telephone-code", () => { cfg.codeTelephone = creerCompagnon.nouveauCode(); ecrireConfig({ codeTelephone: cfg.codeTelephone }); compagnon.deconnecter(); }); // les appareils déjà reliés doivent rescanner
+ipcMain.on("telephone-reseau", () => { if (process.platform === "win32") shell.openExternal("ms-settings:network-status"); });
+ipcMain.on("telephone-chercher", () => compagnon.chercherAdresse());
 ipcMain.on("analyser-biblio", async () => {
   if (await analyserBiblio({ suivi: true })) amis?.publier();
 });
@@ -1201,7 +1214,7 @@ function changerReglages(modif) {
   if ("visibleApp" in modif && !R.visibleApp) signalerPresence(true); // disparaît tout de suite chez tes amis
   if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
   ecrireConfig(R);
-  if ("compagnon" in modif || "obs" in modif) { arreterCompagnon(); if (R.compagnon || R.obs) demarrerCompagnon(); }
+  if ("compagnon" in modif || "obs" in modif) reglerCompagnon();
   if ("nePasDeranger" in modif) { majVisibilite(); envoyerJeu(); }
   placerOverlay();
   envoyerJeu();
@@ -1454,6 +1467,7 @@ ipcMain.on("tester-notif", () => {
   const d = 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
   testJusqua = flashJusqua = Math.max(flashJusqua, Date.now()) + 2 * d;
   for (const w of [win]) if (w && !w.isDestroyed()) { w.webContents.send("debloque", moi); w.webContents.send("ami-rare", ami); }
+  compagnon.versTelephones("debloque", moi); compagnon.versTelephones("ami-rare", ami);
   majVisibilite();
 });
 // Rapport de diagnostic (Réglages > À propos) : tout ce qu'il faut pour comprendre un souci à distance, jamais la clé API.
@@ -1530,7 +1544,7 @@ app.whenReady().then(async () => {
 
   lierToutes();
 
-  if (R.compagnon || R.obs) demarrerCompagnon();
+  reglerCompagnon();
   screen.on("display-added", placerOverlay);
   screen.on("display-removed", placerOverlay);
   screen.on("display-metrics-changed", placerOverlay); // un jeu change la définition de l'écran : l'overlay reste dans son coin

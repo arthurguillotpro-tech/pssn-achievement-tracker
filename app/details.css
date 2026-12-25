@@ -890,3 +890,7 @@ body.peu-anim .contenu:active { transform: none; }
 /* fenêtre étroite : seulement les avatars, le nom au survol */
 @media (max-width: 1200px) { .profil-page:has(> .membres) { grid-template-columns: minmax(0, 1fr) 64px; } .membres { padding: 8px 6px; scrollbar-width: none; } .membres h3 { justify-content: center; margin: 10px 0 4px; } .membres h3 span:first-child, .membre .qui { display: none; } .membre { justify-content: center; padding: 5px 0; } }
 .membre .avatar-ami { border-radius: 30%; background: var(--marine); }
+/* Réglages > Téléphone */
+.relier { display: flex; align-items: center; gap: 26px; margin: 4px 0 8px; padding: 18px; border-radius: 18px; background: rgba(255, 255, 255, .04); } .relier p { margin: 0; line-height: 1.6; color: var(--texte-doux); }
+.qr { flex: none; width: clamp(170px, 24vw, 230px); border-radius: 14px; } .relier ol { margin: 14px 0 16px; padding-left: 20px; line-height: 1.6; color: var(--texte-doux); } .relier li + li { margin-top: 6px; } .relier li b { color: var(--texte); }
+.appareils { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15px; } .appareils.ok { color: #8fce5a; }

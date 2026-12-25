@@ -1,0 +1,1 @@
+{ "name": "PSSN Achievement Tracker", "short_name": "PSSN", "lang": "fr", "display": "standalone", "background_color": "#0c0d12", "theme_color": "#0c0d12", "icons": [{ "src": "/icone.png", "sizes": "any", "type": "image/png" }] }

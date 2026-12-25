@@ -1,4 +1,11 @@
 {
+  "1.4.0": [
+    "L'app arrive sur ton téléphone et ta tablette. Scanne le QR code dans Réglages, Téléphone : rien à installer.",
+    "Sur le téléphone : tous tes succès avec recherche, vidéos et guides en un toucher, tes amis, ton rang, ton Bingo, et chaque trophée en direct.",
+    "Depuis le téléphone, tu peux épingler un succès dans l'overlay, cacher l'overlay ou couper les notifications du PC.",
+    "Elle s'adapte à tous les formats : debout, couché, pliant et tablette.",
+    "Un code secret protège l'accès : personne d'autre sur ton Wi-Fi ne peut ouvrir la page."
+  ],
   "1.3.2": [
     "Sécurité : les fenêtres de l'app sont maintenant isolées de ton PC. Même un texte piégé reçu d'internet ne pourrait rien y faire.",
     "Un faux succès annoncé au nom d'un ami disparaît tout seul si Steam ne le confirme pas, et personne ne peut noyer ton écran de notifications.",

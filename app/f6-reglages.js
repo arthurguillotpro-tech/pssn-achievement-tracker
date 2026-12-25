@@ -1,6 +1,21 @@
 // Page Réglages, dont les raccourcis personnalisables.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- Réglages ----------
+// Réglages > Téléphone : un QR code à scanner, et l'état de la liaison.
+function lignesTelephone(r, ligne, bascule) {
+  const t = r.telephone || {}, l = [ligne("Voir l'app sur mon téléphone", "La liste de tes succès, tes amis, ton profil, les vidéos et guides en un toucher, et chaque trophée en direct.", bascule("compagnon"))];
+  if (!r.compagnon) return l;
+  l.push(t.qr ? `<div class="relier"><svg class="qr" viewBox="-3 -3 ${t.qr.n + 6} ${t.qr.n + 6}" shape-rendering="crispEdges" role="img" aria-label="QR code à scanner avec ton téléphone"><rect x="-3" y="-3" width="100%" height="100%" fill="#fff"/><path d="${t.qr.trace}" fill="#000"/></svg>
+      <div><span class="appareils ${t.appareils ? "ok" : ""}">${icone(t.appareils ? "ok" : "telephone", 15)} ${t.appareils ? `${nb(t.appareils, "appareil relié", "appareils reliés")}` : "En attente de ton téléphone"}</span>
+        <ol><li>Connecte ton téléphone au Wi-Fi de <b>la même box</b> que ce PC (le PC peut être en câble).</li><li>Ouvre l'appareil photo et vise le code.</li><li>Dans le navigateur, choisis « Ajouter à l'écran d'accueil » pour le retrouver comme une app.</li></ol>
+        <button class="bouton second petit" data-copier-texte="${esc(t.lien)}">${icone("copier", 13)} Copier le lien</button></div></div>`
+    : `<div class="relier"><p>${t.pret === false ? "Démarrage…" : "Ce PC n'est relié à aucun réseau local. Connecte-le au Wi-Fi ou à ta box, puis réessaie."} <button class="bouton second petit" data-telephone="chercher">${icone("actualiser", 13)} Réessayer</button></p></div>`);
+  l.push(ligne("Rien ne s'affiche sur le téléphone ?", `La première fois, Windows demande une autorisation : accepte pour les <b>réseaux privés</b>. Si tu as refusé, ou si ton Wi-Fi est réglé sur « Public », passe-le en « Privé » dans Windows. Coupe aussi le VPN du téléphone.${t.autres?.length ? ` Autre adresse possible de ce PC : <b class="chiffres">${t.autres.map((x) => esc(x.replace(/^http:\/\/|\/$/g, ""))).join(", ")}</b>.` : ""}`,
+      `<button class="bouton second petit" data-telephone="reseau">${icone("ecran", 13)} Réseau Windows</button>`),
+    ligne("Changer le code", "Le QR code contient un code secret : sans lui, personne sur ton Wi-Fi ne peut ouvrir la page. Un nouveau code déconnecte tous les appareils.", `<button class="bouton second petit" data-telephone="code">${icone("actualiser", 13)} Nouveau code</button>`));
+  return l;
+}
+
 function pageReglages() {
   const r = etat.reglages;
   const choix = (cle, options) => `<div class="choix">${options.map(([v, lib]) => `<button data-reglage="${cle}" data-valeur="${v}" class="${r[cle] == v ? "actif" : ""}">${lib}</button>`).join("")}</div>`;
@@ -62,16 +77,14 @@ function pageReglages() {
         r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`),
       ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
         ? "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. L'overlay passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
-        : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran ou utilise l'écran compagnon ci-dessous.", bascule("ecranSecours")),
-      ligne("Écran compagnon (téléphone, tablette)", r.adresseCompagnon
-        ? `Ouvre <b class="chiffres">${esc(r.adresseCompagnon)}</b> dans le navigateur de ton téléphone, connecté au même Wi-Fi. Windows peut te demander d'autoriser l'accès au réseau la première fois.`
-        : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon")),
+        : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran, ou utilise ton téléphone (Réglages, Téléphone).", bascule("ecranSecours")),
       ligne("Fenêtre pour le stream (OBS)", r.adresseObs
         ? `Dans OBS : Sources, +, Navigateur, puis colle <b class="chiffres">${esc(r.adresseObs)}</b> avec une largeur de 420 et une hauteur de 600. Tes notifications de trophées apparaissent sur ton live, sur fond transparent. Ajoute <b>?panneau</b> à la fin de l'adresse pour montrer aussi tes objectifs.`
         : "Tes notifications de trophées sur ton live, sur fond transparent, avec une source « Navigateur » dans OBS. Seul ton PC peut ouvrir cette page.",
         `${r.adresseObs ? `<button class="bouton second petit" data-copier-texte="${esc(r.adresseObs)}">${icone("copier", 13)} Copier l'adresse</button>` : ""}${bascule("obs")}`)] },
+    { id: "telephone", nom: "Téléphone", ic: "telephone", intro: "Tes succès sur ton téléphone ou ta tablette, posé à côté du clavier. Rien à installer, et ça marche avec tous les jeux, même en plein écran.", lignes: lignesTelephone(r, ligne, bascule) },
     { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient.", lignes: [
-      ligne("Ne pas déranger", "Plus aucune notification à l'écran, même en jeu : pratique pendant une partie en ligne ou un live. Tes succès comptent toujours, et l'écran compagnon et la fenêtre OBS les affichent encore. Aussi dans le menu de l'icône près de l'horloge.", bascule("nePasDeranger")),
+      ligne("Ne pas déranger", "Plus aucune notification à l'écran, même en jeu : pratique pendant une partie en ligne ou un live. Tes succès comptent toujours, et ton téléphone et la fenêtre OBS les affichent encore. Aussi dans le menu de l'icône près de l'horloge.", bascule("nePasDeranger")),
       ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.",
         choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
       ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
