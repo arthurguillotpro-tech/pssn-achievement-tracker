@@ -115,7 +115,8 @@ function pageReglages() {
       r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
       ligne("Un souci ?", "Copie un rapport (version, réglages, état du suivi et de tes amis, dernières lignes du journal) à coller sur Discord pour qu'on trouve ce qui cloche. Ta clé API n'y est jamais.", `<button class="bouton second petit" data-diagnostic>${icone("copier", 13)} Copier le rapport</button>`),
       ligne("Trophées des paliers", "Un trophée par palier : bronze, argent, or, saphir, diamant, et un pour les succès cachés.", ["bronze", "argent", "or", "saphir", "diamant", "cache"].map((p) => gemme(p)).join("")),
-      ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", [0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")),
+      `<div class="reglage colonne"><div class="lib"><b>Badges de rang</b><small>Un badge par rang, selon tes points. À partir d'Expert, ils prennent la lumière.</small></div>
+        <div class="galerie-rangs">${RANGS_POINTS.map((min, n) => `<span>${badgeRang(n, 64)}<b>${NOMS_RANGS[n]}</b><small class="chiffres">${nombre(min)} points</small></span>`).join("")}</div></div>`,
       ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : MyMemory.", "")] },
   ].map((x) => ({ ...x, lignes: x.lignes.filter(Boolean) }));
   // recherche : toutes les lignes qui contiennent le texte, toutes sections confondues

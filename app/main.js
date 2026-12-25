@@ -689,7 +689,7 @@ function demarrerCompagnon() {
       res.writeHead(302, { Location: im[img[2]] });
       return res.end();
     }
-    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]\.png|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
+    const police = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-[0-6]-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp)$/.test(url.pathname) ? url.pathname.slice(1) : null;
     const fichier = FICHIERS_WEB[url.pathname] || police;
     if (!fichier) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });

@@ -76,7 +76,7 @@ function pageProfil() {
           <button class="bouton second petit" data-profil-maj="${id}" title="Recharger le profil">${icone("actualiser", 14)}</button></div>
       </div>
       ${t ? `<div class="rang-profil">
-        <span class="trophee-geant">${badgeRang(t.rang.niveau, 72)}</span>
+        <span class="trophee-geant">${badgeRang(t.rang.niveau, 104)}</span>
         <b class="large">${esc(t.rang.nom)}</b>
         <span class="points chiffres">${nombre(t.points)} points</span>
         ${t.rang.suivant ? `<span class="jauge progres"><i style="width:${((t.points - t.rang.min) / (t.rang.suivant - t.rang.min)) * 100}%"></i></span>

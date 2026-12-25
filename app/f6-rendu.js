@@ -227,7 +227,7 @@ function noterPosition() {
 let dernierSaut = { t: 0, source: "" };
 function naviguer(sens, source = "app") {
   // un même clic arrive parfois deux fois, par la souris puis par Windows : le doublon est ignoré, pas les clics rapides
-  if (source !== dernierSaut.source && Date.now() - dernierSaut.t < 300) return;
+  if (source !== "app" && dernierSaut.source !== "app" && source !== dernierSaut.source && Date.now() - dernierSaut.t < 300) return;
   dernierSaut = { t: Date.now(), source };
   const pile = sens < 0 ? hist.avant : hist.apres, autre = sens < 0 ? hist.apres : hist.avant;
   const cible = pile.pop();

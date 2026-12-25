@@ -64,7 +64,7 @@ function pageAmis() {
       <span class="podium-gemme">${gemme(GEMMES[i], i === 0 ? "moyen" : "mini", i === 0)}</span>
       ${avatar(j, i === 0 ? 76 : 60)}
       <b class="podium-nom">${esc(j.nom)}${j.moi ? " (toi)" : ""}${marqueApp(j.steamid)}</b>
-      <span class="podium-rang">${j.niveau != null ? badgeRang(j.niveau, 20) : ""}${esc(j.rang || "")}</span>
+      <span class="podium-rang">${j.niveau != null ? badgeRang(j.niveau, 26) : ""}${esc(j.rang || "")}</span>
       <span class="podium-valeur chiffres">${fmt(val(j))}</span>
       ${i > 0 ? `<small class="podium-ecart chiffres">${nombre(val(classes[i - 1]) - val(j))} derrière ${esc(classes[i - 1].nom)}</small>` : `<small class="podium-ecart">En tête</small>`}
     </button>`).join("");
@@ -104,7 +104,7 @@ function pageAmis() {
         ${classes.map((j, i) => `<div class="joueur cliquable ${j.moi ? "moi" : ""}" data-profil="${j.steamid}" title="Voir le profil de ${esc(j.nom)}">
           <span class="place chiffres ${i < 3 ? `p${i + 1}` : ""}">${i + 1}</span>${avatar(j)}
           <span class="qui"><b>${esc(j.nom)}${j.moi ? " (toi)" : ""}${marqueApp(j.steamid)}</b>
-            <small>${statut(j) || `${j.niveau != null ? badgeRang(j.niveau, 16) : ""}${esc(j.rang || "")}`}</small></span>
+            <small>${statut(j) || `${j.niveau != null ? badgeRang(j.niveau, 18) : ""}${esc(j.rang || "")}`}</small></span>
           <span class="barre-score"><i style="width:${Math.max(2, (val(j) / tete) * 100)}%"></i></span>
           <span class="pts chiffres">${fmt(val(j))}</span></div>`).join("")}
         ${sans.map((j) => `<div class="joueur cliquable sans-score" data-profil="${j.steamid}">

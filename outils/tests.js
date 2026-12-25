@@ -27,7 +27,7 @@ etape("ensembles de succès du schéma local", () => {
 });
 
 // touches dans les astuces : on charge ui.js comme le fait la fenêtre
-const ui = new Function(`${fs.readFileSync(path.join(app, "ui.js"), "utf8")}; return { touchesDansTexte, MANETTE, CLAVIER, PALIERS };`)();
+const ui = new Function(`${fs.readFileSync(path.join(app, "ui.js"), "utf8")}; return { touchesDansTexte, MANETTE, CLAVIER, PALIERS, NOMS_RANGS, RANGS_POINTS };`)();
 const rendu = (t, m) => ui.touchesDansTexte(t, m).replace(/<img[^>]*src="touches\/([^"]+)\.png"[^>]*>/g, "{$1}").replace(/<span class="plus">\+<\/span>/g, "+").replace(/<\/?span[^>]*>/g, "");
 etape("touches des astuces", () => {
   assert.strictEqual(rendu("[LB+RB] puis [A]", "xbox"), "{xbox/LB}+{xbox/RB} puis {xbox/A}");
@@ -42,9 +42,10 @@ etape("images de l'app", () => {
     ...[...ui.MANETTE].flatMap((t) => [`touches/xbox/${t}.png`, `touches/playstation/${t}.png`]),
     ...[...ui.CLAVIER].map((t) => `touches/clavier/${t}.png`),
     ...[...Object.keys(ui.PALIERS), "cache"].flatMap((p) => [`trophees/${p}-128.webp`, `trophees/${p}-320.webp`]),
-    ...[0, 1, 2, 3, 4, 5, 6].map((n) => `rangs/rang-${n}.png`),
+    ...[0, 1, 2, 3, 4, 5, 6].flatMap((n) => [`rangs/rang-${n}-64.webp`, `rangs/rang-${n}-224.webp`]),
   ].filter((f) => !fs.existsSync(path.join(app, f)));
   assert.deepStrictEqual(manque, []);
+  assert.deepStrictEqual(ui.NOMS_RANGS.map((n, i) => [n, ui.RANGS_POINTS[i]]), require(path.join(app, "trophees.js")).RANGS);
 });
 
 // succès annoncé par l'app d'un ami : une alerte tout de suite, une seule fois, sans points tant que Steam ne l'a pas confirmé

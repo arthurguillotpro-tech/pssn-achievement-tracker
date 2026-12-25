@@ -38,7 +38,8 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 .icone-succes.p-diamant { box-shadow: 0 0 0 2px #a8f3ff, 0 0 18px rgba(168, 243, 255, .6); }
 .icone-succes.fade { box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); } /* pas encore débloqué : cadre discret */
 .icone-succes.brille::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 236, 180, .65) 50%, transparent 60%);
-                              transform: translateX(-100%); animation: reflet 2.6s ease-in-out .4s infinite; }
+                              transform: translateX(-100%); }
+body.eclat .icone-succes.brille::after { animation: reflet 1300ms ease-in-out .2s; }
 @keyframes reflet { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
 
 /* Jauge de rareté : la part des joueurs qui l'ont, comme sur la page des succès de Steam. */
@@ -70,8 +71,25 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 .interrupteur.on::after { transform: translateX(18px); }
 
 
-/* badges de rang : pixel art, gardé net même agrandi */
-.badge-rang { display: inline-block; flex: none; vertical-align: middle; object-fit: contain; image-rendering: pixelated; }
+/* ---------- badges de rang (app/rangs/) ---------- */
+.badge-rang { position: relative; display: inline-block; flex: none; width: var(--t); height: var(--t); vertical-align: middle; }
+.badge-rang img { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+/* Battement commun (voir ui.js) : toutes les 4 s, body.eclat est posé pendant 2,6 s. Reflets, étincelles, halos et pastilles s'animent
+   ensemble, une fois, puis plus rien ne bouge : une animation en boucle, même minuscule, ferait redessiner la fenêtre sans arrêt. */
+/* reflet diagonal, découpé dans la forme du badge (jamais de rectangle clair autour) */
+.badge-rang.rare::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; -webkit-mask: var(--img) center / contain no-repeat; mask: var(--img) center / contain no-repeat;
+  background: linear-gradient(115deg, transparent 41%, rgba(255, 255, 255, .22) 46%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, .22) 54%, transparent 59%) 130% 0 / 320% 100% no-repeat; mix-blend-mode: screen; }
+body.eclat .badge-rang.rare::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
+/* Maître et Légende : halo qui respire, et petites étoiles dorées et cyan qui naissent et s'éteignent autour */
+.badge-rang.rayonne::before { content: ""; position: absolute; inset: -20%; border-radius: 50%; pointer-events: none; opacity: .6; background: radial-gradient(closest-side, rgba(var(--h), .42), rgba(var(--h), .12) 60%, transparent); }
+.badge-rang.r5 { --h: 165, 90, 255; } .badge-rang.r6 { --h: 255, 205, 95; }
+body.eclat .badge-rang.rayonne::before { animation: halo-rang 2500ms ease-in-out; }
+@keyframes halo-rang { 50% { opacity: 1; } }
+.etoile-eclat { position: absolute; z-index: 1; aspect-ratio: 1; margin: 0; pointer-events: none; opacity: 0; translate: -50% -50%; background: radial-gradient(circle, #fff 0 14%, #ffd76a 45%, #ffb300);
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
+.etoile-eclat.cyan { background: radial-gradient(circle, #fff 0 14%, #7ff0ff 45%, #22c7ff); }
+body.eclat .etoile-eclat { animation: etincelle-rang 950ms ease-in-out both; }
+@keyframes etincelle-rang { 0%, 100% { transform: scale(0) rotate(0); opacity: 0; } 45% { transform: scale(1) rotate(25deg); opacity: 1; } }
 
 /* ---------- trophées (images de app/trophees/) ----------
    ::before = lueur de la couleur du palier derrière, ::after = reflet découpé dans la forme du trophée.
@@ -96,12 +114,14 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
   100% { transform: translateY(-4%) scale(1.08) rotateY(0); }
 }
 @keyframes reflet-trophee { from { background-position: 130% 0; } to { background-position: -30% 0; } }
-.gemme.anime { animation: flotte-trophee 6s var(--ease-in-out) infinite; }
-.gemme.anime::before { animation: lueur-trophee 6s ease-in-out infinite; }
-.gemme.anime:not(:hover)::after { opacity: 1; animation: reflet-calme 6s var(--ease-in-out) infinite; }
-@keyframes flotte-trophee { 0%, 100% { transform: translateY(1.5%) rotateY(-16deg); } 50% { transform: translateY(-3.5%) rotateY(16deg); } }
-@keyframes lueur-trophee { 0%, 100% { opacity: .3; } 50% { opacity: .65; } }
-@keyframes reflet-calme { 0%, 45% { background-position: 130% 0; } 70%, 100% { background-position: -30% 0; } }
+/* trophées or, saphir et diamant mis en valeur (compteurs, fiche, podium) : la même lumière que les badges de rang */
+body.eclat :is(.stats, .mini-paliers, .socle-trophee, .podium-gemme, .gros, .corps) .gemme:is(.g-or, .g-saphir, .g-diamant):not(:hover)::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
+/* trophée seul en avant : au battement il se présente à gauche puis à droite, sa lueur monte ; au repos il est de face */
+.gemme.anime::before { opacity: .35; }
+body.eclat .gemme.anime { animation: flotte-trophee 2500ms var(--ease-in-out); }
+body.eclat .gemme.anime::before { animation: lueur-trophee 2500ms ease-in-out; }
+@keyframes flotte-trophee { 30% { transform: translateY(-3%) rotateY(-20deg); } 68% { transform: translateY(-3%) rotateY(20deg); } }
+@keyframes lueur-trophee { 50% { opacity: .8; } }
 body.peu-anim .gemme.anime, body.peu-anim .gemme::before, body.peu-anim .gemme::after, body.peu-anim .gemme img { animation: none !important; }
 body.peu-anim .gemme::after { opacity: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .gemme.anime, .gemme::before, .gemme::after, .gemme img { animation: none !important; } .gemme::after { opacity: 0 !important; } }

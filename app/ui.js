@@ -39,10 +39,20 @@ const TAILLES_TROPHEE = { mini: 30, moyen: 52, grand: 104 };
 const gemme = (palier, taille = "mini", anime = false) => {
   const p = PALIERS[palier] || palier === "cache" ? palier : "bronze", t = TAILLES_TROPHEE[taille] || 30;
   const src = `trophees/${p}-${t > 60 ? 320 : 128}.webp`, nom = p === "cache" ? "Succès caché" : `Trophée ${PALIERS[p].article}`;
-  return `<span class="gemme g-${p} ${anime ? "anime" : ""}" style="--img:url(${src})" title="${nom}"><img src="${src}" width="${t}" height="${t}" alt="${nom}"></span>`;
+  return `<span class="gemme g-${p} ${anime ? "anime" : ""}" style="--img:url(${src})" title="${nom}"><img src="${src}" width="${t}" height="${t}" alt="${nom}">${anime && t >= 44 && ["or", "saphir", "diamant"].includes(p) ? etoiles(p === "diamant" ? 7 : p === "saphir" ? 5 : 3) : ""}</span>`;
 };
-// Badge de rang (Recrue à Légende) : pixel art « Rank Badges », un par rang dans app/rangs/.
-const badgeRang = (niveau, taille = 32) => `<img class="badge-rang" src="rangs/rang-${Math.max(0, Math.min(6, niveau | 0))}.png" width="${taille}" height="${taille}" alt="">`;
+// Badge de rang (Recrue à Légende) : app/rangs/, en 64 px pour les petites tailles et 224 px pour les grandes.
+// À partir d'Expert, une lumière balaie le badge à chaque battement (4 s) ; Maître et Légende ont en plus un halo et des étincelles.
+// Les effets ne se posent que là où ils se voient : reflet dès 28 px, étincelles dès 44 px (jamais dans les longues listes).
+const NOMS_RANGS = ["Recrue", "Apprenti", "Chasseur", "Vétéran", "Expert", "Maître", "Légende"], RANGS_POINTS = [0, 1000, 5000, 15000, 35000, 70000, 120000]; // mêmes valeurs que RANGS (trophees.js), vérifié par npm test
+// place (en %), taille (en % de l'image) et départ (ms, dans le battement) de chaque étincelle ; une sur deux est cyan
+const ETINCELLES = [[10, 20, 20, 0], [92, 14, 24, 350], [50, -1, 26, 750], [2, 62, 17, 1100], [98, 57, 18, 180], [20, 90, 18, 1500], [81, 88, 21, 1300]];
+const etoiles = (nb) => ETINCELLES.slice(0, nb).map(([x, y, t, d], k) => `<i class="etoile-eclat ${k % 2 ? "cyan" : ""}" style="left:${x}%;top:${y}%;width:${t}%;animation-delay:${d}ms"></i>`).join("");
+const badgeRang = (niveau, taille = 32) => {
+  const n = Math.max(0, Math.min(6, niveau | 0)), src = `rangs/rang-${n}-${taille > 40 ? 224 : 64}.webp`;
+  const etincelles = n >= 5 && taille >= 44 ? etoiles(n === 6 ? 7 : 5) : "";
+  return `<span class="badge-rang r${n}${n >= 4 && taille >= 28 ? " rare" : ""}${etincelles ? " rayonne" : ""}" style="--t:${taille}px;--img:url(${src})"><img src="${src}" width="${taille}" height="${taille}" alt="${NOMS_RANGS[n]}">${etincelles}</span>`;
+};
 const palierDuPct = (pct) => (pct == null ? "bronze" : pct < 1 ? "diamant" : pct < 5 ? "saphir" : pct < 15 ? "or" : pct < 40 ? "argent" : "bronze");
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
 
@@ -192,5 +202,15 @@ function dureeChasse(sec) {
   if (j < 60) return `en ${Math.round(j)} jours`;
   if (j < 730) return `en ${Math.round(j / 30.44)} mois`;
   return `en ${Math.round(j / 365.25)} ans`;
+}
+
+// Battement des effets : toutes les 4 s, body.eclat pendant 2,6 s (voir theme.css). Rien si la fenêtre est cachée, si F6 n'est pas
+// au premier plan, en animations réduites, ou s'il n'y a rien à animer : entre deux battements, l'app ne redessine plus rien.
+const VIVANTS = ".badge-rang.rare, .gemme.anime, .stats .gemme, .avatar-ami .pastille, .point:not(.off), .s-jeu .pastille, .brille";
+function battement(toujours = false) {
+  if (document.hidden || (!toujours && !document.hasFocus()) || document.body.classList.contains("peu-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!document.querySelector(VIVANTS)) return;
+  document.body.classList.add("eclat");
+  clearTimeout(battement.fin); battement.fin = setTimeout(() => document.body.classList.remove("eclat"), 2600);
 }
 if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse }; // aussi pour main.js

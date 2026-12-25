@@ -105,6 +105,7 @@
   @media (prefers-reduced-motion: reduce) { .s.entre, .hud.arrive, .tete .compte b.monte { animation-name: fondu; animation-delay: 0ms; } .vide::before { animation: none; } }
   @keyframes fondu { from { opacity: 0; } }
   .toast .icone-succes { width: 60px; height: 60px; }
+  .toast.joue .badge-rang { animation: apparait 520ms 120ms cubic-bezier(.2, 1.3, .4, 1) both; } /* nouveau rang : le badge arrive d'un coup sec */
   .toast.joue .icone-succes { animation: apparait 420ms 100ms cubic-bezier(.2, 1.3, .4, 1) both; }
   @keyframes apparait { from { transform: scale(.8); opacity: 0; } }
   .toast .quoi { font-size: 11.5px; color: var(--p); font-weight: 600; display: flex; align-items: center; gap: 5px; }
@@ -247,7 +248,7 @@ function contenu(n) {
         <div style="min-width:0;flex:1"><div class="quoi">${icone("ok", 13)} Terminé à 100 %</div>
           <div class="titre large">${esc(n.nom)}</div><small>${n.total} succès sur ${n.total}${n.chrono ? `, ${esc(n.chrono)}` : ""} · ${esc(n.jeu)}</small></div></div>` };
   if (n.type === "rang") return { couleur: "#ffcc33", son: "rang", duree: 8000, html: `
-      <div class="corps"><span class="rang">${badgeRang(n.niveau, 56)}</span>
+      <div class="corps"><span class="rang">${badgeRang(n.niveau, 68)}</span>
         <div><div class="quoi">Nouveau rang</div><div class="titre large rang">${esc(n.nom)}</div>
           <small>${n.nomSuivant ? `Prochain : ${esc(n.nomSuivant)} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect."}</small></div></div>` };
   const total = jeu ? jeu.succes.length : 0;
@@ -276,6 +277,7 @@ function suivant() {
   t.innerHTML = `<span class="attente">${file.length ? "+" + file.length : ""}</span><span class="temps"></span>` + c.html + (c.etincelles ? `<span class="etincelles">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : "");
   if (reglages.son !== false) jouerSon(c.son);
   void t.offsetWidth; // relance l'animation
+  setTimeout(() => battement(true), 900); // le trophée brille juste après son arrivée
   t.className = `toast joue ${c.fete ? "fete" : ""}`;
   if (c.total) setTimeout(() => { const b = t.querySelector(".prog .jauge > i"); if (b) b.style.width = (c.faits / c.total) * 100 + "%"; }, 500);
   setTimeout(() => {
@@ -300,6 +302,7 @@ ipcRenderer.on("jeu", (_, j) => {
   rendu();
 });
 ipcRenderer.on("reglages", (_, r) => { reglages = r; document.body.classList.toggle("peu-anim", r.animations === "reduit"); });
+setInterval(() => battement(true), 4000); // l'overlay n'a jamais le focus : le battement ne dépend que de ce qui est affiché
 let maSerie = null;
 ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.actuelle; maSerie = p?.series?.[p.moi] || null; if (maSerie?.actuelle !== avant) rendu(); });
 ipcRenderer.on("bingo", (_, b) => notifier({ ...b, type: "bingo" }));

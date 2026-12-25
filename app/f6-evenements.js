@@ -306,3 +306,5 @@ document.addEventListener("wheel", (e) => {
   if (!b || Math.abs(e.deltaX) > Math.abs(e.deltaY) || b.scrollWidth <= b.clientWidth) return;
   e.preventDefault(); b.scrollLeft += e.deltaY;
 }, { passive: false });
+setInterval(battement, 4000); setTimeout(battement, 900);
+window.addEventListener("focus", () => setTimeout(battement, 250)); // F6 s'ouvre : une première lumière tout de suite
