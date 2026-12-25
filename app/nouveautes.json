@@ -1,5 +1,5 @@
 {
-  "1.0.0": [
+  "0.9.8": [
     "Alertes d'amis instantanées : quand un ami Passione débloque un succès, son app te prévient en quelques secondes, sans attendre Steam (avant, il fallait parfois plusieurs minutes). Ses points comptent dès que Steam confirme le succès.",
     "Réglages, Notifications : bouton « Tester les notifications » pour vérifier en un clic que l'overlay s'affiche bien sur ton écran, avec le son.",
     "Réglages, À propos : « Copier le rapport » prépare un rapport (version, réglages, état du suivi et de tes amis, journal) à coller sur Discord si quelque chose ne marche pas. Ta clé API n'y est jamais.",
