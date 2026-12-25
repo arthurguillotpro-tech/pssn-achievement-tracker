@@ -37,12 +37,12 @@ document.addEventListener("toggle", (e) => { if (e.target.id !== "centre") retur
 // ---------- réglages : l'atelier, avec son aperçu en direct ----------
 // « Toutes » règle les quatre types d'un coup ; les autres onglets, un seul type. L'exemple montré est alors un trophée rare.
 const catNotif = () => etat.catNotif || "toutes", catVue = () => (catNotif() === "toutes" ? "rare" : catNotif()), catsNotif = () => propreNotif(etat.reglages.notifCats);
-// Une ambiance ne décide que de l'apparence : ta phrase, ta durée et tes sons à toi ne la rendent pas « personnalisée ».
-const ASPECT = ["style", "fond", "couleur", "arrondi", "opacite", "lueur", "bas"];
-const memeAspect = (a, b) => Object.keys(CATS_NOTIF).every((k) => ASPECT.every((x) => a[k][x] === b[k][x]));
+// Ta forme, ta phrase, ta durée et tes sons sont à part : les changer ne rend pas une ambiance « personnalisée ». Un style enregistré, lui, comprend la forme.
+const ASPECT = ["fond", "couleur", "arrondi", "opacite", "lueur", "bas"];
+const memeAspect = (a, b, forme = false) => Object.keys(CATS_NOTIF).every((k) => (!forme || a[k].style === b[k].style) && ASPECT.every((x) => a[k][x] === b[k][x]));
 function styleActif() { // clé de l'ambiance ou du style enregistré en place, sinon « perso » : un seul est allumé à la fois
   const cats = catsNotif(), miens = propreStyles(etat.reglages.notifStyles), tous = [...miens.map((x) => ["m:" + x.nom, x.cats]), ...Object.entries(AMBIANCES_NOTIF).map(([k, x]) => ["a:" + k, x])];
-  const pareils = tous.filter(([, x]) => memeAspect(x, cats)).map(([k]) => k);
+  const pareils = tous.filter(([k, x]) => memeAspect(x, cats, k.startsWith("m:"))).map(([k]) => k);
   return pareils.includes(etat.styleChoisi) ? etat.styleChoisi : pareils.at(-1) || "perso";
 }
 let apercu = null, apercuDe = null;
@@ -78,11 +78,8 @@ function changerNotif(cle, valeur, muet = true, vite = false) { // vite : on mon
 }
 function appliquerStyle(cle) {
   const r = etat.reglages; let cats;
-  if (cle === "perso") cats = r.notifPerso; else if (cle.startsWith("m:")) cats = trouverStyle(cle, r.notifStyles);
-  else { // ambiance : l'apparence, sa durée et ses sons, mais ta phrase, tes fichiers et « Aucun son » restent
-    const a = catsNotif(), n = trouverStyle(cle);
-    cats = Object.fromEntries(Object.keys(a).map((k) => [k, { ...n[k], phrase: a[k].phrase, son: ["fichier", "aucun"].includes(a[k].son) ? a[k].son : n[k].son }]));
-  }
+  if (cle === "perso") cats = r.notifPerso && Object.fromEntries(Object.entries(r.notifPerso).map(([k, x]) => [k, { ...x, style: catsNotif()[k].style }])); else if (cle.startsWith("m:")) cats = trouverStyle(cle, r.notifStyles);
+  else cats = poserAmbiance(catsNotif(), trouverStyle(cle));
   if (!cats) return;
   garderPerso(); etat.styleChoisi = cle; sauver("notifCats", propreNotif(cats)); rendre(); jouerApercu(true);
 }
@@ -108,26 +105,27 @@ const COULEURS_NOTIF = ["#4f8dff", "#3fe0b0", "#8bd450", "#ffcc33", "#ff8a4d", "
 
 function lignesNotifs(r, ligne, bascule, choix, choixListe) {
   const cat = catNotif(), toutes = cat === "toutes", cats = catsNotif(), j = jeuAffiche() || etat.courant, fond = j?.images?.header || "", miens = propreStyles(r.notifStyles), actif = styleActif();
-  // valeur commune aux quatre types, ou null si elle diffère (rien n'est alors allumé dans « Toutes »)
+  // dans « Toutes » : la valeur commune, sinon celle de l'aperçu. Il y a toujours un choix allumé, et l'aide dit quels types en ont un autre.
   const commune = (k) => (Object.values(cats).every((x) => x[k] === cats.rare[k]) ? cats.rare[k] : null);
-  const c = toutes ? Object.fromEntries(Object.keys(cats.rare).map((k) => [k, commune(k)])) : cats[cat], val = (k) => c[k] ?? cats.rare[k];
-  const differe = (k, aide) => (c[k] === null ? "Différent selon le type. Choisis ici pour mettre le même partout." : aide);
+  const c = toutes ? cats.rare : cats[cat], val = (k) => c[k], NOMS = { style: STYLES_NOTIF, fond: FONDS_NOTIF, lueur: LUEURS_NOTIF, bas: BAS_NOTIF, son: SONS_NOTIF };
+  const autres = (k) => Object.keys(cats).filter((t) => cats[t][k] !== cats.rare[k]).map((t) => CATS_NOTIF[t].nom + (NOMS[k] ? ` : ${NOMS[k][cats[t][k]]}` : k === "duree" ? ` : ${cats[t][k]} s` : "")).join(", ");
+  const differe = (k, aide) => (toutes && commune(k) === null ? `Sauf ${autres(k)}. Clique sur ton choix pour le mettre partout.` : aide);
   const ecran = (v) => `<span class="mini-ecran ${v === "overlay" ? r.position || "haut-droite" : v}"></span>`;
   const options = (cle, liste) => `<div class="choix">${Object.entries(liste).map(([k, nom]) => `<button data-notif-cle="${cle}" data-valeur="${k}" class="${c[cle] === k ? "actif" : ""}">${nom}</button>`).join("")}</div>`;
-  const pastille = (v, nom) => `<button data-notif-cle="couleur" data-valeur="${v}" class="${c.couleur !== null && c.couleur.toLowerCase() === v ? "actif" : ""} ${v ? "" : "auto"}" style="--c:${v || "transparent"}" title="${nom}" aria-label="${nom}"></button>`;
+  const pastille = (v, nom) => `<button data-notif-cle="couleur" data-valeur="${v}" class="${c.couleur.toLowerCase() === v ? "actif" : ""} ${v ? "" : "auto"}" style="--c:${v || "transparent"}" title="${nom}" aria-label="${nom}"></button>`;
   const cleJeu = j && r.notifJeux?.[j.appid], stylesJeu = [["", "Le même que d'habitude"], ...Object.keys(AMBIANCES_NOTIF).map((k) => ["a:" + k, k]), ...miens.map((s) => ["m:" + s.nom, s.nom])];
   const pilule = (cle, nom, plus = "") => `<button data-style="${esc(cle)}" class="${cle === actif ? "actif" : ""}" aria-pressed="${cle === actif}">${plus}${esc(nom)}</button>`;
   const forme = c.style, sons = r.notifSons?.[catVue()], couleurPerso = c.couleur && !COULEURS_NOTIF.includes(c.couleur.toLowerCase()), quoi = toutes ? "toutes tes notifications" : `« ${CATS_NOTIF[cat].nom} »`;
   const fondEffectif = val("fond") === "auto" ? (["affiche", "medaillon"].includes(val("style")) ? "jeu" : "theme") : val("fond");
   return [
-    `<div class="ambiances" role="group" aria-label="Ambiances"><span class="titre-ambiances">Ambiances <small>habillent tout d'un clic</small></span>
+    `<div class="ambiances" role="group" aria-label="Ambiances"><span class="titre-ambiances">Ambiances <small>changent les couleurs, la lueur et le son, jamais la forme</small></span>
       <div class="pilules">${Object.keys(AMBIANCES_NOTIF).map((k) => pilule("a:" + k, k)).join("")}${miens.map((x) => pilule("m:" + x.nom, x.nom, icone("etoile", 12))).join("")}${actif === "perso" || r.notifPerso ? pilule("perso", "Personnalisé", icone("palette", 12)) : ""}</div></div>`,
     `<div class="atelier-notif"><div class="scene-notif">${fond ? `<img class="fond" src="${esc(fond)}" alt="" data-secours="retirer">` : ""}<div id="apercu-notif" class="nt" data-libre title="Glisse-la où tu veux"></div>
         <button class="bouton second petit rejouer" data-notif-rejouer>${icone("rejouer", 13)} Rejouer</button></div>
       <div class="choix cats" role="tablist" aria-label="Que veux-tu régler ?">${Object.entries({ toutes: { nom: "Toutes", aide: "Règle les quatre types d'un coup" }, ...CATS_NOTIF }).map(([k, x]) => `<button data-notif-cat="${k}" role="tab" aria-selected="${k === cat}" class="${k === cat ? "actif" : ""}" title="${x.aide}">${x.nom}</button>`).join("")}</div></div>`,
     `<p class="aide-cat">${toutes ? "Tu règles tes quatre types de notifications d'un coup. Pour en changer un seul, choisis son onglet." : `Tu règles seulement ${quoi} : ${CATS_NOTIF[cat].aide.toLowerCase()}. Les autres ne bougent pas.`}</p>`,
     `<h3 class="sous-titre">Apparence</h3>`,
-    `<div class="styles-notif" role="radiogroup" aria-label="Forme">${Object.entries(STYLES_NOTIF).map(([k, nom]) => `<button role="radio" aria-checked="${k === forme}" data-notif-cle="style" data-valeur="${k}" class="${k === forme ? "actif" : ""}"><span class="dessin d-${k}"><i></i><u></u><s></s></span>${nom}</button>`).join("")}</div>${forme === null ? `<p class="aide-cat">La forme est différente selon le type. Clique sur une forme pour la mettre partout.</p>` : ""}`,
+    `<div class="styles-notif" role="radiogroup" aria-label="Forme">${Object.entries(STYLES_NOTIF).map(([k, nom]) => `<button role="radio" aria-checked="${k === forme}" data-notif-cle="style" data-valeur="${k}" class="${k === forme ? "actif" : ""}"><span class="dessin d-${k}"><i></i><u></u><s></s></span>${nom}</button>`).join("")}</div><p class="aide-cat">${differe("style", "La forme reste la tienne quand tu changes d'ambiance.")}</p>`,
     ligne("Fond", differe("fond", "Automatique : l'image du jeu pour Médaillon et Affiche, sombre pour les autres."), options("fond", forme === "mini" ? { auto: "Automatique", theme: "Sombre", degrade: "Dégradé" } : FONDS_NOTIF)),
     ligne("Couleur", differe("couleur", "Automatique : celle du trophée (bronze, argent, or, saphir, diamant)."), `<div class="couleurs-notif">${pastille("", "Automatique")}${COULEURS_NOTIF.map((v) => pastille(v, `Couleur ${v}`)).join("")}<label class="autre ${couleurPerso ? "actif" : ""}" style="--c:${couleurPerso ? c.couleur : "#888888"}" title="Une autre couleur"><input type="color" id="couleur-notif" value="${c.couleur || "#4f8dff"}" aria-label="Une autre couleur">${icone("palette", 14)}</label></div>`),
     ligne("Lueur", differe("lueur", "Vivante : le contour respire trois fois, puis se pose."), options("lueur", LUEURS_NOTIF)),
@@ -138,7 +136,7 @@ function lignesNotifs(r, ligne, bascule, choix, choixListe) {
     forme === "mini" ? ligne("Ta phrase", "La forme Mini n'affiche que le nom du succès.", "") : ligne("Ta phrase", `${differe("phrase", `Remplace « ${{ toutes: "Trophée d'or", ordinaire: "Trophée d'argent", rare: "Trophée de saphir", cent: "Jeu terminé à 100 %", amis: "Yssmhy a eu un trophée" }[cat]} ».`)}${cat === "amis" ? "" : " Tu peux y glisser {jeu}, {points}, {rarete} ou {trophee}."}`, `<input class="champ-court" id="phrase-notif" maxlength="40" placeholder="Automatique" value="${esc(c.phrase || "")}" spellcheck="false" autocomplete="off" aria-label="Ta phrase">`),
     `<h3 class="sous-titre">Son et durée</h3>`,
     ligne("Son", r.son === false ? "Le son est coupé : rallume-le juste en dessous." : differe("son", c.son === "fichier" ? "Si tu as choisi plusieurs fichiers, l'app en joue un au hasard à chaque fois." : cat === "amis" ? "La mélodie dépend de l'alerte." : "La mélodie s'allonge avec la rareté du trophée."),
-      `<button class="bouton second petit" data-notif-rejouer ${r.son === false || c.son === "aucun" ? "disabled" : ""}>${icone("volume", 14)} Écouter</button>${menu("notif-son", `<span>${c.son === null ? "Différents" : c.son === "fichier" ? esc(sons?.nom || "Mes sons") : SONS_NOTIF[c.son]}</span>`, Object.entries(SONS_NOTIF).map(([k, nom]) => choixMenu(`data-notif-son="${k}"`, k === "fichier" ? "Choisir mes sons…" : nom, { actif: k === c.son, avant: icone(k === "aucun" ? "fermer" : k === "fichier" ? "dossier" : "notes", 14), aide: k === "fichier" ? esc(sons?.nom || "Un ou plusieurs fichiers mp3, wav, ogg…") : "" })).join(""), { titre: "Son", panneau: "panneau-m" })}`),
+      `<button class="bouton second petit" data-notif-rejouer ${r.son === false || c.son === "aucun" ? "disabled" : ""}>${icone("volume", 14)} Écouter</button>${menu("notif-son", `<span>${c.son === "fichier" ? esc(sons?.nom || "Mes sons") : SONS_NOTIF[c.son]}</span>`, Object.entries(SONS_NOTIF).map(([k, nom]) => choixMenu(`data-notif-son="${k}"`, k === "fichier" ? "Choisir mes sons…" : nom, { actif: k === c.son, avant: icone(k === "aucun" ? "fermer" : k === "fichier" ? "dossier" : "notes", 14), aide: k === "fichier" ? esc(sons?.nom || "Un ou plusieurs fichiers mp3, wav, ogg…") : "" })).join(""), { titre: "Son", panneau: "panneau-m" })}`),
     ligne("Volume", "Le même pour toutes les notifications, sans toucher à celui de ton jeu.", `${r.son === false ? "" : curseur("notifVolume", r.notifVolume ?? 100)}${bascule("son")}`),
     ligne("Durée", differe("duree", "Combien de temps elle reste à l'écran."), curseur("duree", val("duree"))),
     `<h3 class="sous-titre">Place à l'écran</h3>`,

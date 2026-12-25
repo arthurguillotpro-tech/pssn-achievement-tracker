@@ -1,5 +1,6 @@
 {
   "1.5.2": [
+    "Réglages des notifications : une ambiance ne change plus la forme que tu as choisie (Médaillon, Capsule…).",
     "La lueur des notifications n'est plus coupée en rectangle quand elles s'affichent avec l'overlay.",
     "« Suivi en direct » montre l'image de ton jeu au lancement, et les noms longs s'affichent sur deux lignes.",
     "Les notifications sombres sont bien opaques : le texte du jeu ne se voit plus au travers."

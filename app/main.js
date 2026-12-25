@@ -58,7 +58,7 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const { lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
+const { poserAmbiance, lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
 const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 const R = {
@@ -425,7 +425,10 @@ function notifierEcran(canal, n) {
   historique.unshift({ ...garde, recu: Date.now(), manquee: !visible }); historique = historique.slice(0, 100); sauverCentre();
   if (visible) montrerNotif(e);
 }
-const styleActuel = () => (jeu && trouverStyle(R.notifJeux[jeu.id], R.notifStyles)) || R.notifCats; // le style de ce jeu, sinon celui de tous les jours
+function styleActuel() {
+  const cle = jeu && R.notifJeux[jeu.id], x = cle && trouverStyle(cle, R.notifStyles);
+  return !x ? R.notifCats : cle.startsWith("a:") ? poserAmbiance(R.notifCats, x) : x;
+} // le style de ce jeu, sinon celui de tous les jours
 // Montre une notification dans l'overlay, ou dans sa propre fenêtre si tu lui as donné une autre place.
 function montrerNotif(n) {
   n.rendu ||= styleActuel()[categorieNotif(n.canal, n)];

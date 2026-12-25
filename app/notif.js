@@ -15,17 +15,19 @@ const LUEURS_NOTIF = { sans: "Aucune", douce: "Douce", forte: "Forte", vivante: 
 const BAS_NOTIF = { rarete: "Rareté", desc: "Description", alterne: "Les deux", jeu: "Nom du jeu" };
 const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 8, fond: "auto", couleur: "", arrondi: 16, opacite: 100, lueur: "douce", bas: "alterne", phrase: "", ...x });
 const BASE_NOTIF = { ordinaire: modele(), rare: modele({ duree: 9 }), cent: modele({ style: "affiche", duree: 9, lueur: "vivante" }), amis: modele() };
-// Ambiances toutes prêtes : un clic habille les quatre types de moments.
-const ambiance = (commun, x = {}) => Object.fromEntries(Object.entries(BASE_NOTIF).map(([k, b]) => [k, { ...b, style: "carte", ...commun, ...x[k] }]));
+// Ambiances toutes prêtes : couleurs, fond, lueur, coins, sons et durée. Jamais la forme : elle se choisit à part et reste celle que tu as prise.
+const ambiance = (commun, cent = {}) => Object.fromEntries(Object.entries(BASE_NOTIF).map(([k, b]) => [k, { ...b, ...commun, ...(k === "cent" ? cent : {}) }]));
 const AMBIANCES_NOTIF = {
   Passione: BASE_NOTIF,
-  Salon: ambiance({ style: "capsule", son: "velours", fond: "theme", lueur: "douce", arrondi: 30 }, { cent: { duree: 9, lueur: "vivante" } }),
-  Néon: ambiance({ style: "ruban", son: "cristal", fond: "theme", lueur: "forte", arrondi: 6 }, { rare: { lueur: "vivante" }, cent: { style: "carte", lueur: "vivante", duree: 9 } }),
-  Éclat: ambiance({ fond: "degrade", son: "cristal", arrondi: 20 }, { rare: { lueur: "forte" }, cent: { style: "affiche", fond: "degrade", lueur: "vivante", duree: 9 } }),
-  Cinéma: ambiance({ fond: "jeu", son: "velours", arrondi: 14 }, { rare: { style: "affiche", bas: "alterne", duree: 8 }, cent: { style: "affiche", lueur: "vivante", duree: 10 } }),
-  Rétro: ambiance({ son: "arcade", fond: "degrade", arrondi: 0, lueur: "sans", opacite: 100 }, { cent: { lueur: "forte", duree: 9 } }),
-  Discret: ambiance({ style: "mini", son: "velours", lueur: "sans", duree: 4 }, { cent: { style: "ruban", duree: 6 } }),
+  Salon: ambiance({ son: "velours", fond: "theme", couleur: "#f2f5fa", arrondi: 30, lueur: "douce" }),
+  Néon: ambiance({ son: "cristal", fond: "theme", arrondi: 6, lueur: "forte" }, { lueur: "vivante" }),
+  Éclat: ambiance({ son: "cristal", fond: "degrade", arrondi: 20, lueur: "forte" }, { lueur: "vivante" }),
+  Cinéma: ambiance({ son: "velours", fond: "jeu", arrondi: 4, lueur: "sans", duree: 9 }),
+  Rétro: ambiance({ son: "arcade", fond: "degrade", arrondi: 0, lueur: "sans" }),
+  Discret: ambiance({ son: "velours", fond: "theme", arrondi: 12, lueur: "sans", opacite: 75, duree: 4 }, { duree: 6 }),
 };
+// Pose une ambiance sur un style : la forme, ta phrase, tes fichiers sons et « Aucun son » restent.
+const poserAmbiance = (cats, a) => Object.fromEntries(Object.keys(BASE_NOTIF).map((k) => [k, { ...a[k], style: cats[k].style, phrase: cats[k].phrase, son: ["fichier", "aucun"].includes(cats[k].son) ? cats[k].son : a[k].son }]));
 
 // Réglages venus du disque ou du code d'un ami : seules les valeurs connues passent, le reste reprend la valeur de base.
 function propreNotif(x, facteur = 1) {
@@ -56,7 +58,7 @@ function lireStyle(t) {
   const m = /PSSN1\.([A-Za-z0-9+/]{20,4000})/.exec(String(t || "")); if (!m) return null;
   try { const [cats, position, taille, xy] = JSON.parse(deBase(m[1])); return { notifXY: propreXY(xy), notifCats: propreNotif(cats), notifPosition: Object.hasOwn(POSITIONS_NOTIF, position) ? position : "overlay", notifTaille: entreBornes(taille, 70, 160, 100) }; } catch { return null; }
 }
-if (typeof window === "undefined" && typeof module === "object") module.exports = { get exempleNotif() { return (...x) => exempleNotif(...x); }, CATS_NOTIF, STYLES_NOTIF, SONS_NOTIF, POSITIONS_NOTIF, BASE_NOTIF, AMBIANCES_NOTIF, propreNotif, propreXY, propreStyles, trouverStyle, entreBornes, categorieNotif, codeStyle, lireStyle };
+if (typeof window === "undefined" && typeof module === "object") module.exports = { get exempleNotif() { return (...x) => exempleNotif(...x); }, CATS_NOTIF, STYLES_NOTIF, SONS_NOTIF, POSITIONS_NOTIF, BASE_NOTIF, AMBIANCES_NOTIF, poserAmbiance, propreNotif, propreXY, propreStyles, trouverStyle, entreBornes, categorieNotif, codeStyle, lireStyle };
 
 // ---------- contenu ----------
 // Une description unique, quel que soit le style : au-dessus, le titre, en dessous, une image et un trophée.
@@ -173,7 +175,8 @@ if (typeof window === "undefined" && typeof require !== "undefined" && require.m
   assert.deepStrictEqual(propre(null), BASE_NOTIF);
   assert.deepStrictEqual(propre({ rare: { style: "<img onerror=1>", son: "__proto__", duree: 1e9, couleur: "red;}", arrondi: -5, opacite: 0 }, amis: { style: "mini", duree: "4", couleur: "#FF00aa", phrase: 12 } }), { ...BASE_NOTIF, rare: { ...BASE_NOTIF.rare, duree: 20, arrondi: 0, opacite: 40 }, amis: { ...BASE_NOTIF.amis, style: "mini", duree: 4, couleur: "#FF00aa" } });
   for (const a of Object.values(AMBIANCES_NOTIF)) assert.deepStrictEqual(propre(a), a); // les ambiances toutes prêtes sont valides
-  assert.strictEqual(trouverStyle("a:constructor", []), null); assert.strictEqual(trouverStyle("m:Le mien", [{ nom: "Le mien", cats: AMBIANCES_NOTIF.Néon }]).rare.style, "ruban");
+  { const miens = propre({ rare: { style: "ruban", son: "aucun", phrase: "GG" } }), x = poserAmbiance(miens, AMBIANCES_NOTIF.Éclat).rare; assert.deepStrictEqual([x.style, x.son, x.phrase, x.fond], ["ruban", "aucun", "GG", "degrade"]); }
+  assert.strictEqual(trouverStyle("a:constructor", []), null); assert.strictEqual(trouverStyle("m:Le mien", [{ nom: "Le mien", cats: AMBIANCES_NOTIF.Néon }]).rare.lueur, "forte");
   assert.strictEqual(bordNotif({ notifPosition: "libre", notifXY: { x: 90, y: 80 } }), "bas-droite");
   assert.strictEqual(propre(null, 0.6).ordinaire.duree, 5); // ancien réglage « Durée courte »
   const mien = { notifCats: propre({ cent: { style: "affiche", son: "cristal", duree: 12, phrase: "Terminé, bébé ! 🏆" } }), notifPosition: "libre", notifTaille: 130, notifXY: { x: 12, y: 88 } };
