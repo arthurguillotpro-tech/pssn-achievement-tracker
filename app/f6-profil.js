@@ -33,11 +33,11 @@ function pageProfil() {
   const rares = d.rares || [], tous = d.derniers || []; // préparés par le moteur, avec le vrai nom et l'icône du succès
   const vitrine = jeux.filter((g) => g.total && g.restants === 0).sort((a, b) => finiLe(b) - finiLe(a));
   const commences = jeux.filter((g) => g.faits > 0);
-  const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier], cache = spoil(x);
-    return `<button class="ligne-profil cliquable ${cache ? "spoil" : ""}" style="--p:${p.couleur}" title="${cache ? "Succès caché : clique pour le voir (avec avertissement)" : esc(x.desc || "Voir ce succès")}"
+  const ligneSuc = (x) => { const palier = palierDuPct(x.pct), p = PALIERS[palier];
+    return `<button class="ligne-profil cliquable" style="--p:${p.couleur}" title="${esc(x.desc || "Voir ce succès")}"
       data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${id}" data-nom="${esc(x.nom || "")}">
       ${x.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(x.icone)}" loading="lazy" onerror="this.parentNode.classList.add('sans-image')"></span>` : `<span class="medaille">${gemme(palier)}</span>`}
-      <span class="qui"><b>${cache ? "Succès caché" : esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
+      <span class="qui"><b>${esc(x.nom || `Trophée ${p.article}`)}</b><small><span class="trophee">${p.nom}</span> ${esc(x.jeu)} · ${new Date(x.quand * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}</small></span>
       <span class="pct chiffres">${pctTxt(x.pct)}</span></button>`; };
   return `<div class="profil">
     ${bande}
@@ -86,7 +86,7 @@ function pageProfil() {
     ${vitrine.length ? `<div class="grille vitrine profil-vitrine">${vitrine.map((g) => `<button class="capsule fini" data-voir-jeu="${g.appid}" data-de="${id}" title="Voir ${moi ? "tes" : "ses"} succès de ${esc(g.nom)}">
         <span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(art(g.appid, "library_600x900.jpg"))}" loading="lazy" onerror="this.remove()">
           ${g.suspect ? `<span class="suspect" title="${esc(raisonTriche(g))}">${icone("alerte", 14)}</span>` : ""}</span>
-        <span class="socle">${etat.chargement === g.appid ? "Chargement…" : finiLe(g) ? new Date(finiLe(g) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "100 %"}</span></button>`).join("")}</div>`
+        <span class="socle">${etat.chargement === g.appid ? "Chargement…" : finiLe(g) ? `${gemme("diamant")}${new Date(finiLe(g) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span></button>`).join("")}</div>`
       : `<div class="vide petit">Pas encore de jeu à 100 %.</div>`}
     ${(() => {
       const ecartes = jeux.filter((g) => g.suspect).sort((a, b) => (b.faits || 0) - (a.faits || 0));

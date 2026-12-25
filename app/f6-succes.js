@@ -24,9 +24,10 @@ function detailSucces(s) {
     <div class="socle-trophee" style="--p:${p.couleur}"><span class="icone-succes p-${s.palier} ${["or", "saphir", "diamant"].includes(s.palier) ? "brille" : ""}"><img src="${esc(s.fait ? s.icon : s.icongray)}"></span>${gemme(s.palier, "moyen", true)}</div>
     <div class="titre-succes">
       <div class="trophee-detail" style="color:${p.couleur}">Trophée ${p.article} · ${p.points} points</div>
-      <h2 class="large">${esc(s.nom)}</h2>
-      ${s.traduit === false ? `<p class="en">Steam n'a pas de traduction française officielle pour ce succès : voici le texte officiel du jeu.</p>` : ""}
-      <p class="desc">${esc(s.desc || "Steam ne donne aucune description pour ce succès. Les boutons ci-dessous trouvent comment l'obtenir.")}</p>
+      <h2 class="large">${esc(etat.voirOriginal && s.traduction ? s.nomOriginal : s.nom)}</h2>
+      <p class="desc">${esc((etat.voirOriginal && s.traduction ? s.descOriginal : s.desc) || "Steam ne donne aucune description pour ce succès. Les boutons ci-dessous trouvent comment l'obtenir.")}</p>
+      ${s.traduction ? `<p class="en">Traduit automatiquement (le jeu n'a pas de texte français sur Steam). <button class="lien" data-original>${etat.voirOriginal ? "Voir la traduction" : "Voir le texte anglais"}</button></p>`
+        : s.traduit === false ? `<p class="en">Texte en anglais : le jeu n'a pas de version française sur Steam. ${etat.reglages.traduction ? "" : `<button class="lien" data-aller-reglage="traduction">Activer la traduction automatique</button>`}</p>` : ""}
       <div class="statut ${s.fait ? "fait" : ""}">${s.fait ? `${icone("ok", 14)} Débloqué${s.quand ? " le " + dateFr(s.quand) : ""}` : `${icone("cadenas", 13)} Pas encore débloqué`}</div>
     </div>
     ${s.ratable && !s.fait ? `<div class="bloc ratable-bloc"><h3>${icone("alerte", 14)} À ne pas rater</h3><p>${s.ratablePerso ? "Tu l'as marqué toi-même comme ratable." : "Ce succès peut devenir impossible à obtenir si tu avances trop dans le jeu sans le faire."}</p></div>` : ""}

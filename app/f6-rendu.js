@@ -3,7 +3,7 @@
 // ---------- rendu ----------
 const PAGES = { succes: "Succès", biblio: "Bibliothèque", profil: "Profil", amis: "Amis", bilan: "Bilan", reglages: "Réglages" };
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .grille, .detail, .reglages, .bilan, .choix-amis, .profil";
+const DEFILABLES = ".liste, .grille, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil";
 let derniereVue = "", dernierChoix = "";
 
 let aRendre = false;

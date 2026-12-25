@@ -36,7 +36,7 @@ const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "ecran", "ecranSecours", "compagnon"];
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -44,6 +44,9 @@ const R = {
   manette: cfg.manette ?? "xbox", // icônes des touches dans les astuces des guides
   notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
+  dureeNotifs: cfg.dureeNotifs ?? "normal", // court · normal · long
+  // alertes des amis, une par type
+  alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
 };
 const PORT_COMPAGNON = 7777;
 const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
@@ -159,12 +162,61 @@ async function charger(id, steamid = cfg.steamId) {
   };
   if (!j.de) lireLocal(j);
   j.succes = calculer(j);
+  // textes seulement en anglais : traduits en fond, puis la page se met à jour
+  traduireManquants(j, () => { if (j === jeu) envoyerJeu(); else if (details && !details.isDestroyed()) details.webContents.send("jeu-vu", paquet(j)); });
   return j;
 }
 
 function calculer(j) {
-  return fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined });
+  return appliquerTraductions(fusion(j.id, j.defs, j.joueur, { locaux: j.locaux, infos: j.infos, aides: j.aides, progression: j.progression, depart: j.depart || undefined }));
 }
+
+// ---------- traduction automatique des succès que Steam n'a qu'en anglais (DeepL, avec la clé gratuite de l'utilisateur) ----------
+// Les traductions sont gardées dans donnees/traductions.json : chaque texte n'est traduit qu'une fois.
+const FICHIER_TRAD = path.join(DONNEES, "traductions.json");
+const trads = lireJson(FICHIER_TRAD, {});
+const cleDeeplOk = (k) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:fx)?$/i.test(k || "");
+async function deepl(cle, chemin, corps) {
+  const r = await fetch(`https://${cle.endsWith(":fx") ? "api-free" : "api"}.deepl.com/v2/${chemin}`, {
+    method: corps ? "POST" : "GET", signal: AbortSignal.timeout(15000),
+    headers: { Authorization: `DeepL-Auth-Key ${cle}`, ...(corps ? { "Content-Type": "application/json" } : {}) }, body: corps ? JSON.stringify(corps) : undefined,
+  });
+  if (!r.ok) throw new Error(r.status === 403 ? "Clé DeepL refusée : vérifie-la sur ton compte DeepL." : r.status === 456 ? "Quota DeepL du mois atteint : la traduction reprendra le mois prochain." : `DeepL a répondu ${r.status}.`);
+  return r.json();
+}
+function appliquerTraductions(succes) {
+  if (!cleDeeplOk(cfg.cleDeepl)) return succes;
+  return succes.map((s) => (s.traduit !== false || !trads[s.nom] ? s
+    : { ...s, nomOriginal: s.nom, descOriginal: s.desc, nom: trads[s.nom], desc: s.desc ? trads[s.desc] || s.desc : s.desc, traduction: "auto" }));
+}
+const tradEnCours = new Set();
+async function traduireManquants(j, apres) {
+  if (!cleDeeplOk(cfg.cleDeepl) || tradEnCours.has(j.id)) return;
+  const manque = [...new Set(j.succes.filter((s) => s.traduit === false && !s.traduction).flatMap((s) => [s.nom, s.desc]).filter((t) => t && !trads[t]))];
+  if (!manque.length) return;
+  tradEnCours.add(j.id);
+  try {
+    for (let i = 0; i < manque.length; i += 50) {
+      const lot = manque.slice(i, i + 50);
+      (await deepl(cfg.cleDeepl, "translate", { text: lot, source_lang: "EN", target_lang: "FR" })).translations.forEach((t, k) => (trads[lot[k]] = t.text));
+    }
+    fs.writeFileSync(FICHIER_TRAD, JSON.stringify(trads));
+    j.succes = calculer(j);
+    apres();
+  } catch (e) { console.log("Traduction impossible pour l'instant :", e.message); } finally { tradEnCours.delete(j.id); }
+}
+ipcMain.handle("deepl-cle", async (_, cle) => {
+  cle = String(cle || "").trim();
+  if (!cle) { cfg.cleDeepl = ""; ecrireConfig({ cleDeepl: "" }); envoyer("reglages", reglagesPublics()); return { ok: true }; }
+  if (!cleDeeplOk(cle)) return { erreur: "Ce n'est pas une clé DeepL : elle ressemble à 1a2b3c4d-…-…:fx (36 caractères, plus « :fx » pour la version gratuite)." };
+  try {
+    const u = await deepl(cle, "usage");
+    cfg.cleDeepl = cle; ecrireConfig({ cleDeepl: cle });
+    envoyer("reglages", reglagesPublics());
+    if (jeu) traduireManquants(jeu, envoyerJeu);
+    return { ok: true, reste: (u.character_limit || 0) - (u.character_count || 0) };
+  } catch (e) { return { erreur: e.message.includes("fetch") || e.name === "TimeoutError" ? "DeepL ne répond pas : vérifie ta connexion." : e.message }; }
+});
 
 function envoyer(canal, donnee) {
   for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.send(canal, donnee);
@@ -261,7 +313,9 @@ const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
 let nouvelleVersion = null;
 function reglagesPublics() {
   return {
-    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE, pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
+    traduction: cleDeeplOk(cfg.cleDeepl), // seulement « oui ou non » : la clé DeepL ne quitte jamais le processus principal
+    pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
 }
@@ -309,7 +363,7 @@ function majBiblioJeu(j) {
   const e = amis?.etat();
   for (const id of e?.membres || []) {
     const s = e.scores[id];
-    if (s?.points != null && ptsAvant <= s.points && ptsApres > s.points) envoyer("depasse", { sens: "moi", nom: e.profils[id]?.nom || "un ami", avatar: e.profils[id]?.avatar, points: s.points, moi: ptsApres });
+    if (R.alerteClassement && s?.points != null && ptsAvant <= s.points && ptsApres > s.points) envoyer("depasse", { sens: "moi", nom: e.profils[id]?.nom || "un ami", avatar: e.profils[id]?.avatar, points: s.points, moi: ptsApres });
   }
 }
 
@@ -984,14 +1038,14 @@ function installerMaj() {
 ipcMain.on("maj-installer", installerMaj);
 ipcMain.on("maj-verifier", () => verifierMaj?.());
 
-// Succès caché d'un ami que tu n'as pas encore : l'alerte n'en donne pas le nom (pas de spoil).
-async function masquerSpoil(evt) {
-  const def = (await defsJeu(evt.appid)).find((x) => x.internal_name === evt.id);
-  if (!def?.hidden) return evt;
-  const g = (biblio || []).find((x) => x.appid === evt.appid);
-  const aMoi = jeu?.id === evt.appid ? jeu.succes.some((s) => s.id === evt.id && s.fait) : (g?.deblocages || []).some((x) => x[2] === evt.succes);
-  return aMoi ? evt : { ...evt, succes: "Un succès caché", cache: true };
+// Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
+function alerteVoulue(canal, e) {
+  if (canal === "depasse") return R.alerteClassement;
+  if (canal !== "ami-rare") return true;
+  if (e.platine) return R.alertePlatine;
+  return (R.alerteRares && e.pct != null && e.pct < R.seuil) || (R.alerteEnsemble && e.ensemble);
 }
+ipcMain.on("dossier-donnees", () => shell.openPath(BASE));
 
 // Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
 // Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
@@ -1038,8 +1092,8 @@ app.whenReady().then(async () => {
   tray.on("click", basculerDetails);
   menuTray();
   // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
-  const envoyerAmis = async (canal, donnee) => {
-    if (canal === "ami-rare" && donnee.id && !donnee.platine) donnee = await masquerSpoil(donnee).catch(() => donnee);
+  const envoyerAmis = (canal, donnee) => {
+    if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     envoyer(canal, donnee);
     if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now() + 9000); majVisibilite(); }
   };

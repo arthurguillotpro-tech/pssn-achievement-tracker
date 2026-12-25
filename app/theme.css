@@ -40,12 +40,12 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 /* Jauge de rareté : la part des joueurs qui l'ont, comme sur la page des succès de Steam. */
 .jauge { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .jauge > i { display: block; height: 100%; max-width: 100%; border-radius: inherit; background: var(--texte-pale); }
-.jauge.progres > i { background: var(--degrade); box-shadow: 0 0 10px var(--lueur); }
+.jauge.progres > i { background: var(--degrade); }
 .rare .jauge > i, .jauge.or > i { background: var(--or); }
 
 .bouton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; border-radius: 12px; padding: 10px 16px;
           font: 600 13.5px "Mona Sans", sans-serif; color: var(--texte-bouton); background: var(--degrade); transition: filter .15s, box-shadow .15s; white-space: nowrap; }
-.bouton:hover { filter: brightness(1.08); box-shadow: 0 8px 22px -8px var(--lueur); }
+.bouton:hover { filter: brightness(1.08); }
 .bouton:active { transform: translateY(1px); }
 .bouton.second { background: rgba(255, 255, 255, .06); color: var(--texte); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .bouton.second:hover { background: rgba(255, 255, 255, .1); filter: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
@@ -58,19 +58,16 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 /* Interrupteur oui / non */
 .interrupteur { position: relative; width: 40px; height: 22px; border-radius: 11px; border: 0; cursor: pointer; background: var(--trait); transition: background .15s; flex: none; }
 .interrupteur::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.interrupteur.on { background: var(--degrade); box-shadow: 0 0 12px var(--lueur); }
+.interrupteur.on { background: var(--degrade); }
 .interrupteur.on::after { transform: translateX(18px); }
 
 
 /* badges de rang : pixel art, gardé net même agrandi */
 .badge-rang { display: inline-block; flex: none; vertical-align: middle; object-fit: contain; image-rendering: pixelated; }
 
-/* gemmes des paliers : pixel art net ; celles mises en avant flottent doucement et brillent à leur couleur */
+/* gemmes des paliers : pixel art net ; celles mises en avant flottent doucement */
 .gemme { display: inline-flex; flex: none; vertical-align: middle; }
 .gemme img { display: block; image-rendering: pixelated; }
 .gemme.anime { animation: flotte 2.8s ease-in-out infinite; }
 @keyframes flotte { 50% { transform: translateY(-6%); } }
-.gemme.g-diamant.anime { filter: drop-shadow(0 0 8px rgba(220, 245, 255, .6)); }
-.gemme.g-saphir.anime { filter: drop-shadow(0 0 7px rgba(79, 141, 255, .55)); }
-.gemme.g-or.anime { filter: drop-shadow(0 0 6px rgba(255, 220, 60, .45)); }
 @media (prefers-reduced-motion: reduce) { .gemme.anime { animation: none; } }

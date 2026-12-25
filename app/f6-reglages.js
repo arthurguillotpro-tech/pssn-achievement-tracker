@@ -7,7 +7,7 @@ function pageReglages() {
   const actif = (cle) => (cle === "compagnon" ? r[cle] === true : r[cle] !== false); // l'écran compagnon est désactivé par défaut
   const bascule = (cle) => `<button class="interrupteur ${actif(cle) ? "on" : ""}" data-bascule="${cle}" role="switch" aria-checked="${actif(cle)}"></button>`;
   const v = Math.round(r.opacite * 100);
-  const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide}</small></div><div class="val">${controle}</div></div>`;
+  const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide.replace(/ %/g, "\u00a0%")}</small></div><div class="val">${controle}</div></div>`; // « 100 % » jamais coupé
   const touches = (liste) => liste.map((t) => `<span class="touche">${t}</span>`).join(" ");
   const ligneTouche = (action, titre, aide) => {
     const t = r.touches?.[action] || { details: "F6", overlay: "F9", reveler: "F10" }[action];
@@ -19,77 +19,107 @@ function pageReglages() {
       <button class="bouton second petit" data-capturer="${action}">${enCapture ? "Annuler" : `${icone("clavier", 14)} Changer`}</button>
       ${t !== { details: "F6", overlay: "F9", reveler: "F10" }[action] && !enCapture ? `<button class="bouton second petit" data-touche-defaut="${action}" title="Revenir à la touche d'origine">${icone("actualiser", 13)}</button>` : ""}`);
   };
-  return `<div class="reglages"><div>
-    <h1 class="large">Réglages</h1>
-    <section class="groupe"><h2>Apparence</h2>
-    ${(() => {
-      const actuel = THEMES.find((t) => t[0] === (r.palette || "auto")) || THEMES[0];
-      const carte = ([id, nom, a, b, fond]) => `
-        <button class="theme ${actuel[0] === id ? "actif" : ""} ${id === "auto" ? "auto" : ""}" data-reglage="palette" data-valeur="${id}" style="--a:${a};--b:${b};--f:${fond}">
-          <span class="apercu"><i></i></span><span class="nom">${nom}</span></button>`;
-      return `<div class="reglage">
-        <div class="lib"><b>Couleurs</b><small>${actuel[0] === "auto"
-          ? "Auto : l'overlay et cette fenêtre prennent les couleurs du logo du jeu en cours."
-          : `Thème ${actuel[1]}, le même pour tous les jeux.`}</small></div>
-        <div class="val"><button class="bouton second" data-themes>${etat.themesOuverts ? `${icone("fermer", 14)} Fermer`
-          : `<span class="pastille-theme" style="background:linear-gradient(135deg,${actuel[2]},${actuel[3]})"></span>${actuel[1]} ${icone("fleche", 14)}`}</button></div></div>
-        ${etat.themesOuverts ? `<div class="bande-themes" id="bande-themes">${THEMES.map(carte).join("")}</div>` : ""}`;
-    })()}
-    ${ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
-      `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
-        `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`)}
-    ${ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), le texte, les images et les listes grandissent avec elle au lieu de laisser du vide.",
-      `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`)}
-    </section><section class="groupe"><h2>Overlay en jeu</h2>
-    ${ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
-      `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`)}
-    ${ligne("Position", "Le coin de l'écran où s'affiche l'overlay. Choisis celui qui ne cache ni la mini-carte ni le score.",
-      choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]]))}
-    ${ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]]))}
-    ${r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : ""}
-    ${ligne("Notifications", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau, pour les trophées de tes amis.",
-      choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]]))}
-    ${ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`,
-      choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]]))}
-    ${ligne("Son au déblocage", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son"))}
-    </section><section class="groupe"><h2>Jeux en plein écran</h2>
-    ${ligne("Plein écran classique", "La plupart des jeux en plein écran passent par les optimisations plein écran de Windows : l'overlay s'affiche par-dessus sans rien régler.",
-      r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`)}
-    ${ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
-      ? "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. L'overlay passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
-      : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran ou utilise l'écran compagnon ci-dessous.", bascule("ecranSecours"))}
-    ${ligne("Écran compagnon (téléphone, tablette)", r.adresseCompagnon
-      ? `Ouvre <b class="chiffres">${esc(r.adresseCompagnon)}</b> dans le navigateur de ton téléphone, connecté au même Wi-Fi. Windows peut te demander d'autoriser l'accès au réseau la première fois.`
-      : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon"))}
-    </section><section class="groupe"><h2>Rareté</h2>
-    ${ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré, comme dans Steam, et a sa propre section.",
-      choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]]))}
-    </section><section class="groupe"><h2>Démarrage</h2>
-    ${ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage"))}
-    </section><section class="groupe"><h2>Raccourcis clavier</h2>
-    ${ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu.")}
-    ${ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes.")}
-    ${ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus.")}
-    ${ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 6 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages, Ctrl+molette pour zoomer.",
-      touches(["↑", "↓", "Entrée", "P", "/"]))}
-    </section><section class="groupe"><h2>Données</h2>
-    ${(() => { // mises à jour : où on en est, et un bouton pour vérifier tout de suite
-      const m = r.majEtat || {}, occupe = m.quoi === "cherche" || m.quoi === "telecharge";
-      const txt = !r.majPossible ? "Les mises à jour automatiques marchent dans la version installée."
-        : r.majPrete ? `Version ${esc(r.majPrete)} prête : elle s'installe quand tu fermes l'app, ou tout de suite avec le bouton.`
-        : { cherche: "Recherche en cours…", ajour: "Tu as la dernière version.", telecharge: `Téléchargement de la version ${esc(m.version || "")} : ${m.pct || 0} %`,
-            erreur: "Impossible de vérifier pour l'instant. Vérifie ta connexion internet." }[m.quoi] || "Vérifiée toute seule au lancement, puis toutes les 6 heures.";
-      return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
-        : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher une mise à jour</button>`);
-    })()}
-    ${ligne("Clé API Steam", "Stockée dans config.json, sur ton PC uniquement. Ne partage jamais ce fichier.",
-      r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`)}
-    ${ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`)}
-    ${ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `${icone("dossier", 14)} ${esc(r.dossierStats || "")}`)}
-    ${ligne("Gemmes des paliers", "Pixel art, une gemme par palier : bronze, argent, or, saphir, diamant.", `${["bronze", "argent", "or", "saphir", "diamant"].map((p) => gemme(p)).join("")}`)}
-    ${ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", `${[0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")}`)}
-  </section>${r.nouveautes?.length ? `<section class="groupe"><h2>Nouveautés de la version ${esc(r.version || "")}</h2>
-    <ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}</div></div>`;
+  const theme = (() => {
+    const actuel = THEMES.find((t) => t[0] === (r.palette || "auto")) || THEMES[0];
+    const carte = ([id, nom, a, b, fond]) => `
+      <button class="theme ${actuel[0] === id ? "actif" : ""} ${id === "auto" ? "auto" : ""}" data-reglage="palette" data-valeur="${id}" style="--a:${a};--b:${b};--f:${fond}">
+        <span class="apercu"><i></i></span><span class="nom">${nom}</span></button>`;
+    return `<div class="reglage">
+      <div class="lib"><b>Couleurs</b><small>${actuel[0] === "auto"
+        ? "Auto : l'overlay et cette fenêtre prennent les couleurs du logo du jeu en cours."
+        : `Thème ${actuel[1]}, le même pour tous les jeux.`}</small></div>
+      <div class="val"><button class="bouton second" data-themes>${etat.themesOuverts ? `${icone("fermer", 14)} Fermer`
+        : `<span class="pastille-theme" style="background:linear-gradient(135deg,${actuel[2]},${actuel[3]})"></span>${actuel[1]} ${icone("fleche", 14)}`}</button></div></div>
+      ${etat.themesOuverts ? `<div class="bande-themes" id="bande-themes">${THEMES.map(carte).join("")}</div>` : ""}`;
+  })();
+  const maj = (() => { // mises à jour : où on en est, et un bouton pour vérifier tout de suite
+    const m = r.majEtat || {}, occupe = m.quoi === "cherche" || m.quoi === "telecharge";
+    const txt = !r.majPossible ? "Les mises à jour automatiques marchent dans la version installée."
+      : r.majPrete ? `Version ${esc(r.majPrete)} prête : elle s'installe quand tu fermes l'app, ou tout de suite avec le bouton.`
+      : { cherche: "Recherche en cours…", ajour: "Tu as la dernière version.", telecharge: `Téléchargement de la version ${esc(m.version || "")} : ${m.pct || 0} %`,
+          erreur: "Impossible de vérifier pour l'instant. Vérifie ta connexion internet." }[m.quoi] || "Vérifiée toute seule au lancement, puis toutes les 6 heures. Une notification Windows te prévient quand elle est prête.";
+    return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
+      : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
+  })();
+  const deepl = (() => {
+    const msg = etat.messageDeepl;
+    if (r.traduction) return ligne("Traduction automatique", `Activée avec ta clé DeepL : les succès que Steam n'a qu'en anglais sont traduits, marqués « traduit automatiquement », et tu peux toujours voir le texte d'origine.${msg?.ok ? ` <span class="ok">${esc(msg.ok)}</span>` : ""}`,
+      `<button class="bouton second petit" data-deepl-retirer>${icone("fermer", 13)} Retirer la clé</button>`);
+    return `<div class="reglage colonne" id="reglage-traduction"><div class="lib"><b>Traduction automatique</b>
+      <small>Certains jeux n'ont leurs succès qu'en anglais sur Steam. Avec une clé DeepL gratuite (500 000 caractères par mois, largement assez), l'app les traduit en français.
+      Crée un compte « DeepL API Free » puis copie ta clé d'authentification ici. ${msg?.erreur ? `<span class="ko">${esc(msg.erreur)}</span>` : ""}</small></div>
+      <div class="val ligne-cle"><input id="cle-deepl" type="password" placeholder="Clé DeepL (se termine par :fx)" autocomplete="off" spellcheck="false">
+        <button class="bouton petit" data-deepl ${msg?.attente ? "disabled" : ""}>${msg?.attente ? "Vérification…" : "Activer"}</button>
+        <button class="bouton second petit" data-ouvrir="https://www.deepl.com/fr/pro-api">${icone("lien", 13)} Créer la clé</button></div></div>`;
+  })();
+  const SECTIONS = [
+    { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
+      ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
+        `<div class="choix">${[[0.9, "90 %"], [1, "100 %"], [1.1, "110 %"], [1.25, "125 %"], [1.4, "140 %"]].map(([z, lib]) =>
+          `<button data-zoom="${z}" class="${Math.abs(etat.zoom - z) < 0.01 ? "actif" : ""}">${lib}</button>`).join("")}</div>`),
+      ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), tout grandit avec elle au lieu de laisser du vide.",
+        `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`)] },
+    { id: "overlay", nom: "Overlay en jeu", ic: "ecran", intro: "La petite fenêtre qui s'affiche par-dessus ton jeu.", lignes: [
+      ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
+        `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`),
+      ligne("Position", "Le coin de l'écran où s'affiche l'overlay. Choisis celui qui ne cache ni la mini-carte ni le score.",
+        choix("position", [["haut-gauche", "Haut gauche"], ["haut-droite", "Haut droite"], ["bas-gauche", "Bas gauche"], ["bas-droite", "Bas droite"]])),
+      ligne("Taille", "Compact prend moins de place sur un petit écran ; Grand se lit mieux de loin.", choix("taille", [["compact", "Compact"], ["normal", "Normal"], ["grand", "Grand"]])),
+      r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : "",
+      ligne("Jeux en plein écran", "La plupart des jeux en plein écran passent par les optimisations de Windows : l'overlay s'affiche par-dessus sans rien régler.",
+        r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`),
+      ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
+        ? "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. L'overlay passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
+        : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran ou utilise l'écran compagnon ci-dessous.", bascule("ecranSecours")),
+      ligne("Écran compagnon (téléphone, tablette)", r.adresseCompagnon
+        ? `Ouvre <b class="chiffres">${esc(r.adresseCompagnon)}</b> dans le navigateur de ton téléphone, connecté au même Wi-Fi. Windows peut te demander d'autoriser l'accès au réseau la première fois.`
+        : "L'overlay sur ton téléphone ou ta tablette, connecté au même Wi-Fi que ton PC. Il marche avec tous les jeux, même en plein écran exclusif.", bascule("compagnon"))] },
+    { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient.", lignes: [
+      ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.",
+        choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
+      ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
+      ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son")),
+      `<h3 class="sous-titre">Alertes de tes amis Passione</h3>`,
+      ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont.`, bascule("alerteRares")),
+      ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
+      ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
+      ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement"))] },
+    { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
+      ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
+      ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
+      deepl] },
+    { id: "touches", nom: "Raccourcis", ic: "clavier", intro: "Les touches qui marchent partout, même en jeu. Clique sur « Changer » puis appuie sur la touche de ton choix.", lignes: [
+      ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
+      ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
+      ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
+      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 6 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
+        touches(["↑", "↓", "Entrée", "P", "/"]))] },
+    { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [
+      ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage")), maj] },
+    { id: "compte", nom: "Compte et données", ic: "dossier", intro: "Ton compte Steam et l'endroit où l'app range ses données.", lignes: [
+      ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
+      ligne("Clé API Steam", "Stockée sur ton PC uniquement (config.json). Ne partage jamais ce fichier.", r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`),
+      ligne("Mes données", "Scores, amis, épingles, traductions… tout est rangé dans ce dossier.", `<button class="bouton second petit" data-dossier-donnees>${icone("dossier", 13)} Ouvrir le dossier</button>`),
+      ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
+    { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [
+      r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
+      ligne("Gemmes des paliers", "Une gemme par palier : bronze, argent, or, saphir, diamant.", ["bronze", "argent", "or", "saphir", "diamant"].map((p) => gemme(p)).join("")),
+      ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", [0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")),
+      ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : DeepL, si tu l'actives.", "")] },
+  ].map((x) => ({ ...x, lignes: x.lignes.filter(Boolean) }));
+  // recherche : toutes les lignes qui contiennent le texte, toutes sections confondues
+  const q = norm(etat.chercheReglage || "");
+  const texte = (h) => norm(h.replace(/<[^>]+>/g, " "));
+  const visibles = q ? SECTIONS.map((x) => ({ ...x, lignes: x.lignes.filter((l) => texte(l).includes(q) || norm(x.nom).includes(q)) })).filter((x) => x.lignes.length)
+    : SECTIONS.filter((x) => x.id === (etat.sectionReglage || "apparence"));
+  return `<div class="reglages"><aside class="menu-reglages">
+      <h1 class="large">Réglages</h1>
+      <label class="cherche-reglage">${icone("chercher", 14)}<input id="cherche-reglage" type="search" placeholder="Chercher un réglage" value="${esc(etat.chercheReglage || "")}" spellcheck="false"></label>
+      ${SECTIONS.map((x) => `<button class="entree ${!q && x.id === (etat.sectionReglage || "apparence") ? "actif" : ""}" data-section-reglage="${x.id}" title="${x.nom}">${icone(x.ic, 16)}<span>${x.nom}</span></button>`).join("")}
+    </aside><div class="contenu-reglages">
+      ${visibles.length ? visibles.map((x) => `<section class="groupe" id="section-${x.id}"><h2>${x.nom}</h2>${q ? "" : `<p class="intro">${x.intro}</p>`}${x.lignes.join("")}</section>`).join("")
+        : `<div class="vide"><strong>Aucun réglage ne correspond à « ${esc(etat.chercheReglage)} »</strong>Essaie un autre mot : son, overlay, touche, langue…</div>`}
+    </div></div>`;
 }
 
 // Ratables : on dit clairement si le jeu a été vérifié dans les guides, au lieu d'une liste vide muette.
