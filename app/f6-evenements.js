@@ -235,7 +235,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 ipcRenderer.on("jeu", (_, j) => {
-  if (j) etat.reglages = { ...etat.reglages, ...j.reglages };
+  if (j) recevoirReglages(j.reglages);
   const change = (etat.courant?.appid ?? null) !== (j?.appid ?? null);
   etat.courant = j;
   if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
@@ -271,7 +271,7 @@ ipcRenderer.on("biblio-avis", (_, a) => { etat.avisBiblio = a; }); // suivi de �
 ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (etat.page === "biblio") rendre(); });
 ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
-  etat.reglages = { ...etat.reglages, ...r };
+  recevoirReglages(r);
   document.body.classList.toggle("peu-anim", etat.reglages.animations === "reduit");
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6"; rendreCentre();
   if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont dans Réglages, À propos`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé

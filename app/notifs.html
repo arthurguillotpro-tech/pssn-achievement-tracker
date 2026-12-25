@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notif.css">
 <style>
   /* petite fenêtre transparente, montrée seulement pendant une notification ; elle se cale contre le bord choisi */
-  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; padding: 18px 20px; background: transparent; font-size: 12.5px; user-select: none; }
+  body { height: calc(100vh / var(--zoom, 1)); overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; padding: 18px 20px; background: transparent; font-size: 12.5px; user-select: none; }
   body.en-bas { justify-content: flex-end; }
 </style>
 </head>

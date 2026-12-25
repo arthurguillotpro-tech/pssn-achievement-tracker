@@ -59,7 +59,7 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const { lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
@@ -71,7 +71,7 @@ const R = {
   // chaque type de moment a son style, son son et sa durée (l'ancien réglage « Durée » donne les durées de départ)
   notifCats: propreNotif(cfg.notifCats, { court: 0.6, long: 1.6 }[cfg.dureeNotifs] || 1), notifPosition: Object.hasOwn(POSITIONS_NOTIF, cfg.notifPosition) ? cfg.notifPosition : "overlay",
   notifTaille: entreBornes(cfg.notifTaille, 70, 160, 100), notifVolume: entreBornes(cfg.notifVolume, 0, 100, 100), notifSons: cfg.notifSons || {}, notifXY: propreXY(cfg.notifXY),
-  notifStyles: propreStyles(cfg.notifStyles), notifJeux: cfg.notifJeux && typeof cfg.notifJeux === "object" ? cfg.notifJeux : {}, notifDebut: cfg.notifDebut === true, // styles enregistrés, style par jeu, « suivi en direct » au lancement
+  notifPerso: cfg.notifPerso ? propreNotif(cfg.notifPerso) : null, notifStyles: propreStyles(cfg.notifStyles), notifJeux: cfg.notifJeux && typeof cfg.notifJeux === "object" ? cfg.notifJeux : {}, notifDebut: cfg.notifDebut === true, // styles enregistrés, style par jeu, « suivi en direct » au lancement
   capture: ["rares", "toutes"].includes(cfg.capture) ? cfg.capture : "non",
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
@@ -297,7 +297,7 @@ function envoyer(canal, donnee) {
 }
 
 const paquet = (j) => j && {
-  appid: j.id, nom: j.nom, succes: j.succes, reglages: R, touches: { ...touches }, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
+  appid: j.id, nom: j.nom, succes: j.succes, reglages: { ...R, recu }, touches: { ...touches }, couleurs: j.couleurs || null, images: j.images, epingles: epingles[j.id] || [], fond: j.fond || null,
   ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
   fiche: j.fiche || null, // fiche 100 % : parties, étiquettes, difficulté, plan de chasse
   ensembles: j.ensembles || null, // jeu de base et DLC (ensembles Steam), quand il y en a au moins deux
@@ -443,7 +443,8 @@ function ouvrirNotifs() {
 }
 function placerNotifs() {
   if (!winNotifs || winNotifs.isDestroyed()) return;
-  const z = ecranOverlay().workArea, t = R.notifTaille / 100, l = Math.round(440 * t), h = Math.round(230 * t), p = R.notifPosition;
+  const z = ecranOverlay().workArea, t = (R.notifTaille / 100) * facteurEcran(), l = Math.round(440 * t), h = Math.round(230 * t), p = R.notifPosition;
+  winNotifs.webContents.send("echelle", t);
   winNotifs.setBounds({ width: l, height: h, x: p === "libre" ? z.x + Math.round((z.width - l) * R.notifXY.x / 100) : p.endsWith("gauche") ? z.x : p.endsWith("droite") ? z.x + z.width - l : z.x + Math.round((z.width - l) / 2), y: p === "libre" ? z.y + Math.round((z.height - h) * R.notifXY.y / 100) : p.startsWith("haut") ? z.y : z.y + z.height - h });
 }
 ipcMain.on("notifs-finies", (e) => { if (winNotifs && !winNotifs.isDestroyed() && e.sender === winNotifs.webContents) winNotifs.hide(); }); // plus rien à montrer : la fenêtre disparaît, elle ne coûte rien au jeu
@@ -452,7 +453,7 @@ const revoirDerniere = () => { const n = historique[0]; if (n) { const { capture
 ipcMain.on("notif-essai", (_, { cat }) => {
   if (!Object.hasOwn(R.notifCats, cat)) return;
   const ami = amis?.etat().profils[amis.etat().membres[0]];
-  const n = exempleNotif(cat, jeu && paquet(jeu), ami);
+  const n = { ...exempleNotif(cat, jeu && paquet(jeu), ami), rendu: R.notifCats[cat] }; // le style que tu es en train de régler, même si ce jeu a le sien
   essayerNotif(n); compagnon.versTelephones(n.canal, n);
 });
 function essayerNotif(n) { const d = styleActuel()[categorieNotif(n.canal, n)].duree * 1000 + 2000; testJusqua = Math.max(testJusqua, Date.now() + d); montrerNotif({ ...n, essai: true }); }
@@ -462,20 +463,23 @@ ipcMain.on("centre-vider", () => { historique = []; sauverCentre(); });
 // Ton propre son : copié dans les données de l'app (le fichier d'origine peut disparaître), jamais envoyé nulle part.
 const nomSon = (f) => typeof f === "string" && /^[a-z]+-\d+\.(mp3|wav|ogg|m4a|flac)$/.test(f);
 ipcMain.handle("son-choisir", async (_, cat) => {
-  if (!Object.hasOwn(R.notifCats, cat)) return { ok: false };
+  const pour = cat === "toutes" ? Object.keys(R.notifCats) : Object.hasOwn(R.notifCats, cat) ? [cat] : []; if (!pour.length) return { ok: false };
   const c = await dialog.showOpenDialog(details, { title: "Choisis un ou plusieurs sons (joués au hasard)", properties: ["openFile", "multiSelections"], filters: [{ name: "Sons", extensions: ["mp3", "wav", "ogg", "m4a", "flac"] }] });
   const choisis = c.canceled ? [] : c.filePaths.slice(0, 20); if (!choisis.length) return { ok: false };
   if (choisis.some((f) => !/\.(mp3|wav|ogg|m4a|flac)$/i.test(f))) return { ok: false, erreur: "Choisis des fichiers mp3, wav, ogg, m4a ou flac." };
-  const fichiers = [];
+  const fichiers = {};
   try {
     if (choisis.some((f) => fs.statSync(f).size > 5e6)) return { ok: false, erreur: "Un fichier dépasse 5 Mo. Choisis un son plus court." };
     const contenus = choisis.map((f) => fs.readFileSync(f)); // tout est lu avant de remplacer les anciens
     fs.mkdirSync(DOSSIER_SONS, { recursive: true });
-    for (const f of fs.readdirSync(DOSSIER_SONS)) if (f.startsWith(cat + "-") && nomSon(f)) fs.unlinkSync(path.join(DOSSIER_SONS, f));
-    contenus.forEach((x, k) => { const f = `${cat}-${k}.${path.extname(choisis[k]).slice(1).toLowerCase()}`; fs.writeFileSync(path.join(DOSSIER_SONS, f), x); fichiers.push(f); });
+    for (const type of pour) {
+      for (const f of fs.readdirSync(DOSSIER_SONS)) if (f.startsWith(type + "-") && nomSon(f)) fs.unlinkSync(path.join(DOSSIER_SONS, f));
+      fichiers[type] = contenus.map((x, k) => { const f = `${type}-${k}.${path.extname(choisis[k]).slice(1).toLowerCase()}`; fs.writeFileSync(path.join(DOSSIER_SONS, f), x); return f; });
+    }
   } catch (e) { noter(`Son non copié : ${e.message}`); return { ok: false, erreur: "Impossible de lire ce fichier." }; }
-  R.notifSons = { ...R.notifSons, [cat]: { fichiers, nom: choisis.length > 1 ? `${choisis.length} sons au hasard` : path.basename(choisis[0]).slice(0, 60) } };
-  R.notifCats = propreNotif({ ...R.notifCats, [cat]: { ...R.notifCats[cat], son: "fichier" } });
+  const nom = choisis.length > 1 ? `${choisis.length} sons au hasard` : path.basename(choisis[0]).slice(0, 60);
+  R.notifSons = { ...R.notifSons, ...Object.fromEntries(pour.map((t) => [t, { fichiers: fichiers[t], nom }])) };
+  R.notifCats = propreNotif({ ...R.notifCats, ...Object.fromEntries(pour.map((t) => [t, { ...R.notifCats[t], son: "fichier" }])) });
   ecrireConfig({ notifSons: R.notifSons, notifCats: R.notifCats }); envoyer("reglages", reglagesPublics());
   return { ok: true };
 });
@@ -530,7 +534,7 @@ const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
 let nouvelleVersion = null;
 function reglagesPublics() {
   return {
-    ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
+    ...R, recu, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
     pret: pret(), tradPause: Date.now() < quotaTradJusqua, discordOk: discord.valide(cfg.discord), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, telephone: telephonePublic(),
     rapportId: cfg.rapportId || null,
@@ -651,16 +655,20 @@ function ecranOverlay() {
   return principal;
 }
 
+// Écran 2K, 4K ou très grand : l'overlay et les notifications grandissent avec lui, sans prendre autant de place en proportion.
+// On part de la hauteur vue par Windows (mise à l'échelle comprise) : 1080 donne 1, 1440 donne 1,21, 2160 donne 1,57.
+const facteurEcran = () => Math.max(1, Math.round((ecranOverlay().size.height / 1080) ** 0.65 * 100) / 100);
 function placerOverlay() {
   const z = ecranOverlay().workArea;
   const [v, h] = R.position.split("-");
   // la fenêtre grandit avec la taille choisie : le contenu zoomé garde la même place (elle laisse passer les clics)
-  const f = { compact: 0.85, normal: 1, grand: 1.18 }[R.taille] || 1, l = Math.round(LARGEUR_OVERLAY * f), H = Math.min(Math.round(HAUTEUR_OVERLAY * f), z.height - 20);
+  const f = ({ compact: 0.85, normal: 1, grand: 1.18 }[R.taille] || 1) * facteurEcran(), l = Math.round(LARGEUR_OVERLAY * f), H = Math.min(Math.round(HAUTEUR_OVERLAY * f), z.height - 20);
   win.setBounds({
     x: h === "gauche" ? z.x + 10 : z.x + z.width - l - 10,
     y: v === "haut" ? z.y + 10 : z.y + z.height - H - 10,
     width: l, height: H,
   });
+  win.webContents.send("echelle", f);
 }
 
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
@@ -1041,7 +1049,7 @@ function creerDetails(montrer) {
   if (details) return;
   const b = boundsValides(cfg.fenetre) || {};
   details = new BrowserWindow({
-    width: b.width || 1180, height: b.height || 760, x: b.x, y: b.y, center: b.x === undefined,
+    width: b.width || Math.round(1180 * facteurEcran()), height: b.height || Math.round(760 * facteurEcran()), x: b.x, y: b.y, center: b.x === undefined,
     minWidth: 860, minHeight: 560, frame: false, resizable: true, maximizable: true, thickFrame: true, // bords de redimensionnement et coins arrondis de Windows 11
     backgroundColor: "#0c0d12", show: false, icon: ICONE, title: "PSSN Achievement Tracker",
     webPreferences: FENETRE_SURE,
@@ -1317,10 +1325,12 @@ ipcMain.on("analyser-biblio", async () => {
   if (await analyserBiblio({ suivi: true })) amis?.publier();
 });
 // Réglages modifiés dans l'app : appliqués tout de suite et gardés dans config.json.
-ipcMain.on("reglages", (_, modif) => changerReglages(modif));
+let recu = 0; // numéro du dernier changement reçu de la fenêtre : elle ignore les réponses en retard sur ses propres clics
+ipcMain.on("reglages", (_, modif, n) => { if (n) recu = n; changerReglages(modif); });
 function changerReglages(modif) {
   for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
   if ("notifCats" in modif) R.notifCats = propreNotif(R.notifCats);
+  if ("notifPerso" in modif) R.notifPerso = R.notifPerso ? propreNotif(R.notifPerso) : null;
   if ("notifStyles" in modif) R.notifStyles = propreStyles(R.notifStyles);
   if ("notifXY" in modif) R.notifXY = propreXY(R.notifXY);
   if ("notifPosition" in modif || "position" in modif || "ecran" in modif) { if (!Object.hasOwn(POSITIONS_NOTIF, R.notifPosition)) R.notifPosition = "overlay"; for (const w of [win, winNotifs]) if (w && !w.isDestroyed()) w.webContents.send("notifs-vider"); }
@@ -1644,7 +1654,7 @@ app.whenReady().then(async () => {
   win.setIgnoreMouseEvents(true); // les clics passent au jeu
   placerOverlay();
   win.loadFile(path.join(__dirname, "overlay.html"));
-  win.webContents.on("did-finish-load", () => { seulToast = null; win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
+  win.webContents.on("did-finish-load", () => { seulToast = null; placerOverlay(); win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
 
   lierToutes();
 

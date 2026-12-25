@@ -7,10 +7,10 @@ const CATS_NOTIF = {
   cent: { nom: "Grands moments", aide: "Un jeu ou un DLC à 100 %, un nouveau rang" },
   amis: { nom: "Amis", aide: "Leurs trophées, le classement et le Bingo" },
 };
-const STYLES_NOTIF = { medaillon: "Médaillon", carte: "Carte", ruban: "Ruban", capsule: "Capsule", affiche: "Affiche", mini: "Discret" };
+const STYLES_NOTIF = { medaillon: "Médaillon", carte: "Carte", ruban: "Ruban", capsule: "Capsule", affiche: "Affiche", mini: "Mini" };
 const SONS_NOTIF = { carillon: "Carillon", cristal: "Cristal", arcade: "Arcade", velours: "Velours", fichier: "Mes sons", aucun: "Aucun son" };
 const POSITIONS_NOTIF = { overlay: "Avec l'overlay", "haut-gauche": "En haut à gauche", haut: "En haut au centre", "haut-droite": "En haut à droite", "bas-gauche": "En bas à gauche", bas: "En bas au centre", "bas-droite": "En bas à droite", libre: "Où je veux" };
-const FONDS_NOTIF = { auto: "Selon le style", theme: "Sombre", degrade: "Dégradé", jeu: "Image du jeu" };
+const FONDS_NOTIF = { auto: "Automatique", theme: "Sombre", degrade: "Dégradé", jeu: "Image du jeu" };
 const LUEURS_NOTIF = { sans: "Aucune", douce: "Douce", forte: "Forte", vivante: "Vivante" };
 const BAS_NOTIF = { rarete: "Rareté", desc: "Description", alterne: "Les deux", jeu: "Nom du jeu" };
 const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 8, fond: "auto", couleur: "", arrondi: 16, opacite: 96, lueur: "douce", bas: "alterne", phrase: "", ...x });

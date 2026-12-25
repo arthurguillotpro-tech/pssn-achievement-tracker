@@ -88,6 +88,7 @@ function rendu() {
 const notifs = fileNotif(document.getElementById("toast"), () => reglages), file = notifs.file;
 const notifier = (canal) => (_, n) => notifs.ajouter({ ...n, canal });
 
+ipcRenderer.on("echelle", (_, f) => { document.body.style.zoom = f; document.body.style.setProperty("--zoom", f); }); // taille choisie × taille de l'écran (jamais envoyée à OBS)
 ipcRenderer.on("jeu", (_, j) => {
   jeu = j;
   if (!j && !document.body.classList.contains("web")) return; // fin de partie : l'overlay s'efface avec son contenu, sans repasser par « En attente d'un jeu »
@@ -100,7 +101,6 @@ ipcRenderer.on("jeu", (_, j) => {
     document.body.style.setProperty("--bord-ecran", j.reglages.position.endsWith("gauche") ? -1 : 1);
     placerNotif(document.body, j.reglages.position);
     appliquerTheme(j.reglages.palette || "auto", j.couleurs); // Auto : couleurs du logo du jeu
-    if (!document.body.classList.contains("web")) document.body.style.zoom = { compact: 0.85, normal: 1, grand: 1.18 }[j.reglages.taille] || 1;
   }
   rendu();
 });

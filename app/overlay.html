@@ -14,7 +14,7 @@
   body.web .pied { display: none; }
   /* fenêtre pour le stream (OBS, source navigateur) : fond transparent, rien autour */
   body.web.obs { background: transparent; min-height: 0; max-width: 420px; margin: 0; padding: 12px; }
-  body.bas { height: 100vh; display: flex; flex-direction: column; justify-content: flex-end; } /* overlay placé en bas de l'écran */
+  body.bas { height: calc(100vh / var(--zoom, 1)); display: flex; flex-direction: column; justify-content: flex-end; } /* overlay placé en bas de l'écran */
   .hud { position: relative; overflow: hidden;
          background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--bleu) 22%, transparent), transparent 65%), rgba(var(--fond-rgb), var(--opa)); border-radius: 16px; padding: 12px 12px 10px; margin-bottom: 8px; }
 

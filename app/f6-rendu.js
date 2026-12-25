@@ -160,7 +160,14 @@ function bulle(texte, ic = "ok", duree = 1900) {
 }
 
 // Fenêtre agrandie : tout grandit avec elle (à partir de 1600 px de large, jusqu'à +35 %), en plus de la taille choisie.
-const facteurFenetre = () => (etat.zoomAuto ? Math.min(1.35, Math.max(1, window.outerWidth / 1600)) : 1);
+// Grande fenêtre (2K, 4K, ultra-large) : tout grandit avec elle, un peu moins vite qu'elle.
+function facteurFenetre() {
+  if (!etat.zoomAuto) return 1;
+  const l = Math.min(window.outerWidth, window.outerHeight * 1.86); // ultra-large : c'est la hauteur qui limite
+  const fenetre = l <= 1920 ? Math.max(1, l / 1600) : 1.2 * (l / 1920) ** 0.65;
+  // petite fenêtre sur un grand écran : textes à la taille de l'écran, tant qu'il reste la place d'afficher autant de choses qu'en 1180 × 760
+  return Math.max(fenetre, Math.min((screen.height / 1080) ** 0.65, window.outerWidth / 1180, window.outerHeight / 760));
+}
 let zoomApplique = 0;
 function appliquerZoom() {
   const z = Math.round(etat.zoom * facteurFenetre() * 100) / 100;
@@ -210,7 +217,14 @@ function deplacer(pas) {
 
 function sauver(cle, valeur) {
   etat.reglages = { ...etat.reglages, [cle]: valeur };
-  ipcRenderer.send("reglages", { [cle]: valeur });
+  envois[cle] = ++numeroEnvoi;
+  ipcRenderer.send("reglages", { [cle]: valeur }, numeroEnvoi);
+}
+// Réponse du moteur : un réglage recliqué entre-temps garde ta dernière valeur, au lieu de revenir en arrière un instant.
+let numeroEnvoi = Date.now(); const envois = {};
+function recevoirReglages(r) {
+  const garde = Object.fromEntries(Object.keys(envois).filter((k) => envois[k] > (r.recu || 0)).map((k) => [k, etat.reglages[k]]));
+  etat.reglages = { ...etat.reglages, ...r, ...garde };
 }
 
 

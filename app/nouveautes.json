@@ -1,4 +1,12 @@
 {
+  "1.5.1": [
+    "Réglages des notifications plus clairs : les ambiances habillent tout, l'onglet « Toutes » règle les quatre types d'un coup, et les autres onglets un seul type.",
+    "Un style personnalisé n'est plus perdu quand tu essaies une ambiance : « Personnalisé » te le rend.",
+    "Le volume est juste sous le son, et la taille choisie se voit dans l'aperçu.",
+    "Écrans 2K, 4K et ultra-larges : l'overlay et les notifications grandissent tout seuls avec ton écran, au lieu de rester petits.",
+    "La fenêtre de l'app s'adapte mieux aux grands écrans, agrandie ou non.",
+    "Notifications ou overlay en bas de l'écran : ils ne sont plus coupés quand tu choisis une grande taille."
+  ],
   "1.5.0": [
     "Nouvel onglet Accueil : ton jeu du moment en grand, avec les succès à viser, ta série, la saison, le Bingo et tes amis. Le bouton « Jouer » relance ton dernier jeu.",
     "Nouvelles notifications « Médaillon » : le trophée arrive en tournant dans une pastille, qui s'ouvre avec l'image du jeu, puis se referme.",

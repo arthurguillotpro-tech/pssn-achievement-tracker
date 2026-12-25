@@ -35,9 +35,18 @@ ipcRenderer.on("centre", (_, l) => { etat.centre = l; rendreCentre(); });
 document.addEventListener("toggle", (e) => { if (e.target.id !== "centre") return; if (e.newState === "open") rendreCentre(); else ipcRenderer.send("centre-vues"); }, true); // les manquées restent signalées tant que la liste est ouverte
 
 // ---------- réglages : l'atelier, avec son aperçu en direct ----------
-const catNotif = () => etat.catNotif || "rare", catsNotif = () => propreNotif(etat.reglages.notifCats);
+// « Toutes » règle les quatre types d'un coup ; les autres onglets, un seul type. L'exemple montré est alors un trophée rare.
+const catNotif = () => etat.catNotif || "toutes", catVue = () => (catNotif() === "toutes" ? "rare" : catNotif()), catsNotif = () => propreNotif(etat.reglages.notifCats);
+// Une ambiance ne décide que de l'apparence : ta phrase, ta durée et tes sons à toi ne la rendent pas « personnalisée ».
+const ASPECT = ["style", "fond", "couleur", "arrondi", "opacite", "lueur", "bas"];
+const memeAspect = (a, b) => Object.keys(CATS_NOTIF).every((k) => ASPECT.every((x) => a[k][x] === b[k][x]));
+function styleActif() { // clé de l'ambiance ou du style enregistré en place, sinon « perso » : un seul est allumé à la fois
+  const cats = catsNotif(), miens = propreStyles(etat.reglages.notifStyles), tous = [...miens.map((x) => ["m:" + x.nom, x.cats]), ...Object.entries(AMBIANCES_NOTIF).map(([k, x]) => ["a:" + k, x])];
+  const pareils = tous.filter(([, x]) => memeAspect(x, cats)).map(([k]) => k);
+  return pareils.includes(etat.styleChoisi) ? etat.styleChoisi : pareils.at(-1) || "perso";
+}
 let apercu = null, apercuDe = null;
-const exempleActuel = () => { const m = etat.amis?.membres?.[0]; return exempleNotif(catNotif(), jeuAffiche() || etat.courant, etat.amis?.profils?.[m]); };
+const exempleActuel = () => { const m = etat.amis?.membres?.[0]; return exempleNotif(catVue(), jeuAffiche() || etat.courant, etat.amis?.profils?.[m]); };
 // L'aperçu joue la vraie notification dans un petit écran, puis la garde affichée : on peut comparer tranquillement.
 function brancherApercu() {
   const el = $("apercu-notif"); if (el === apercuDe) return;
@@ -47,33 +56,45 @@ function brancherApercu() {
 }
 function poserApercu() {
   if (!apercuDe?.isConnected) return;
-  const n = exempleActuel(), d = habiller(decrireNotif(n.canal, n, etat.reglages.seuil), catsNotif()[catNotif()]);
+  const n = exempleActuel(), d = habiller(decrireNotif(n.canal, n, etat.reglages.seuil), catsNotif()[catVue()]);
   apercuDe.className = `${classesNotif(d)} nt-repos`; varsNotif(apercuDe, d); apercuDe.innerHTML = htmlNotif(d); placerApercu();
 }
 function placerApercu() {
-  const r = etat.reglages, scene = apercuDe.parentElement, libre = r.notifPosition === "libre"; placerNotif(scene, bordNotif(r));
+  const r = etat.reglages, scene = apercuDe.parentElement, libre = r.notifPosition === "libre", M = 16; placerNotif(scene, bordNotif(r));
+  const t = dansOverlay(r) ? 1 : (r.notifTaille ?? 100) / 100; apercuDe.style.zoom = 1; apercuDe.style.zoom = Math.min(t, (scene.clientHeight - 2 * M) / Math.max(1, apercuDe.offsetHeight)); // la taille choisie, tant qu'elle tient dans l'aperçu
   apercuDe.style.position = libre ? "absolute" : ""; const { x, y } = propreXY(r.notifXY);
-  apercuDe.style.left = libre ? (scene.clientWidth - apercuDe.offsetWidth) * x / 100 + "px" : ""; apercuDe.style.top = libre ? (scene.clientHeight - apercuDe.offsetHeight) * y / 100 + "px" : "";
+  apercuDe.style.left = libre ? (M + (scene.clientWidth - 2 * M - apercuDe.getBoundingClientRect().width) * x / 100) / apercuDe.style.zoom + "px" : ""; apercuDe.style.top = libre ? (M + (scene.clientHeight - 2 * M - apercuDe.getBoundingClientRect().height) * y / 100) / apercuDe.style.zoom + "px" : "";
 }
 function jouerApercu(muet = false) {
   if (!apercuDe?.isConnected) return;
   apercu.ajouter({ ...exempleActuel(), muet, essai: true }); placerApercu();
 }
+function garderPerso() { if (styleActif() === "perso") sauver("notifPerso", catsNotif()); } // un clic sur une ambiance ne fait jamais perdre ton style
 function changerNotif(cle, valeur, muet = true, vite = false) { // vite : on montre le résultat sans rejouer l'animation (couleur, arrondi…)
-  const cats = catsNotif(), cat = catNotif();
-  sauver("notifCats", { ...cats, [cat]: { ...cats[cat], [cle]: valeur } }); rendre();
+  const cats = catsNotif(), pour = catNotif() === "toutes" ? Object.keys(cats) : [catNotif()];
+  for (const k of pour) cats[k] = { ...cats[k], [cle]: valeur };
+  sauver("notifCats", cats); rendre();
   if (vite) { apercu.arreter(); poserApercu(); } else jouerApercu(muet);
 }
-function appliquerCats(cats) { etat.styleAvant = catsNotif(); sauver("notifCats", propreNotif(cats)); rendre(); jouerApercu(true); }
+function appliquerStyle(cle) {
+  const r = etat.reglages; let cats;
+  if (cle === "perso") cats = r.notifPerso; else if (cle.startsWith("m:")) cats = trouverStyle(cle, r.notifStyles);
+  else { // ambiance : l'apparence, sa durée et ses sons, mais ta phrase, tes fichiers et « Aucun son » restent
+    const a = catsNotif(), n = trouverStyle(cle);
+    cats = Object.fromEntries(Object.keys(a).map((k) => [k, { ...n[k], phrase: a[k].phrase, son: ["fichier", "aucun"].includes(a[k].son) ? a[k].son : n[k].son }]));
+  }
+  if (!cats) return;
+  garderPerso(); etat.styleChoisi = cle; sauver("notifCats", propreNotif(cats)); rendre(); jouerApercu(true);
+}
 // Glisser la notification dans le petit écran : elle ira au même endroit sur le vrai.
 document.addEventListener("pointerdown", (e) => {
   const el = e.target.closest?.("#apercu-notif"); if (!el || e.button) return;
-  const scene = el.parentElement, a = el.getBoundingClientRect(), s = scene.getBoundingClientRect(), dx = e.clientX - a.left, dy = e.clientY - a.top; let xy = null;
+  const scene = el.parentElement, a = el.getBoundingClientRect(), s = scene.getBoundingClientRect(), dx = e.clientX - a.left, dy = e.clientY - a.top, g = 16; let xy = null;
   const suivre = (m) => {
     if (!xy && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 5) return;
     const borne = (v) => Math.round(Math.max(0, Math.min(100, v)));
     if (!xy) { apercu.arreter(); etat.reglages.notifPosition = "libre"; poserApercu(); scene.classList.add("glisse"); }
-    xy = { x: borne(((m.clientX - dx - s.left) / (s.width - el.offsetWidth)) * 100), y: borne(((m.clientY - dy - s.top) / (s.height - el.offsetHeight)) * 100) };
+    xy = { x: borne(((m.clientX - dx - s.left - g) / (s.width - 2 * g - a.width)) * 100), y: borne(((m.clientY - dy - s.top - g) / (s.height - 2 * g - a.height)) * 100) };
     for (const k of ["x", "y"]) for (const c of [0, 50, 100]) if (Math.abs(xy[k] - c) < 4) xy[k] = c; // les bords et le milieu attirent
     etat.reglages.notifXY = xy; placerApercu();
   };
@@ -84,46 +105,55 @@ const CURSEURS = { duree: ["Durée", 3, 20, "s", 1], arrondi: ["Arrondi", 0, 30,
 const curseur = (cle, v) => { const [nom, min, max, unite, pas] = CURSEURS[cle]; return `<input type="range" data-curseur="${cle}" id="curseur-${cle}" min="${min}" max="${max}" step="${pas}" value="${v}" aria-label="${nom}" style="--v:${((v - min) / (max - min)) * 100}%"><span class="chiffres valeur">${v} ${unite}</span>`; };
 const dansOverlay = (r) => !r.notifPosition || r.notifPosition === "overlay" || r.notifPosition === r.position;
 const COULEURS_NOTIF = ["#4f8dff", "#3fe0b0", "#8bd450", "#ffcc33", "#ff8a4d", "#ff5470", "#d66bff", "#f2f5fa"];
-const memeStyle = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function lignesNotifs(r, ligne, bascule, choix, choixListe) {
-  const cat = catNotif(), cats = catsNotif(), c = cats[cat], j = jeuAffiche() || etat.courant, fond = j?.images?.header || "", sons = r.notifSons?.[cat], miens = propreStyles(r.notifStyles);
+  const cat = catNotif(), toutes = cat === "toutes", cats = catsNotif(), j = jeuAffiche() || etat.courant, fond = j?.images?.header || "", miens = propreStyles(r.notifStyles), actif = styleActif();
+  // valeur commune aux quatre types, ou null si elle diffère (rien n'est alors allumé dans « Toutes »)
+  const commune = (k) => (Object.values(cats).every((x) => x[k] === cats.rare[k]) ? cats.rare[k] : null);
+  const c = toutes ? Object.fromEntries(Object.keys(cats.rare).map((k) => [k, commune(k)])) : cats[cat], val = (k) => c[k] ?? cats.rare[k];
+  const differe = (k, aide) => (c[k] === null ? "Différent selon le type. Choisis ici pour mettre le même partout." : aide);
   const ecran = (v) => `<span class="mini-ecran ${v === "overlay" ? r.position || "haut-droite" : v}"></span>`;
   const options = (cle, liste) => `<div class="choix">${Object.entries(liste).map(([k, nom]) => `<button data-notif-cle="${cle}" data-valeur="${k}" class="${c[cle] === k ? "actif" : ""}">${nom}</button>`).join("")}</div>`;
-  const pastille = (v, nom) => `<button data-notif-cle="couleur" data-valeur="${v}" class="${c.couleur.toLowerCase() === v ? "actif" : ""} ${v ? "" : "auto"}" style="--c:${v || "transparent"}" title="${nom}" aria-label="${nom}"></button>`;
+  const pastille = (v, nom) => `<button data-notif-cle="couleur" data-valeur="${v}" class="${c.couleur !== null && c.couleur.toLowerCase() === v ? "actif" : ""} ${v ? "" : "auto"}" style="--c:${v || "transparent"}" title="${nom}" aria-label="${nom}"></button>`;
   const cleJeu = j && r.notifJeux?.[j.appid], stylesJeu = [["", "Le même que d'habitude"], ...Object.keys(AMBIANCES_NOTIF).map((k) => ["a:" + k, k]), ...miens.map((s) => ["m:" + s.nom, s.nom])];
-  const mini = (x) => { const d = x.rare; return `<span class="mini-nt s-${d.style}" style="--c:${d.couleur || "var(--bleu)"};--r:${Math.min(d.arrondi, 12) / 2}px" data-fond="${d.fond}" data-lueur="${d.lueur}"><i></i><u></u></span>`; };
+  const pilule = (cle, nom, plus = "") => `<button data-style="${esc(cle)}" class="${cle === actif ? "actif" : ""}" aria-pressed="${cle === actif}">${plus}${esc(nom)}</button>`;
+  const forme = c.style, sons = r.notifSons?.[catVue()], couleurPerso = c.couleur && !COULEURS_NOTIF.includes(c.couleur.toLowerCase()), quoi = toutes ? "toutes tes notifications" : `« ${CATS_NOTIF[cat].nom} »`;
+  const fondEffectif = val("fond") === "auto" ? (["affiche", "medaillon"].includes(val("style")) ? "jeu" : "theme") : val("fond");
   return [
-    `<div class="ambiances" role="group" aria-label="Ambiances">${Object.entries(AMBIANCES_NOTIF).map(([nom, x]) => `<button data-ambiance="${nom}" class="${memeStyle(x, cats) ? "actif" : ""}">${mini(x)}${nom}</button>`).join("")}${miens.map((s, k) => `<button data-mon-style="${k}" class="${memeStyle(s.cats, cats) ? "actif" : ""}">${mini(s.cats)}<span class="nom-style">${esc(s.nom)}</span></button>`).join("")}</div>
-     ${etat.styleAvant && !memeStyle(etat.styleAvant, cats) ? `<button class="lien revenir" data-style-avant>Revenir à mon style d'avant</button>` : ""}`,
+    `<div class="ambiances" role="group" aria-label="Ambiances"><span class="titre-ambiances">Ambiances <small>habillent tout d'un clic</small></span>
+      <div class="pilules">${Object.keys(AMBIANCES_NOTIF).map((k) => pilule("a:" + k, k)).join("")}${miens.map((x) => pilule("m:" + x.nom, x.nom, icone("etoile", 12))).join("")}${actif === "perso" || r.notifPerso ? pilule("perso", "Personnalisé", icone("palette", 12)) : ""}</div></div>`,
     `<div class="atelier-notif"><div class="scene-notif">${fond ? `<img class="fond" src="${esc(fond)}" alt="" data-secours="retirer">` : ""}<div id="apercu-notif" class="nt" data-libre title="Glisse-la où tu veux"></div>
         <button class="bouton second petit rejouer" data-notif-rejouer>${icone("rejouer", 13)} Rejouer</button></div>
-      <div class="choix cats">${Object.entries(CATS_NOTIF).map(([k, x]) => `<button data-notif-cat="${k}" class="${k === cat ? "actif" : ""}" title="${x.aide}">${x.nom}</button>`).join("")}</div></div>`,
-    `<div class="styles-notif" role="radiogroup" aria-label="Style">${Object.entries(STYLES_NOTIF).map(([k, nom]) => `<button role="radio" aria-checked="${k === c.style}" data-notif-cle="style" data-valeur="${k}" class="${k === c.style ? "actif" : ""}"><span class="dessin d-${k}"><i></i><u></u><s></s></span>${nom}</button>`).join("")}</div>`,
-    ligne("Fond", "Selon le style : l'image du jeu pour Médaillon et Affiche, sombre pour les autres.", options("fond", FONDS_NOTIF)),
-    ligne("Couleur", "Automatique : celle du trophée (bronze, argent, or, saphir, diamant).", `<div class="couleurs-notif">${pastille("", "Automatique")}${COULEURS_NOTIF.map((v) => pastille(v, `Couleur ${v}`)).join("")}<label class="autre ${c.couleur && !COULEURS_NOTIF.includes(c.couleur.toLowerCase()) ? "actif" : ""}" style="--c:${c.couleur || "#888888"}" title="Une autre couleur"><input type="color" id="couleur-notif" value="${c.couleur || "#4f8dff"}" aria-label="Une autre couleur">${icone("palette", 14)}</label></div>`),
-    ligne("Lueur", "Vivante : le contour respire trois fois, puis se pose.", options("lueur", LUEURS_NOTIF)),
-    c.style === "capsule" ? "" : ligne("Arrondi", "Zéro pour des coins bien droits.", curseur("arrondi", c.arrondi)),
-    c.fond === "degrade" || c.fond === "jeu" || (c.fond === "auto" && ["affiche", "medaillon"].includes(c.style)) ? "" : ligne("Opacité", "Plus c'est bas, plus tu vois ton jeu à travers.", curseur("opacite", c.opacite)),
-    c.style === "mini" ? "" : ligne("Ta phrase", `Remplace « ${{ ordinaire: "Trophée d'argent", rare: "Trophée de saphir", cent: "Jeu terminé à 100 %", amis: "Yssmhy a eu un trophée" }[cat]} ». ${cat === "amis" ? "" : "Tu peux y glisser {jeu}, {points}, {rarete} ou {trophee}."}`, `<input class="champ-court" id="phrase-notif" maxlength="40" placeholder="Automatique" value="${esc(c.phrase)}" spellcheck="false" autocomplete="off" aria-label="Ta phrase">`),
-    cat === "amis" || c.style === "mini" || c.style === "ruban" ? "" : ligne("Ligne du bas", "Les deux : la rareté d'abord, puis la description du succès.", options("bas", BAS_NOTIF)),
-    ligne("Son", c.son === "fichier" ? "Plusieurs fichiers choisis : l'app en joue un au hasard à chaque fois." : cat === "amis" ? "La mélodie dépend de l'alerte." : "La mélodie s'allonge avec la rareté du trophée.",
-      `<button class="bouton second petit" data-notif-rejouer title="Écouter" aria-label="Écouter">${icone("volume", 14)}</button>${menu("notif-son", `<span>${c.son === "fichier" ? esc(sons?.nom || "Mes sons") : SONS_NOTIF[c.son]}</span>`, Object.entries(SONS_NOTIF).map(([k, nom]) => choixMenu(`data-notif-son="${k}"`, k === "fichier" ? "Choisir mes sons…" : nom, { actif: k === c.son, avant: icone(k === "aucun" ? "fermer" : k === "fichier" ? "dossier" : "notes", 14), aide: k === "fichier" ? esc(sons?.nom || "Un ou plusieurs fichiers mp3, wav, ogg…") : "" })).join(""), { titre: `Son : ${SONS_NOTIF[c.son]}`, panneau: "panneau-m" })}`),
-    ligne("Durée", "Combien de temps elle reste à l'écran.", curseur("duree", c.duree)),
-    ligne("Même style partout", `Donne le style « ${CATS_NOTIF[cat].nom} » aux trois autres types de moments (chacun garde son son, sa durée et sa phrase).`, `<button class="bouton second petit" data-notif-partout>${icone("copier", 13)} Appliquer aux 4</button>`),
+      <div class="choix cats" role="tablist" aria-label="Que veux-tu régler ?">${Object.entries({ toutes: { nom: "Toutes", aide: "Règle les quatre types d'un coup" }, ...CATS_NOTIF }).map(([k, x]) => `<button data-notif-cat="${k}" role="tab" aria-selected="${k === cat}" class="${k === cat ? "actif" : ""}" title="${x.aide}">${x.nom}</button>`).join("")}</div></div>`,
+    `<p class="aide-cat">${toutes ? "Tu règles tes quatre types de notifications d'un coup. Pour en changer un seul, choisis son onglet." : `Tu règles seulement ${quoi} : ${CATS_NOTIF[cat].aide.toLowerCase()}. Les autres ne bougent pas.`}</p>`,
+    `<h3 class="sous-titre">Apparence</h3>`,
+    `<div class="styles-notif" role="radiogroup" aria-label="Forme">${Object.entries(STYLES_NOTIF).map(([k, nom]) => `<button role="radio" aria-checked="${k === forme}" data-notif-cle="style" data-valeur="${k}" class="${k === forme ? "actif" : ""}"><span class="dessin d-${k}"><i></i><u></u><s></s></span>${nom}</button>`).join("")}</div>${forme === null ? `<p class="aide-cat">La forme est différente selon le type. Clique sur une forme pour la mettre partout.</p>` : ""}`,
+    ligne("Fond", differe("fond", "Automatique : l'image du jeu pour Médaillon et Affiche, sombre pour les autres."), options("fond", forme === "mini" ? { auto: "Automatique", theme: "Sombre", degrade: "Dégradé" } : FONDS_NOTIF)),
+    ligne("Couleur", differe("couleur", "Automatique : celle du trophée (bronze, argent, or, saphir, diamant)."), `<div class="couleurs-notif">${pastille("", "Automatique")}${COULEURS_NOTIF.map((v) => pastille(v, `Couleur ${v}`)).join("")}<label class="autre ${couleurPerso ? "actif" : ""}" style="--c:${couleurPerso ? c.couleur : "#888888"}" title="Une autre couleur"><input type="color" id="couleur-notif" value="${c.couleur || "#4f8dff"}" aria-label="Une autre couleur">${icone("palette", 14)}</label></div>`),
+    ligne("Lueur", differe("lueur", "Vivante : le contour respire trois fois, puis se pose."), options("lueur", LUEURS_NOTIF)),
+    forme === "capsule" ? "" : ligne("Arrondi", differe("arrondi", "Zéro pour des coins bien droits."), curseur("arrondi", val("arrondi"))),
+    fondEffectif === "theme" ? ligne("Opacité", differe("opacite", "Plus c'est bas, plus tu vois ton jeu à travers."), curseur("opacite", val("opacite"))) : "",
+    `<h3 class="sous-titre">Texte</h3>`,
+    cat === "amis" || forme === "mini" || forme === "ruban" ? "" : ligne("Ligne du bas", differe("bas", "Les deux : la rareté d'abord, puis la description du succès. Pour tes trophées seulement."), options("bas", BAS_NOTIF)),
+    forme === "mini" ? ligne("Ta phrase", "La forme Mini n'affiche que le nom du succès.", "") : ligne("Ta phrase", `${differe("phrase", `Remplace « ${{ toutes: "Trophée d'or", ordinaire: "Trophée d'argent", rare: "Trophée de saphir", cent: "Jeu terminé à 100 %", amis: "Yssmhy a eu un trophée" }[cat]} ».`)}${cat === "amis" ? "" : " Tu peux y glisser {jeu}, {points}, {rarete} ou {trophee}."}`, `<input class="champ-court" id="phrase-notif" maxlength="40" placeholder="Automatique" value="${esc(c.phrase || "")}" spellcheck="false" autocomplete="off" aria-label="Ta phrase">`),
+    `<h3 class="sous-titre">Son et durée</h3>`,
+    ligne("Son", r.son === false ? "Le son est coupé : rallume-le juste en dessous." : differe("son", c.son === "fichier" ? "Si tu as choisi plusieurs fichiers, l'app en joue un au hasard à chaque fois." : cat === "amis" ? "La mélodie dépend de l'alerte." : "La mélodie s'allonge avec la rareté du trophée."),
+      `<button class="bouton second petit" data-notif-rejouer ${r.son === false || c.son === "aucun" ? "disabled" : ""}>${icone("volume", 14)} Écouter</button>${menu("notif-son", `<span>${c.son === null ? "Différents" : c.son === "fichier" ? esc(sons?.nom || "Mes sons") : SONS_NOTIF[c.son]}</span>`, Object.entries(SONS_NOTIF).map(([k, nom]) => choixMenu(`data-notif-son="${k}"`, k === "fichier" ? "Choisir mes sons…" : nom, { actif: k === c.son, avant: icone(k === "aucun" ? "fermer" : k === "fichier" ? "dossier" : "notes", 14), aide: k === "fichier" ? esc(sons?.nom || "Un ou plusieurs fichiers mp3, wav, ogg…") : "" })).join(""), { titre: "Son", panneau: "panneau-m" })}`),
+    ligne("Volume", "Le même pour toutes les notifications, sans toucher à celui de ton jeu.", `${r.son === false ? "" : curseur("notifVolume", r.notifVolume ?? 100)}${bascule("son")}`),
+    ligne("Durée", differe("duree", "Combien de temps elle reste à l'écran."), curseur("duree", val("duree"))),
+    `<h3 class="sous-titre">Place à l'écran</h3>`,
+    ligne("Position", "Choisis un coin, ou glisse la notification dans l'aperçu. Avec l'overlay : elle s'affiche au-dessus de ta liste.", choixListe("notifPosition", Object.entries(POSITIONS_NOTIF), ecran)),
+    dansOverlay(r) ? "" : ligne("Taille", "Elle s'adapte déjà à ton écran. Augmente-la pour jouer de loin.", curseur("notifTaille", r.notifTaille ?? 100)),
+    ligne("Vérifier en vrai", "Affiche l'exemple de l'aperçu à sa vraie place, avec le son.", `<button class="bouton second petit" data-notif-essai>${icone("ecran", 13)} Voir sur mon écran</button>`),
     `<h3 class="sous-titre">Mes styles</h3>`,
-    ligne("Enregistrer ce style", miens.length ? "Il apparaît en haut avec les ambiances. Un nom déjà pris est remplacé." : "Donne-lui un nom : il apparaîtra en haut, à côté des ambiances.", `<input class="champ-court" id="nom-style" maxlength="24" placeholder="Nom du style" value="${esc(etat.nomStyle || "")}" autocomplete="off" aria-label="Nom du style"><button class="bouton petit" data-style-garder>Enregistrer</button>`),
+    ligne("Enregistrer ce style", "Il apparaît en haut, à côté des ambiances. Un nom déjà pris est remplacé.", `<input class="champ-court" id="nom-style" maxlength="24" placeholder="Nom du style" value="${esc(etat.nomStyle || "")}" autocomplete="off" aria-label="Nom du style"><button class="bouton petit" data-style-garder>Enregistrer</button>`),
     miens.length ? `<div class="mes-styles">${miens.map((s, k) => `<span>${esc(s.nom)}<button data-style-supprimer="${k}" title="Supprimer ${esc(s.nom)}" aria-label="Supprimer ${esc(s.nom)}">${icone("fermer", 11)}</button></span>`).join("")}</div>` : "",
-    j ? ligne(`Pour ${esc(j.nom)}`, "Un style rien que pour ce jeu : l'app change toute seule quand tu le lances.", menu("style-jeu", `<span>${esc((stylesJeu.find(([k]) => k === (cleJeu || "")) || stylesJeu[0])[1])}</span>`, stylesJeu.map(([k, nom]) => choixMenu(`data-style-jeu="${esc(k)}"`, esc(nom), { actif: k === (cleJeu || "") })).join(""), { titre: "Style pour ce jeu" })) : "",
+    j ? ligne(`Pour ${esc(j.nom)}`, cleJeu ? "Ce jeu a son propre style : ce que tu règles plus haut ne s'y applique pas." : "Un style rien que pour ce jeu : l'app change toute seule quand tu le lances.", menu("style-jeu", `<span>${esc((stylesJeu.find(([k]) => k === (cleJeu || "")) || stylesJeu[0])[1])}</span>`, stylesJeu.map(([k, nom]) => choixMenu(`data-style-jeu="${esc(k)}"`, esc(nom), { actif: k === (cleJeu || "") })).join(""), { titre: "Style pour ce jeu" })) : "",
     ligne("Partager", "Copie un petit code à envoyer à un ami, ou copie le sien puis clique sur « Coller ». Tes fichiers sons ne partent pas.",
       `<button class="bouton second petit" data-notif-copier>${icone("copier", 13)} Copier</button><button class="bouton second petit" data-notif-coller>Coller</button>`),
-    `<h3 class="sous-titre">Pour toutes les notifications</h3>`,
-    ligne("Voir sur ton écran", `Affiche un exemple « ${CATS_NOTIF[cat].nom} » à sa vraie place.`, `<button class="bouton second petit" data-notif-essai>${icone("ecran", 13)} Voir sur mon écran</button>`),
-    ligne("Place à l'écran", "Choisis un coin, ou glisse la notification dans l'aperçu. Avec l'overlay : elle s'affiche au-dessus de ta liste.", choixListe("notifPosition", Object.entries(POSITIONS_NOTIF), ecran)),
-    dansOverlay(r) ? "" : ligne("Taille", "Plus grande pour jouer loin de l'écran.", curseur("notifTaille", r.notifTaille ?? 100)),
-    ligne("Volume", "Coupe ou baisse le son des notifications, sans toucher à celui de ton jeu.", `${r.son === false ? "" : curseur("notifVolume", r.notifVolume ?? 100)}${bascule("son")}`),
+    `<h3 class="sous-titre">Quand te prévenir</h3>`,
     ligne("Ne pas déranger", "Plus aucune notification à l'écran, même en jeu : pratique pendant une partie en ligne ou un live. Tu les retrouves toutes dans la cloche en haut. Ton téléphone et la fenêtre OBS les affichent encore.", bascule("nePasDeranger")),
-    ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.", choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
+    ligne("Les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.", choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
     ligne("Au lancement d'un jeu", "Une petite notification te dit que le suivi marche, et où tu en es.", bascule("notifDebut")),
     ligne("Photo du trophée", "L'app photographie ton écran au moment du trophée, notification comprise, et la range dans tes Images. Elle reste sur ton PC. Un jeu en plein écran exclusif peut donner une image noire.",
       `${choix("capture", [["non", "Jamais"], ["rares", "Les rares"], ["toutes", "Toutes"]])}<button class="bouton second petit" data-notif-photos title="Ouvrir le dossier des photos" aria-label="Ouvrir le dossier des photos">${icone("dossier", 14)}</button>`)];
@@ -140,18 +170,12 @@ function actionNotifs(t) {
   if (t("[data-centre-vider]")) { ipcRenderer.send("centre-vider"); return true; }
   if ((el = t("[data-notif-cat]"))) { etat.catNotif = el.dataset.notifCat; rendre(); jouerApercu(true); return true; }
   if ((el = t("[data-notif-cle]"))) { const k = el.dataset.notifCle; changerNotif(k, el.dataset.valeur, true, k === "couleur" || k === "fond"); return true; }
-  if ((el = t("[data-ambiance]"))) { appliquerCats(AMBIANCES_NOTIF[el.dataset.ambiance]); return true; }
-  if ((el = t("[data-mon-style]"))) { appliquerCats(propreStyles(etat.reglages.notifStyles)[el.dataset.monStyle].cats); return true; }
-  if (t("[data-style-avant]")) { const avant = etat.styleAvant; appliquerCats(avant); etat.styleAvant = null; rendre(); return true; }
-  if (t("[data-notif-partout]")) {
-    const cats = catsNotif(), { son, duree, phrase, bas, ...aspect } = cats[catNotif()];
-    appliquerCats(Object.fromEntries(Object.entries(cats).map(([k, x]) => [k, { ...x, ...aspect }]))); bulle("Même style partout", "ok"); return true;
-  }
+  if ((el = t("[data-style]"))) { appliquerStyle(el.dataset.style); return true; }
   if (t("[data-style-garder]")) {
     const nom = (etat.nomStyle || "").trim(), l = propreStyles(etat.reglages.notifStyles).filter((s) => s.nom !== nom);
     if (!nom) { $("nom-style").focus(); bulle("Donne un nom à ton style", "info"); return true; }
     if (l.length >= 20) { bulle("20 styles au plus : supprimes-en un d'abord", "info", 3000); return true; }
-    etat.nomStyle = ""; $("nom-style").value = ""; sauver("notifStyles", [...l, { nom, cats: catsNotif() }]); rendre(); bulle(`Style « ${nom} » enregistré`, "ok"); return true;
+    etat.nomStyle = ""; $("nom-style").value = ""; sauver("notifStyles", [...l, { nom, cats: catsNotif() }]); etat.styleChoisi = "m:" + nom; if (etat.reglages.notifPerso && memeAspect(etat.reglages.notifPerso, catsNotif())) sauver("notifPerso", null); rendre(); bulle(`Style « ${nom} » enregistré`, "ok"); return true;
   }
   if ((el = t("[data-style-supprimer]"))) { sauver("notifStyles", propreStyles(etat.reglages.notifStyles).filter((_, k) => k !== Number(el.dataset.styleSupprimer))); rendre(); return true; }
   if ((el = t("[data-style-jeu]"))) {
@@ -164,7 +188,7 @@ function actionNotifs(t) {
     return true;
   }
   if (t("[data-notif-rejouer]")) { jouerApercu(); return true; }
-  if (t("[data-notif-essai]")) { ipcRenderer.send("notif-essai", { cat: catNotif() }); bulle("Regarde ton écran", "cloche", 2500); return true; }
+  if (t("[data-notif-essai]")) { ipcRenderer.send("notif-essai", { cat: catVue() }); bulle("Regarde ton écran", "cloche", 2500); return true; }
   if (t("[data-notif-photos]")) { ipcRenderer.send("photos-dossier"); return true; }
   if (t("[data-notif-copier]")) { ipcRenderer.send("copier", codeStyle(etat.reglages)); bulle("Style copié : colle-le à un ami", "copier", 3000); return true; }
   if (t("[data-notif-coller]")) { ipcRenderer.invoke("style-coller").then((ok) => { bulle(ok ? "Style appliqué" : "Copie d'abord le code d'un style (il commence par PSSN1)", ok ? "ok" : "fermer", 3500); if (ok) setTimeout(() => { rendre(); jouerApercu(true); }, 60); }); return true; }
@@ -173,7 +197,7 @@ function actionNotifs(t) {
 document.addEventListener("input", (e) => {
   const c = e.target;
   if (c.id === "nom-style") { etat.nomStyle = c.value; return; }
-  if (c.id === "phrase-notif") { etat.reglages.notifCats = { ...catsNotif(), [catNotif()]: { ...catsNotif()[catNotif()], phrase: c.value } }; apercu.arreter(); poserApercu(); return; }
+  if (c.id === "phrase-notif") { const cats = catsNotif(); for (const k of catNotif() === "toutes" ? Object.keys(cats) : [catNotif()]) cats[k].phrase = c.value; etat.reglages.notifCats = cats; apercu.arreter(); poserApercu(); return; }
   if (c.id === "couleur-notif") { apercuDe?.style.setProperty("--p", c.value); return; }
   const cle = c.dataset?.curseur; if (!cle) return;
   c.style.setProperty("--v", ((c.value - c.min) / (c.max - c.min)) * 100 + "%"); c.nextElementSibling.textContent = `${c.value} ${CURSEURS[cle][3]}`;
