@@ -1,4 +1,19 @@
 {
+  "1.0.0": [
+    "Fiche 100 % sur chaque jeu : le nombre de parties qu'il faut probablement (difficultés, parties avec contraintes, fins multiples, nouvelle partie +), avec les succès qui l'expliquent, une difficulté estimée sur 10 et le temps que les membres de Passione ont mis pour le finir.",
+    "Plan de chasse : un nouveau filtre range ce qu'il te reste dans le bon ordre (à ne pas rater, première partie, collections, parties suivantes, long terme, en ligne). L'overlay te propose les prochains objectifs dans cet ordre.",
+    "Étiquettes sur les succès : En ligne, Difficulté, Contrainte, Chrono, Fin, Nouvelle partie +, Collection, Long.",
+    "Saisons Passione : un classement du mois qui repart de zéro le 1er, le jeu du mois, les podiums des saisons passées et des badges de saison sur les profils.",
+    "Séries : tes jours d'affilée avec au moins un succès, ton record, et un calendrier de chasse de l'année sur chaque profil.",
+    "Bingo Passione : chaque semaine, la même carte de 9 défis pour tout le serveur. Les cases se cochent toutes seules avec tes succès ; chaque ligne est annoncée à tes amis.",
+    "Passione sur Discord : relie un salon dans Réglages, Discord, et l'app y publie tes jeux finis à 100 %, tes trophées diamant, tes nouveaux rangs et tes lignes de Bingo. Un membre peut aussi activer le récap de fin de saison.",
+    "Chasse à plusieurs : sur chaque jeu, qui dans Passione l'a et où il en est. Sur le profil d'un ami, « Toi contre lui » compare vos jeux en commun.",
+    "Bilan : publie ton année en image sur Discord, ou copie l'image pour la coller où tu veux.",
+    "Animations revues partout : boutons qui répondent à l'appui, pages et listes qui arrivent en douceur, notifications de trophées plus vivantes (reflet pour les trophées or et plus, étincelles pour le diamant et le 100 %). Réglages, Apparence, Animations pour les réduire.",
+    "Réglages plus clairs : une section Amis Passione (alertes et ce que tes amis voient de toi) et une section Discord. Textes secondaires plus lisibles.",
+    "Bibliothèque : le jeu du mois est signalé, et le détail d'un jeu montre qui l'a dans Passione et le temps qu'ils ont mis pour le finir.",
+    "Toujours là depuis la 0.9.8 : alertes d'amis en quelques secondes, test des notifications, rapport de diagnostic, fichiers protégés contre les coupures."
+  ],
   "0.9.8": [
     "Alertes d'amis instantanées : quand un ami Passione débloque un succès, son app te prévient en quelques secondes, sans attendre Steam (avant, il fallait parfois plusieurs minutes). Ses points comptent dès que Steam confirme le succès.",
     "Réglages, Notifications : bouton « Tester les notifications » pour vérifier en un clic que l'overlay s'affiche bien sur ton écran, avec le son.",

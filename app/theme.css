@@ -11,7 +11,7 @@
 /* Valeurs de départ (thème Auto sans jeu). Les thèmes sont calculés et appliqués par appliquerTheme() dans ui.js. */
 :root {
   --ardoise: #0c0d12; --nuit: #07080b; --marine: #181b26; --trait: #252a3a;
-  --texte: #f6f8ff; --texte-doux: #b3bccf; --texte-pale: #6c7488;
+  --texte: #f6f8ff; --texte-doux: #bcc4d6; --texte-pale: #8790a5;
   --bleu: #8ab4ff; --accent2: #c792ff; --degrade: linear-gradient(90deg, #8ab4ff, #c792ff);
   --lueur: #8ab4ff80; --fond-rgb: 12, 13, 18; --texte-bouton: #111;
   --or: #ffcf3d; --or-clair: #fff0a8;

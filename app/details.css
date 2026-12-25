@@ -556,7 +556,7 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 .lien { background: none; border: 0; padding: 0; color: var(--bleu); cursor: pointer; font: inherit; }
 .lien:hover { text-decoration: underline; }
 
-.bande-coop { flex: 0 1 auto; min-width: 0; max-width: 46%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--r-carte); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
+.bande-coop { flex: 0 1 auto; min-width: 0; max-width: 42%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: var(--r-carte); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
 .bande-coop h3.section { margin: 0; white-space: nowrap; font-size: 12.5px; }
 .coop-liste { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .coop-liste::-webkit-scrollbar { display: none; }
@@ -576,9 +576,8 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 .e-ligne { --c: #7cc4ff; } .e-contrainte { --c: #ff8f8f; } .e-ngplus { --c: #c792ff; } .e-fin { --c: #ffb86b; }
 .e-chrono { --c: #ffd86b; } .e-difficulte { --c: #ff9fd0; } .e-collection { --c: #8ee6b0; } .e-grind { --c: #b3bccf; }
 
-.etape-plan { position: sticky; top: -8px; z-index: 1; margin: 10px 0 4px; padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 2px;
-              background: linear-gradient(180deg, var(--ardoise) 70%, transparent); font-size: 13px; }
-.etape-plan:first-child { margin-top: 0; }
+.etape-plan { margin: 14px 0 4px; padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; border-top: 1px solid var(--bord); }
+.etape-plan:first-child { margin-top: 0; border-top: 0; }
 .etape-plan > span { display: flex; align-items: center; gap: 8px; font-weight: 700; font-stretch: 110%; }
 .etape-plan .n { color: var(--bleu); font-weight: 600; }
 .etape-plan small { color: var(--texte-pale); font-weight: 400; font-size: 12px; }
@@ -727,3 +726,24 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 body.peu-anim .page.entre > *, body.peu-anim .page.entre *, body.peu-anim .detail.entre > * { animation-name: fondu !important; animation-delay: 0ms !important; }
 body.peu-anim .bouton:active, body.peu-anim .filtre:active, body.peu-anim nav button:active, body.peu-anim .onglets-page button:active, body.peu-anim .choix button:active { transform: none; }
 @keyframes fondu { from { opacity: 0; } }
+.badge-mois { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 700;
+              color: #1a1400; background: linear-gradient(135deg, var(--or), var(--or-clair)); box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .7); }
+.coop-liste.colonne { flex-direction: column; overflow: visible; }
+.coop-liste.colonne .coop { width: 100%; grid-template-columns: 30px minmax(0, 1fr); }
+.coop-liste.colonne .coop b { max-width: none; }
+.coop-biblio p { margin: 0 0 10px; }
+.desc-petite { margin: 0; color: var(--texte-pale); font-size: 12.5px; }
+.bienvenue { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 16px; border-radius: var(--r-carte); flex-wrap: wrap;
+             background: linear-gradient(90deg, color-mix(in srgb, var(--bleu) 18%, var(--panneau)), var(--panneau)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bleu) 35%, transparent); }
+.bienvenue-titre { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--bleu); } .bienvenue-titre b { color: var(--texte); }
+.bienvenue-texte { flex: 1 1 260px; min-width: 0; color: var(--texte-doux); }
+.bienvenue-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+/* petites fenêtres : on garde de la place pour la liste des succès */
+@media (max-width: 1050px) { .bande-coop { display: none; } .fiche-case { padding: 4px 10px; } }
+@media (max-height: 720px) {
+  .hero { height: 118px; padding-bottom: 14px; }
+  .hero .avancee { transform: scale(.86); transform-origin: right bottom; }
+  .bienvenue { padding: 6px 8px 6px 14px; } .bienvenue-texte { display: none; }
+  .fiche-resume { padding: 4px 6px; } .fiche-case b { font-size: 15px; } .fiche-case > small { display: none; }
+  .fiche-detail { max-height: 120px; }
+}

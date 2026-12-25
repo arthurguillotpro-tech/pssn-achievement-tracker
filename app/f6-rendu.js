@@ -45,7 +45,7 @@ function rendre() {
   // animation d'arrivée : seulement quand on change de page, d'onglet ou de succès choisi, jamais pour une mise à jour en direct
   const cleEntree = [etat.page, etat.vueAmis, etat.sectionReglage, etat.profilId, etat.anneeBilan, j?.appid].join("|");
   const nouvellePage = cleEntree !== derniereEntree, nouveauChoix = choix !== dernierChoix;
-  $("page").innerHTML = { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
+  $("page").innerHTML = bienvenue10() + { succes: pageSucces, biblio: pageBiblio, profil: pageProfil, amis: pageAmis, bilan: pageBilan, reglages: pageReglages, accueil: pageAccueil }[etat.page]();
   if (nouvellePage) { derniereEntree = cleEntree; rejouer($("page"), "entre"); }
   else if (nouveauChoix) rejouer($("page").querySelector(".detail, .apercu-jeu"), "entre");
   [...$("page").querySelectorAll(DEFILABLES)].forEach((e, i) => { if (garde[i]) e.scrollTop = garde[i]; });
@@ -214,3 +214,13 @@ function ajusterBarre() {
 }
 let minuteurTaille = null;
 window.addEventListener("resize", () => { cancelAnimationFrame(minuteurTaille); minuteurTaille = requestAnimationFrame(() => { appliquerZoom(); ajusterBarre(); }); });
+
+// Arrivée de la 1.0 : un bandeau unique qui montre les grandes nouveautés, jusqu'à ce qu'on le ferme.
+function bienvenue10() {
+  if (etat.bienvenueVue || etat.page === "accueil" || !/^1\./.test(etat.reglages.version || "")) return "";
+  return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Bienvenue dans la 1.0</b></span>
+    <span class="bienvenue-texte">Fiche 100 % et plan de chasse sur chaque jeu, Saison et Bingo Passione, publication sur Discord.</span>
+    <span class="bienvenue-actions"><button class="bouton petit" data-bienvenue="bingo">${icone("grille", 13)} Voir le Bingo</button>
+      <button class="bouton second petit" data-bienvenue="discord">${icone("message", 13)} Relier Discord</button>
+      <button class="ctrl" data-bienvenue="fermer" title="Fermer" aria-label="Fermer">${icone("fermer", 14)}</button></span></section>`;
+}

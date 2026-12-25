@@ -47,7 +47,8 @@ function pageBiblio() {
       <div class="grille ${vitrine ? "vitrine" : ""}">${liste.map((x) => `
         <button class="capsule ${x.restants === 0 ? "fini" : ""} ${x.appid === etat.choixJeu ? "choisi" : ""}" data-jeu="${x.appid}" title="${esc(x.nom)}">
           <span class="affiche"><span>${esc(x.nom)}</span><img src="${esc(x.images?.capsule || art(x.appid, "library_600x900.jpg"))}" loading="lazy" decoding="async" onerror="this.remove()">
-            ${x.suspect ? `<span class="suspect" title="Ne compte pas : déblocages suspects">${icone("alerte", 14)}</span>` : ""}</span>
+            ${x.suspect ? `<span class="suspect" title="Ne compte pas : déblocages suspects">${icone("alerte", 14)}</span>` : ""}
+            ${x.appid === etat.passione?.bingo?.jeuMois?.appid ? `<span class="badge-mois" title="Jeu du mois de Passione">${icone("etoile", 12)} Jeu du mois</span>` : ""}</span>
           ${vitrine ? `<span class="socle">${gemme("diamant")}${finiLe(x) ? `${new Date(finiLe(x) * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })}` : "100 %"}</span>`
             : `<span class="bas"><span class="jauge ${x.restants === 0 ? "or" : "progres"}"><i style="width:${x.pct}%"></i></span><span class="chiffres">${Math.floor(x.pct)} %</span></span>`}
         </button>`).join("") || `${etat.recherche ? videRecherche() : `<div class="vide">${vitrine ? "Pas encore de jeu à 100 %. Le premier aura sa place ici." : "Aucun jeu ici."}</div>`}`}</div>
@@ -61,6 +62,7 @@ function pageBiblio() {
           <p>${exception ? "Tu as choisi de compter ce jeu même si ses succès sont tombés presque tous en même temps."
             : `${raisonTriche(g)}. Ça ressemble à un outil de déblocage. Si c'est normal pour ce jeu (synchronisation, jeu très court), tu peux le compter quand même.`}</p>
           <div class="actions"><button class="bouton second" data-compter="${g.appid}">${exception ? "Ne plus le compter" : "Compter quand même"}</button></div></div>` : ""}
+        ${blocCoopBiblio(g)}
         ${g.importe && !g.suspect ? `<div class="bloc"><p>${icone("ok", 13)} ${g.rush.n} succès importés d'un coup le ${dateFr(g.rush.quand)} (progression d'une autre version du jeu), puis gagnés normalement : ils comptent dans tes points.</p></div>` : ""}
         <div class="actions">${etat.chargement === g.appid ? `<button class="bouton" disabled>${icone("actualiser", 14)} Chargement des succès…</button>`
           : `<button class="bouton" data-voir="${g.appid}">Voir les succès de ce jeu</button>`}</div>
@@ -68,3 +70,21 @@ function pageBiblio() {
     </div>`;
 }
 
+
+// Bibliothèque : qui, dans Passione, a ce jeu, et combien de temps ils ont mis pour le finir (demandé au moteur, gardé 5 min).
+function blocCoopBiblio(g) {
+  const c = etat.coopJeux?.[g.appid];
+  if (!c || Date.now() - c.t > 300000) {
+    etat.coopJeux ||= {};
+    if (!c?.enCours) { etat.coopJeux[g.appid] = { ...(c || {}), enCours: true, t: c?.t || 0 }; ipcRenderer.invoke("qui-a-jeu", g.appid).then((l) => { etat.coopJeux[g.appid] = { l, t: Date.now() }; if (etat.page === "biblio" && etat.choixJeu === g.appid) rendre(); }); }
+    if (!c?.l) return "";
+  }
+  const l = (c.l || []).filter((x) => !x.suspect);
+  if (!l.length) return `<div class="bloc"><p class="desc-petite">${icone("amis", 13)} Personne d'autre dans Passione n'a ce jeu pour l'instant.</p></div>`;
+  const finis = l.filter((x) => x.total && x.faits === x.total && x.minutes).map((x) => x.minutes).sort((a, b) => a - b);
+  const mediane = finis.length ? Math.round(finis[Math.floor(finis.length / 2)] / 60) : null;
+  return `<div class="bloc coop-biblio"><h3>${icone("amis", 14)} Dans Passione</h3>
+    ${mediane != null ? `<p>${finis.length > 1 ? `Ceux qui l'ont fini y ont passé environ <b class="chiffres">${mediane} h</b>` : `${esc(l.find((x) => x.faits === x.total)?.nom || "Un ami")} l'a fini en <b class="chiffres">${mediane} h</b>`}${g.heures != null ? ` ; tu en es à ${nombre(g.heures)} h` : ""}.</p>` : ""}
+    <div class="coop-liste colonne">${l.slice(0, 6).map((x) => `<button class="coop" data-profil="${x.steamid}" title="Voir le profil de ${esc(x.nom)}"><img src="${esc(x.avatar || "")}" alt="">
+      <span><b>${esc(x.nom)}</b><small class="chiffres">${x.faits}/${x.total}${x.enJeu ? " · joue en ce moment" : ""}</small></span><i class="mini-jauge"><i style="width:${x.total ? (x.faits / x.total) * 100 : 0}%"></i></i></button>`).join("")}</div></div>`;
+}

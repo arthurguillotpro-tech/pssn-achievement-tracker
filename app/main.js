@@ -371,7 +371,9 @@ function chargerBiblio() {
 }
 
 let attenteBiblio;
+let versionBiblio = 0; // change à chaque modification de ta bibliothèque (saisons et Bingo à recalculer)
 function sauverBiblio() {
+  versionBiblio++;
   clearTimeout(attenteBiblio);
   attenteBiblio = setTimeout(() => ecrireSur(FICHIER_BIBLIO, JSON.stringify(biblio, (k, v) => (k === "images" ? undefined : v))), 2000);
 }
@@ -418,12 +420,18 @@ function majBiblioJeu(j) {
 const FICHIER_PASSIONE = path.join(DONNEES, "passione.json");
 const memoPassione = lireJson(FICHIER_PASSIONE, { bingo: {}, saisonPostee: null });
 let dernierPassione = "", attentePassione = null;
+let clePassione = "";
 function etatPassione() {
   if (!biblio || !amis) return null;
   const e = amis.etat(), p = e.profils[cfg.steamId] || {};
-  const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...amis.bibliotheques()];
+  const autres = amis.bibliotheques();
+  // rien n'a changé (bibliothèques, membres, noms, jour) : pas de nouveau calcul
+  const cle = JSON.stringify([versionBiblio, biblioDate, biblio.length, autres.map((m) => [m.id, m.nom, m.avatar, m.version]), p.nom, p.avatar, new Date().toDateString(), new Date().getHours() < 12]);
+  if (cle === clePassione && dernierPassione) return JSON.parse(dernierPassione);
+  clePassione = cle;
+  const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...autres.map((m) => ({ ...m }))];
   const saison = passione.saisons(membres);
-  const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m.jeux)]));
+  const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m)]));
   const bingo = passione.bingo(membres);
   return { saison, series, bingo, moi: cfg.steamId };
 }
@@ -1267,6 +1275,7 @@ ipcMain.handle("partager-image", async (_, { mode, image, titre }) => {
   // presse-papiers d'Electron 45 : comme celui des navigateurs (asynchrone, avec des ClipboardItem)
   return clipboard.write([new ClipboardItem({ "image/png": new Blob([donnees], { type: "image/png" }) })]).then(() => true, (e) => { noter(`Image non copiée : ${e.message}`); return false; });
 });
+ipcMain.handle("qui-a-jeu", (_, appid) => (amis ? amis.quiAJeu(Number(appid)) : []));
 ipcMain.handle("discord-test", () => discord.test(moiPourDiscord()));
 ipcMain.handle("discord-retirer", () => { delete cfg.discord; ecrireConfig({ discord: null }); envoyer("reglages", reglagesPublics()); return true; });
 

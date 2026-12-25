@@ -17,14 +17,19 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 - **Overlay en jeu** (en haut à droite) : prochains succès, succès rares, ceux à ne pas rater, tes objectifs épinglés. Chaque déblocage s'affiche à la seconde, avec son trophée (bronze, argent, or, saphir, diamant) et ses points.
 - **F6** : la grande fenêtre (succès, bibliothèque, profil, amis, bilan, réglages). **F9** masque l'overlay, **F10** révèle les succès cachés. Touches modifiables.
 - **Amis Passione** : classement avec podium, activité du jour, profils, qui joue et qui a l'app ouverte. Quand un ami débloque un succès, son app te prévient en quelques secondes. Anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
-- **Bilan de l'année**, vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
+- **Fiche 100 % et plan de chasse** : pour chaque jeu, le nombre de parties qu'il faut probablement (estimé d'après les textes des succès), une difficulté sur 10, le temps des membres qui l'ont fini, et l'ordre conseillé pour ce qu'il reste.
+- **Saisons, séries et Bingo Passione** : un classement du mois, le jeu du mois, tes jours d'affilée, et une carte de Bingo commune chaque semaine. Tout est calculé à partir des dates de déblocage Steam, sans serveur.
+- **Discord** : relie un salon (webhook) et l'app y publie tes 100 %, tes trophées diamant, tes rangs et tes lignes de Bingo.
+- **Bilan de l'année** (partageable en image), vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
 
 ## Tes données
 
 Ta clé API et tes données restent sur ton PC, dans `%APPDATA%\PSSN Achievement Tracker`. Ne partage jamais `config.json`.
 Désinstaller l'app garde ce dossier : une réinstallation retrouve tout.
 
-Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours et les succès débloqués, déjà visibles sur un profil Steam public. Se coupe dans **Réglages > Compte et données > Visible sur l'app**.
+Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours et les succès débloqués, déjà visibles sur un profil Steam public. Se coupe dans **Réglages > Amis Passione > Visible sur l'app**.
+
+Discord : le lien du webhook reste dans `config.json` sur ton PC. Ne le poste pas dans un salon public : n'importe qui pourrait publier avec.
 
 ## Un souci ?
 

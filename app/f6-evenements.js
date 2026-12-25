@@ -60,6 +60,12 @@ document.addEventListener("click", async (e) => {
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
+  if ((el = t("[data-bienvenue]"))) {
+    etat.bienvenueVue = true;
+    if (el.dataset.bienvenue === "bingo") { etat.page = "amis"; etat.vueAmis = "bingo"; }
+    if (el.dataset.bienvenue === "discord") { etat.page = "reglages"; etat.sectionReglage = "discord"; etat.chercheReglage = ""; }
+    return rendre();
+  }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
   if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
   if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
@@ -183,7 +189,7 @@ document.addEventListener("keydown", (e) => {
     if (etat.choixJeu) return voirJeu(etat.choixJeu);
   }
   if (enSaisie) return;
-  if (/^[1-6]$/.test(e.key)) {
+  if (/^[1-7]$/.test(e.key)) {
     const cles = Object.keys(etat.page === "succes" ? FILTRES_SUCCES : FILTRES_BIBLIO), k = cles[Number(e.key) - 1];
     if (!k) return;
     etat.page === "succes" ? (etat.filtreSucces = k) : (etat.filtreBiblio = k);

@@ -36,11 +36,11 @@ const RE = {
   fin: /\b(endings?|routes?|(good|bad|true|secret|golden|normal|alternate|happy|sad|best|worst) end\b|la (bonne|mauvaise|vraie|véritable) fin|toutes les fins|les fins)\b/i,
   ngplus: /\b(new game ?\+|ng ?\+|new game plus|nouvelle partie ?\+|second (playthrough|run|cycle)|another playthrough|deuxième partie|(2nd|3rd|second|third) (time|run|playthrough|cycle|journey))\b|\bjourney 2\b/i,
   collection: /\b(all|every|each)\b[^.]{0,40}\b(collectibles?|secrets?|items?|chests?|cards?|pieces?|journals?|notes?|letters?|treasures?|tokens?|records?|outfits?|costumes?|weapons?|relics?|artifacts?|feathers?|orbs?|coins?|gems?|trophies|documents?|files?|photos?|figurines?|toys?)\b|\b(collect|find) (all|every)\b|\b(tous les|toutes les)\b[^.]{0,30}\b(objets|secrets|collectibles|trésors|documents|cartes|armes|tenues|lettres|notes)\b/i,
-  grind: /\b\d{1,3}(?:[,.\s]\d{3})+\b|\b([1-9]\d{2,})\b/,
   histoire: /\b(chapter|act|episode|mission|prologue|epilogue|story|chapitre|acte|épisode|prologue|épilogue|histoire)\b|\b(defeat|beat|kill) (the )?(final )?boss\b/i,
   perso: /\b(?:as|with|en tant que|avec)\s+([A-Z][\w'-]+)\b/,
 };
 
+const MOTS_COURANTS = /^(the|all|any|every|each|only|less|more|full|max|maximum|minimal|zero|one|two|three|your|his|her|their|friends?|allies|rank|grade|les|une|des|tous|toutes|chaque|seulement|moins|plus)$/i;
 function niveauDe(t) {
   const m = reNiveauSeul.exec(t) || reNiveau.exec(t);
   if (!m) return null;
@@ -80,7 +80,9 @@ function analyser(succes, textes = {}, reglage = null) {
     if (s.ratable) e.add("ratable");
     etiquettes[s.id] = [...e];
     const perso = fini ? (RE.perso.exec(en.desc || "") || RE.perso.exec(s.desc || ""))?.[1] : null;
-    infos[s.id] = { fini, niveau, cumul: RE.cumul.test(desc), perso: perso && !/^(the|a|an|all|any|no|le|la|les|un|une)$/i.test(perso) ? perso : null };
+    // personnage : un nom propre après « as / with » (« Finish the game as Leon »), pas une difficulté ni un mot courant
+    const persoOk = perso && perso.length > 2 && !NIVEAUX.includes(perso.toLowerCase()) && !MOTS_COURANTS.test(perso);
+    infos[s.id] = { fini, niveau, cumul: RE.cumul.test(desc), perso: persoOk ? perso : null };
   }
 
   // ----- nombre de parties -----
@@ -95,6 +97,13 @@ function analyser(succes, textes = {}, reglage = null) {
   if (contraintes.length) {
     min += 1;
     raisons.push({ texte: `${contraintes.length > 1 ? "Des succès demandent" : "Un succès demande"} de finir le jeu avec une contrainte : à faire dans une partie à part, en général sans viser le reste.`, ids: contraintes.map((s) => s.id) });
+  }
+  // finir le jeu en un temps limité : une partie rapide à part, sauf si elle peut se faire avec celle à contraintes
+  const chronos = succes.filter((s) => infos[s.id].fini && etiquettes[s.id].includes("chrono") && !etiquettes[s.id].includes("contrainte"));
+  if (chronos.length) {
+    if (!contraintes.length) min += 1;
+    raisons.push({ texte: contraintes.length ? "Un succès demande de finir le jeu vite : ça se combine souvent avec la partie à contraintes, en connaissant déjà le jeu."
+      : "Un succès demande de finir le jeu en un temps limité : plus simple dans une partie à part, une fois que tu connais le jeu.", ids: chronos.map((s) => s.id) });
   }
   if (niveauxLibres.length >= 2) {
     min += 1;
@@ -180,6 +189,13 @@ if (require.main === module) {
   const simple = analyser([{ id: "s1", desc: "Reach level 10.", pct: 50 }, { id: "s2", desc: "Win your first race.", pct: 90 }]);
   assert.strictEqual(simple.parties.min, 1);
   assert.strictEqual(simple.parties.raisons.length, 0);
+  // « with Normal difficulty », « with S rank » ne sont pas des personnages ; « as Leon » et « as Claire » si
+  assert.strictEqual(analyser([{ id: "a", desc: "Complete the game with Normal difficulty." }, { id: "b", desc: "Complete the game with Hard difficulty or higher." }]).parties.min, 1);
+  assert.strictEqual(analyser([{ id: "a", desc: "Complete the story as Leon." }, { id: "b", desc: "Complete the story as Claire." }]).parties.min, 2);
+  // Hollow Knight (version simplifiée) : course de moins de 5 h = une partie de plus
+  assert.strictEqual(analyser([{ id: "a", desc: "Complete the game." }, { id: "b", desc: "Complete the game in under 5 hours." }]).parties.min, 2);
+  // Onimusha avec sa course : toujours 2 (la course se fait avec la partie Ultime)
+  assert.strictEqual(analyser([...oni, { id: "f", desc: "Complete the game in under 3 hours." }]).parties.min, 2);
   // réglage vérifié dans un guide
   assert.deepStrictEqual(analyser(oni, {}, { parties: 3, note: "guide" }).parties.min, 3);
   // une année n'est pas du grind ; le français marche aussi

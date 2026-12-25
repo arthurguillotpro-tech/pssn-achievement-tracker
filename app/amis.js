@@ -68,7 +68,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       return appliquer(id, cacheBiblios.get(id).j);
     } catch { return null; }
   }
-  const bibliotheques = () => d.membres.map((id) => ({ id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeux: bibliotheque(id) })).filter((m) => m.jeux);
+  const bibliotheques = () => d.membres.map((id) => ({ id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeux: bibliotheque(id), version: `${cacheBiblios.get(id)?.m}:${(d.triche[id] || []).length}` })).filter((m) => m.jeux);
   // Qui, dans Passione, a ce jeu et où il en est (chasse à plusieurs, temps pour le 100 %).
   function quiAJeu(appid) {
     const l = [];

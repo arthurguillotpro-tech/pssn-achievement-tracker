@@ -65,10 +65,10 @@
     transform: translateX(-110%); animation: reflet-toast 900ms 260ms var(--ease-in-out) both; }
   @keyframes reflet-toast { to { transform: translateX(110%); } }
   /* diamant et 100 % : petites étincelles qui partent de la gemme */
-  .etincelles { position: absolute; right: 22px; top: 50%; width: 0; height: 0; pointer-events: none; }
+  .etincelles { position: absolute; right: 48px; top: 50%; width: 0; height: 0; pointer-events: none; }
   .etincelles i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--p); box-shadow: 0 0 6px var(--p); opacity: 0;
                   animation: etincelle 700ms calc(380ms + var(--k) * 25ms) var(--ease-out) both; }
-  @keyframes etincelle { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(34px) scale(.4); } }
+  @keyframes etincelle { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(28px) scale(.4); } }
   @media (prefers-reduced-motion: reduce) {
     .toast.joue, .toast.sort { animation-name: fondu; animation-duration: 200ms; } .toast.sort { animation-direction: reverse; }
     @keyframes fondu { from { opacity: 0; } }

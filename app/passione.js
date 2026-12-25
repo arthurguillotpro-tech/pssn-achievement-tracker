@@ -14,21 +14,29 @@ const cleJour = (t) => { const d = new Date(t * 1000); return `${d.getFullYear()
 // Tous les déblocages d'un joueur : [{ quand, pct, appid, nom }], jeux suspects exclus.
 function deblocages(jeux) {
   const l = [];
-  for (const g of jeux || []) if (!g.suspect) for (const [quand, pct, nom] of g.deblocages || []) if (quand > 0) l.push({ quand, pct, appid: g.appid, jeu: g.nom, nom });
+  // le jour (heure du PC) est calculé une seule fois : séries, saisons et Bingo s'en servent
+  for (const g of jeux || []) if (!g.suspect) for (const [quand, pct, nom] of g.deblocages || []) if (quand > 0) l.push({ quand, pct, appid: g.appid, jeu: g.nom, nom, jour: cleJour(quand) });
   return l.sort((a, b) => a.quand - b.quand);
 }
 // Jeux finis à 100 % et quand (date du dernier succès).
 const finis = (jeux) => (jeux || []).filter((g) => !g.suspect && g.total > 0 && g.faits === g.total && g.deblocages?.length)
   .map((g) => ({ appid: g.appid, nom: g.nom, quand: Math.max(...g.deblocages.map((x) => x[0])) }));
 
-function bilanPeriode(jeux, debut, fin) {
-  const l = deblocages(jeux).filter((x) => x.quand >= debut && x.quand < fin);
-  return {
-    points: l.reduce((n, x) => n + pointsDe(x.pct), 0),
-    succes: l.length,
-    rares: l.filter((x) => x.pct != null && x.pct < 5).length,
-    finis: finis(jeux).filter((f) => f.quand >= debut && f.quand < fin).length,
-  };
+// Chaque membre peut arriver avec ses déblocages déjà listés (m.liste, m.lesFinis) : calculés une fois, servis partout.
+const listeDe = (m) => m.liste || (m.liste = deblocages(m.jeux));
+const finisDe = (m) => m.lesFinis || (m.lesFinis = finis(m.jeux));
+// Bilan d'un mois : rangé une fois par mois pour tous les déblocages du membre (les saisons relisent 13 mois).
+function bilanMois(m, cle) {
+  if (!m.parMois) {
+    m.parMois = new Map();
+    for (const x of listeDe(m)) {
+      const k = x.jour.slice(0, 7), b = m.parMois.get(k) || { points: 0, succes: 0, rares: 0, finis: 0 };
+      b.points += pointsDe(x.pct); b.succes++; if (x.pct != null && x.pct < 5) b.rares++;
+      m.parMois.set(k, b);
+    }
+    for (const f of finisDe(m)) { const k = cleMois(new Date(f.quand * 1000)), b = m.parMois.get(k); if (b) b.finis++; }
+  }
+  return m.parMois.get(cle) || { points: 0, succes: 0, rares: 0, finis: 0 };
 }
 
 // ---------- saisons : un classement par mois ----------
@@ -36,8 +44,7 @@ function bilanPeriode(jeux, debut, fin) {
 function saisons(membres, maintenant = Date.now()) {
   const actuelle = cleMois(new Date(maintenant));
   const classer = (cle) => {
-    const debut = debutMois(cle), fin = debutMois(moisSuivant(cle));
-    return membres.map((m) => ({ id: m.id, nom: m.nom, avatar: m.avatar, ...bilanPeriode(m.jeux, debut, fin) }))
+    return membres.map((m) => ({ id: m.id, nom: m.nom, avatar: m.avatar, ...bilanMois(m, cle) }))
       .filter((r) => r.succes > 0).sort((a, b) => b.points - a.points || b.succes - a.succes);
   };
   const passees = [];
@@ -52,9 +59,9 @@ function saisons(membres, maintenant = Date.now()) {
 }
 
 // ---------- séries : jours d'affilée avec au moins un succès ----------
-function serie(jeux, maintenant = Date.now()) {
+function serie(m, maintenant = Date.now()) {
   const jours = new Map();
-  for (const x of deblocages(jeux)) jours.set(cleJour(x.quand), (jours.get(cleJour(x.quand)) || 0) + 1);
+  for (const x of Array.isArray(m) ? deblocages(m) : listeDe(m)) jours.set(x.jour, (jours.get(x.jour) || 0) + 1);
   const t = Math.floor(maintenant / 1000);
   const aujourdhui = cleJour(t), hier = cleJour(t - 86400);
   // série en cours : compte à rebours depuis aujourd'hui (ou hier, si rien encore aujourd'hui : elle n'est pas perdue avant minuit)
@@ -79,7 +86,7 @@ function jeuDuMois(membres, cle) {
   const jeux = new Map();
   for (const m of membres) {
     const vus = new Set();
-    for (const x of deblocages(m.jeux)) if (x.quand >= debut && x.quand < fin) {
+    for (const x of listeDe(m)) if (x.quand >= debut && x.quand < fin) {
       const j = jeux.get(x.appid) || { appid: x.appid, nom: x.jeu, joueurs: 0, succes: 0 };
       j.succes++;
       if (!vus.has(x.appid)) { vus.add(x.appid); j.joueurs++; }
@@ -110,7 +117,7 @@ const DEFIS = [
   { id: "argent", niveau: 1, texte: "Un succès argent ou mieux", ok: (c) => c.l.some((x) => x.pct != null && x.pct < 40) },
   { id: "jeux2", niveau: 1, texte: "Des succès dans 2 jeux", ok: (c) => new Set(c.l.map((x) => x.appid)).size >= 2 },
   { id: "weekend", niveau: 1, texte: "Un succès le week-end", ok: (c) => c.l.some((x) => [0, 6].includes(new Date(x.quand * 1000).getDay())) },
-  { id: "jour3", niveau: 1, texte: "3 succès le même jour", ok: (c) => Math.max(0, ...Object.values(compter(c.l, (x) => cleJour(x.quand)))) >= 3 },
+  { id: "jour3", niveau: 1, texte: "3 succès le même jour", ok: (c) => Math.max(0, ...Object.values(compter(c.l, (x) => x.jour))) >= 3 },
   { id: "n20", niveau: 2, texte: "Débloque 20 succès", ok: (c) => c.l.length >= 20 },
   { id: "or", niveau: 2, texte: "Un succès or ou mieux", ok: (c) => c.l.some((x) => x.pct != null && x.pct < 15) },
   { id: "jeux4", niveau: 2, texte: "Des succès dans 4 jeux", ok: (c) => new Set(c.l.map((x) => x.appid)).size >= 4 },
@@ -152,11 +159,11 @@ function bingo(membres, maintenant = Date.now()) {
   const mois = cleMois(new Date(maintenant));
   const jeuMois = jeuDuMois(membres, mois);
   const cases = carte(semaine, jeuMois);
-  const parMembre = membres.map((m) => ({ m, tous: deblocages(m.jeux) }));
+  const parMembre = membres.map((m) => ({ m, tous: listeDe(m) }));
   const joues = new Map(parMembre.map(({ m, tous }) => [m.id, new Set(tous.filter((x) => x.quand >= semaine.debut && x.quand < semaine.fin).map((x) => x.appid))]));
   const joueurs = parMembre.map(({ m, tous }) => {
     const autres = new Set(); for (const [id, s] of joues) if (id !== m.id) s.forEach((a) => autres.add(a));
-    const ctx = { l: tous.filter((x) => x.quand >= semaine.debut && x.quand < semaine.fin), tous, finis: finis(m.jeux), jeuMois, autres, debut: semaine.debut, fin: semaine.fin };
+    const ctx = { l: tous.filter((x) => x.quand >= semaine.debut && x.quand < semaine.fin), tous, finis: finisDe(m), jeuMois, autres, debut: semaine.debut, fin: semaine.fin };
     const coches = cases.map((d) => !!d.ok(ctx));
     const lignes = LIGNES.filter((l) => l.every((i) => coches[i])).length;
     return { id: m.id, nom: m.nom, avatar: m.avatar, coches, lignes, plein: coches.every(Boolean), nb: coches.filter(Boolean).length };

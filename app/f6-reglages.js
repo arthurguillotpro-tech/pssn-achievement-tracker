@@ -92,7 +92,7 @@ function pageReglages() {
       ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
       ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
-      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 6 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
+      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 7 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
         touches(["↑", "↓", "Entrée", "P", "/"]))] },
     { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [
       ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage")), maj] },

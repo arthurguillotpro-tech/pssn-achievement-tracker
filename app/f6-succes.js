@@ -40,10 +40,10 @@ function ficheJeu(j) {
   const ouvert = etat.ficheOuverte;
   return `<section class="fiche ${ouvert ? "ouverte" : ""}">
     <button class="fiche-resume" data-fiche aria-expanded="${!!ouvert}">
-      <span class="fiche-case ${p.min > 1 ? "attention" : ""}"><b class="chiffres">${p.sur ? "" : "≈ "}${p.min}</b><small>${p.min > 1 ? "parties" : "partie"} pour le 100 %</small></span>
-      ${f.difficulte != null ? `<span class="fiche-case"><b class="chiffres">${String(f.difficulte).replace(".", ",")}<small>/10</small></b><small>difficulté estimée</small></span>` : ""}
-      ${rarest < 100 ? `<span class="fiche-case"><b class="chiffres">${esc(pctTxt(rarest))}</b><small>au plus ont tout</small></span>` : ""}
-      ${mediane != null ? `<span class="fiche-case"><b class="chiffres">${mediane} h</b><small>pour le 100 % chez Passione</small></span>` : ""}
+      <span class="fiche-case ${p.min > 1 ? "attention" : ""}"><b class="chiffres">${p.sur ? "" : "≈ "}${p.min}</b><small title="Nombre de parties qu'il faut probablement pour le 100 %">${p.min > 1 ? "parties" : "partie"}</small></span>
+      ${f.difficulte != null ? `<span class="fiche-case"><b class="chiffres">${String(f.difficulte).replace(".", ",")}<small>/10</small></b><small title="Estimée d'après la rareté des succès">difficulté</small></span>` : ""}
+      ${rarest < 100 ? `<span class="fiche-case"><b class="chiffres">${esc(pctTxt(rarest))}</b><small title="Part des joueurs qui ont le succès le plus rare : au plus autant ont fini le jeu à 100 %">à 100 % au plus</small></span>` : ""}
+      ${mediane != null ? `<span class="fiche-case"><b class="chiffres">${mediane} h</b><small title="Temps de jeu médian des membres de Passione qui l'ont fini à 100 %">chez Passione</small></span>` : ""}
       <span class="fiche-plus">${ouvert ? "Masquer" : "Pourquoi ?"}${icone("fleche", 12)}</span>
     </button>
     ${ouvert ? `<div class="fiche-detail">

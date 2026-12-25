@@ -1,5 +1,5 @@
 {
-  "_comment": "Astuces par jeu (appid) puis par succès (id). « _ratables » dit si le jeu a été vérifié dans un guide de trophées : aucun = rien ne peut se rater. Un succès ratable s'écrit { \"texte\": \"…\", \"ratable\": true }. Demande à Claude de compléter ce fichier pour un jeu.",
+  "_comment": "Astuces par jeu (appid) puis par succès (id). « _ratables » dit si le jeu a été vérifié dans un guide de trophées : aucun = rien ne peut se rater. Un succès ratable s'écrit { \"texte\": \"…\", \"ratable\": true }. Demande à Claude de compléter ce fichier pour un jeu. « _parties » donne le nombre de parties vérifié dans un guide pour le 100 % : { \"parties\": 2, \"note\": \"…\" } (sinon l'app l'estime d'après les textes des succès).",
   "2138720": {
     "Prologue": "C'est le tutoriel du tout début du jeu. Si tu l'as passé, relance-le depuis le menu (partie entraînement / tutoriel) et va jusqu'au bout sans quitter.",
     "Assist_NoLook": "Fais une passe décisive sans regarder ton coéquipier (passe aveugle, type talonnade), et il doit marquer derrière. Le plus simple : en partie avec un pote qui se place devant le but pendant que tu fais la passe en regardant ailleurs.",

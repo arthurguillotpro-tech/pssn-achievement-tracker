@@ -123,7 +123,7 @@ function paletteTheme(a, b, fond) {
   const [ha, sa] = enHsl(a), [hf, sf, lf] = enHsl(fond), sat = Math.min(sa, 0.5);
   return {
     "--ardoise": fond, "--nuit": hsl(hf, sf, lf * 0.6), "--marine": hsl(ha, sat * 0.55, lf + 0.075), "--trait": hsl(ha, sat * 0.55, lf + 0.14),
-    "--texte": hsl(ha, sat * 0.5, 0.97), "--texte-doux": hsl(ha, sat * 0.45, 0.74), "--texte-pale": hsl(ha, sat * 0.3, 0.48),
+    "--texte": hsl(ha, sat * 0.5, 0.97), "--texte-doux": hsl(ha, sat * 0.45, 0.77), "--texte-pale": hsl(ha, sat * 0.3, 0.58), // texte secondaire bien lisible sur fond sombre
     "--bleu": a, "--accent2": b, "--degrade": `linear-gradient(90deg, ${a}, ${b})`, "--lueur": a + "80",
     "--fond-rgb": enRgb(fond).join(", "), "--texte-bouton": luminance(a) > 0.55 ? "#111" : "#fff",
     "--or": ha > 35 && ha < 75 && sa > 0.4 ? "#ff8c00" : "#ffcf3d", // l'or des succès rares reste visible même sur un thème jaune
