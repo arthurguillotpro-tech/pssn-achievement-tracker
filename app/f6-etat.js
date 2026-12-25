@@ -56,7 +56,7 @@ function outils(filtres, actif, listeSource, attribut, placeholder) {
 
 // Listes filtrées affichées (utilisées aussi par la navigation au clavier).
 const finiLe = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0])); // date du dernier succès = date du 100 %
-const ETEINTS_PAR_DEFAUT = ["compagnon", "obs", "nePasDeranger", "discordRecap"]; // réglages désactivés tant qu'on ne les allume pas
+const ETEINTS_PAR_DEFAUT = ["compagnon", "obs", "nePasDeranger", "discordRecap", "rapports"]; // réglages désactivés tant qu'on ne les allume pas
 // Contenu choisi (jeu de base ou un DLC) : la liste ne garde que ses succès.
 const succesDuContenu = (j) => { const e = j.ensembles?.find((x) => x.id === etat.ensemble); if (!e) return j.succes; const ids = new Set(e.ids); return j.succes.filter((s) => ids.has(s.id)); };
 const listeSucces = () => { const j = jeuAffiche(); return j ? FILTRES_SUCCES[etat.filtreSucces][1](succesDuContenu(j)).filter((s) => correspond(`${s.nom} ${s.nomEn} ${s.desc}`)) : []; };

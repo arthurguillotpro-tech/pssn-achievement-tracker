@@ -311,6 +311,10 @@ function cadrerGrille() {
 // Bandeau de bienvenue d'une nouvelle version (1.1, 1.2…) : une fois fermé, il ne revient qu'à la version suivante.
 const versionCourte = () => (etat.reglages.version || "").split(".").slice(0, 2).join(".");
 function bienvenue() {
+  // une seule question, une seule fois ; tant qu'on n'a pas répondu, rien n'est envoyé
+  if (etat.page !== "accueil" && etat.reglages.rapports === null) return `<section class="bienvenue accord"><span class="bienvenue-titre">${icone("info", 16)} <b>Aider à corriger les bugs ?</b></span>
+    <span class="bienvenue-texte">L'app peut envoyer ses erreurs à son créateur. Jamais ta clé, ton pseudo ni ton SteamID.</span>
+    <span class="bienvenue-actions"><button class="bouton second petit" data-rapports="0">Non merci</button><button class="bouton second petit" data-rapports="1">D'accord</button></span></section>`;
   if (etat.page === "accueil" || versionCourte() !== "1.1" || etat.bienvenueVue === versionCourte()) return "";
   return `<section class="bienvenue"><span class="bienvenue-titre">${icone("etoile", 16)} <b>Nouveau dans la 1.1</b></span>
     <span class="bienvenue-texte">Jeu de base et DLC séparés, durée de ta chasse, fenêtre pour ton stream, Discord à ton nom.</span>

@@ -22,16 +22,19 @@ const { imagesJeu } = require("./images");
 if (!app.requestSingleInstanceLock()) app.exit(0);
 // Une erreur imprévue ne doit jamais faire apparaître la boîte « JavaScript error » de Windows : on la note et l'app continue.
 let JOURNAL_APP = null;
+const { nettoyer: nettoyerRapport } = require("./rapports"); // ni clé ni identifiant, même dans le journal du PC
+let rapports = null; // rapports d'erreur (rapports.js), prêts dès que les réglages sont lus
 function noter(ligne) {
   console.log(ligne);
+  rapports?.noter(ligne);
   if (!JOURNAL_APP) return;
   try {
     if (fs.existsSync(JOURNAL_APP) && fs.statSync(JOURNAL_APP).size > 200000) fs.renameSync(JOURNAL_APP, JOURNAL_APP + ".ancien");
     fs.appendFileSync(JOURNAL_APP, `${new Date().toLocaleString("fr-FR")}  ${ligne}\n`);
   } catch {}
 }
-process.on("uncaughtException", (e) => noter(`Erreur : ${e?.stack || e}`));
-process.on("unhandledRejection", (e) => noter(`Erreur (promesse) : ${e?.stack || e}`));
+process.on("uncaughtException", (e) => { noter(`Erreur : ${nettoyerRapport(e?.stack || e, 1500)}`); rapports?.signaler(e, { geree: false }); });
+process.on("unhandledRejection", (e) => { noter(`Erreur (promesse) : ${nettoyerRapport(e?.stack || e, 1500)}`); rapports?.signaler(e, { geree: false, ou: "moteur (promesse)" }); });
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required"); // le son de déblocage joue sans clic préalable
 
 // Deux façons de tourner :
@@ -55,7 +58,7 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "dureeNotifs", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
-  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger"];
+  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports"];
 const R = {
   opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
   palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
@@ -75,8 +78,17 @@ const R = {
   animations: cfg.animations ?? "normal", // normal · reduit (moins de mouvements)
   discordNom: cfg.discordNom ?? true, // les messages Discord portent ton pseudo et ton avatar Steam
   obs: cfg.obs ?? false, // fenêtre pour le stream : http://localhost:7777/obs dans une source navigateur d'OBS
+  rapports: cfg.rapports ?? null, // rapports d'erreur à Sentry : null = pas encore demandé (rien ne part), true, false
   nePasDeranger: cfg.nePasDeranger ?? false, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
 };
+// Numéro au hasard, créé quand on accepte les rapports : il permet de retrouver les siens (« mon numéro est ABCD2345 »), rien d'autre.
+function numeroRapport() {
+  if (!cfg.rapportId) { cfg.rapportId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join(""); ecrireConfig({ rapportId: cfg.rapportId }); }
+  return cfg.rapportId;
+}
+// En mode dossier (développement, tests), rien ne part, sauf vers le faux serveur des tests.
+rapports = require("./rapports")({ dsn: process.env.PSSN_SENTRY || undefined, accord: () => R.rapports === true && (EMBALLEE || !!process.env.PSSN_SENTRY),
+  infos: () => ({ version: app.getVersion(), id: numeroRapport(), installee: EMBALLEE, electron: process.versions.electron, windows: os.release() }) });
 const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l), aMonNom: () => R.discordNom });
 const moiPourDiscord = () => ({ nom: amis?.etat().profils[cfg.steamId]?.nom, avatar: amis?.etat().profils[cfg.steamId]?.avatarGrand || amis?.etat().profils[cfg.steamId]?.avatar });
 const PORT_COMPAGNON = 7777;
@@ -372,6 +384,7 @@ function reglagesPublics() {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
     pret: pret(), tradPause: Date.now() < quotaTradJusqua, discordOk: discord.valide(cfg.discord), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
+    rapportId: cfg.rapportId || null,
     adresseObs: R.obs || R.compagnon ? `http://localhost:${PORT_COMPAGNON}/obs` : null,
   };
 }
@@ -451,7 +464,7 @@ function majPassione() {
   clearTimeout(attentePassione);
   attentePassione = setTimeout(() => {
     let v;
-    try { v = etatPassione(); } catch (e) { noter(`Passione : calcul impossible (${e.message})`); return; }
+    try { v = etatPassione(); } catch (e) { noter(`Passione : calcul impossible (${e.message})`); rapports.signaler(e, { ou: "passione" }); return; }
     if (!v) return;
     evenementsPassione(v);
     const t = JSON.stringify(v);
@@ -632,7 +645,7 @@ function surveillerFichiers() {
   try {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
-  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord)\.js$|^premier-plan\.ps1$/;
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports)\.js$|^premier-plan\.ps1$/;
   const VUES = /\.(html|css)$|^(ui|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
@@ -994,6 +1007,8 @@ function analyserBiblio({ paralleles = 4, suivi = false } = {}) {
       const cause = e.message === "CLE" ? "ta clé API Steam est refusée. Tu peux la changer dans Réglages, Compte et données"
         : e.message === "PRIVE" ? "ta clé est bonne, mais Steam garde tes succès privés. Dans Steam : ton profil, Modifier le profil, Confidentialité, puis passe « Détails des jeux » en Public" : /timeout|aborted|fetch failed/i.test(e.message) ? "Steam est injoignable, vérifie ta connexion" : e.message;
       noter(`Analyse de la bibliothèque impossible : ${e.message === "CLE" ? "clé API refusée" : e.message === "PRIVE" ? "succès privés sur Steam" : e.message}`);
+      // refus de Steam : on note quel service a refusé, avec quel code, pour savoir si c'est la clé, la confidentialité ou autre chose
+      rapports.signaler(e, { ou: "bibliothèque", niveau: "warning", details: { code: e.code ?? "", service: e.service || "", jeuxDejaConnus: biblio?.length || 0 } });
       avis = { erreur: true, lien: { CLE: "cle", PRIVE: "prive" }[e.message], texte: `Analyse impossible : ${cause.replace(/\.$/, "")}.${biblio ? " Tes données d'avant sont gardées." : ""}` };
     } finally {
       biblioEnCours = null; suiviBiblio = false;
@@ -1082,6 +1097,7 @@ ipcMain.on("voir-jeu", async (_, demande) => {
     if (!pret) habillage.then(([c, f]) => { j.couleurs = c; j.fond = f; details?.webContents.send("jeu-vu", paquet(j)); }).catch(() => {});
   } catch (e) {
     noter(["Impossible de charger le jeu", id, e.message].join(" "));
+    rapports.signaler(e, { ou: "succès d'un jeu", niveau: "warning", details: { appid: id } });
     details.webContents.send("jeu-vu-echec", id);
   }
 });
@@ -1389,12 +1405,24 @@ function diagnostic() {
   ];
   return lignes.join("\n").replaceAll(cfg.apiKey || "\u0000", "[clé masquée]").replaceAll(cfg.discord || "\u0000", "[lien Discord masqué]");
 }
+// erreurs des fenêtres (F6, overlay) : voir la fin de ui.js
+ipcMain.on("erreur-fenetre", (_, x) => { const e = { name: String(x?.name || "Erreur"), message: String(x?.message || ""), stack: String(x?.stack || "") }, ou = String(x?.ou || "fenêtre").slice(0, 30);
+  noter(`Erreur (${ou}) : ${nettoyerRapport(e.stack || e.message, 800)}`); rapports.signaler(e, { ou, geree: false }); });
+// « Signaler un souci » : part tout de suite, parce que la personne vient de le demander ; même filtre que les rapports automatiques
+ipcMain.handle("signaler", async (_, texte) => {
+  if (!EMBALLEE && !process.env.PSSN_SENTRY) return { ok: false };
+  const ok = await rapports.manuel(String(texte || "").slice(0, 500), { reglages: JSON.stringify(R), cle: !!cfg.apiKey, dossierSteam: !!(dossierStats && fs.existsSync(dossierStats)), jeu: jeu ? jeu.id : 0, jeuxBibliotheque: biblio?.length || 0, amisSuivis: amis?.etat().membres.length || 0, maj: majEtat?.quoi || "" });
+  envoyer("reglages", reglagesPublics());
+  return { ok, id: numeroRapport() };
+});
+app.on("child-process-gone", (_, d) => { if (d.reason === "clean-exit" || d.reason === "killed") return; noter(`Processus ${d.type} arrêté : ${d.reason} (${d.exitCode})`); rapports?.signaler({ name: "ProcessusArrêté", message: `${d.type} : ${d.reason}` }, { geree: false, ou: "processus", details: { code: d.exitCode } }); });
 ipcMain.on("copier", (_, texte) => Promise.resolve(clipboard.writeText(String(texte).slice(0, 2000))).catch((e) => noter(`Copie impossible : ${e.message}`)));
 ipcMain.handle("diagnostic", async () => { try { const t = diagnostic(); await clipboard.writeText(t); return t; } catch (e) { noter(`Rapport impossible : ${e.message}`); return false; } });
 
 // Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
 // Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
 app.on("web-contents-created", (_, wc) => {
+  wc.on("render-process-gone", (_, d) => { if (d.reason === "clean-exit" || d.reason === "killed") return; noter(`Fenêtre arrêtée : ${d.reason} (${d.exitCode})`); rapports?.signaler({ name: "FenêtreArrêtée", message: d.reason }, { geree: false, ou: "fenêtre", details: { code: d.exitCode } }); });
   wc.on("will-navigate", (e, url) => { if (!url.startsWith("file://")) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
 });

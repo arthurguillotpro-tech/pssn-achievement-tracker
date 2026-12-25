@@ -1,4 +1,9 @@
 {
+  "1.1.5": [
+    "« Signaler un souci » dans Réglages, À propos : une phrase, un clic, et le problème arrive à son créateur avec ce qu'il faut pour le comprendre.",
+    "Rapports d'erreur automatiques, seulement si tu acceptes. L'app te pose la question une fois, et tu peux changer d'avis dans les réglages.",
+    "Ta clé, ton pseudo, ton SteamID, ton lien Discord et ton adresse sont toujours retirés avant l'envoi."
+  ],
   "1.1.4": [
     "Nouveaux badges de rang, de Recrue à Légende. Ils sont tous visibles dans Réglages, À propos, avec les points à atteindre.",
     "Expert, Maître et Légende prennent la lumière toutes les 4 secondes ; Maître et Légende ont un halo et des étincelles dorées et cyan. Les trophées or, saphir et diamant ont droit aux mêmes effets.",

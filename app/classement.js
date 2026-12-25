@@ -27,7 +27,7 @@ function resume(succes, pourcents) {
 
 async function get(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // sinon une requête bloquée fige l'analyse (et son verrou)
-  if (r.status === 403 || r.status === 401) throw new Error("CLE");
+  if (r.status === 403 || r.status === 401) throw Object.assign(new Error("CLE"), { code: r.status, service: new URL(url).pathname.split("/")[2] });
   if (r.status === 429) throw Object.assign(new Error("Steam limite les requêtes (429). Réessaie dans quelques minutes."), { limite: true });
   if (r.status >= 500) throw new Error(`Steam a répondu ${r.status}`); // panne passagère : on réessaiera, sans rien conclure sur le jeu
   if (!r.ok) return null; // jeu sans succès, stats privées, etc.
@@ -66,7 +66,7 @@ async function jeu(cfg, g, steamId, exceptions) {
   catch (e) { // la liste des jeux vient d'être donnée avec cette clé : un refus ici vient de la confidentialité, jamais de la clé
     if (e.message !== "CLE") throw e;
     if (steamId !== cfg.steamId) throw new Error("Profil privé : ses succès ne sont pas publics.");
-    throw Object.assign(new Error("PRIVE"), { prive: true }); // toi : tout ton profil, ou juste ce jeu marqué privé
+    throw Object.assign(new Error("PRIVE"), { prive: true, code: e.code, service: e.service }); // toi : tout ton profil, ou juste ce jeu marqué privé
   }
   const succes = a?.playerstats?.achievements;
   if (!succes?.length) return null;

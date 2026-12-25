@@ -214,3 +214,12 @@ function battement(toujours = false) {
   clearTimeout(battement.fin); battement.fin = setTimeout(() => document.body.classList.remove("eclat"), 2600);
 }
 if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse }; // aussi pour main.js
+
+// Erreurs de la fenêtre : transmises au moteur, qui les note et, si la personne est d'accord, les envoie (rapports.js).
+(() => {
+  if (typeof window === "undefined" || !window.require) return;
+  const { ipcRenderer: ipc } = window.require("electron"), ou = /overlay/.test(location.pathname) ? "overlay" : "fenêtre F6";
+  const dire = (e) => { if (e) ipc.send("erreur-fenetre", { name: e.name, message: e.message || String(e), stack: String(e.stack || "").slice(0, 6000), ou }); };
+  window.addEventListener("error", (e) => { if (e.error || e.message) dire(e.error || { message: e.message }); }); // une image absente n'arrive pas ici
+  window.addEventListener("unhandledrejection", (e) => dire(e.reason));
+})();

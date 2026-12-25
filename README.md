@@ -22,6 +22,7 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 - **Discord** : relie un salon (webhook) et l'app y publie, à ton nom, tes 100 %, tes DLC finis, tes trophées diamant, tes rangs et tes lignes de Bingo.
 - **Jeu de base et DLC** : quand Steam range les succès par contenu, chacun a sa progression et sa notification « terminé à 100 % ». La durée de ta chasse (du premier au dernier succès) s'affiche pour chaque jeu fini.
 - **Stream et tranquillité** : une fenêtre pour OBS (source Navigateur, fond transparent, seulement sur ton PC) et un mode Ne pas déranger dans le menu de l'icône près de l'horloge.
+- **Rapports d'erreur** (si tu acceptes) : les bugs de l'app arrivent sur Sentry, hébergé en Europe. La clé, le pseudo, le SteamID, le lien Discord, le nom de session Windows et l'adresse IP sont retirés avant l'envoi (voir `app/rapports.js`). Réglages > À propos pour changer d'avis.
 - **Bilan de l'année** (partageable en image), vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
 
 ## Tes données

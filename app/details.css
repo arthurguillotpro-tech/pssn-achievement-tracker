@@ -822,3 +822,5 @@ body.peu-anim .contenu:active { transform: none; }
 .galerie-rangs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .galerie-rangs > span { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 14px 4px 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); text-align: center; }
 .galerie-rangs b { margin-top: 8px; font-size: 13px; } .galerie-rangs small { color: var(--texte-pale); font-size: 11px; }
+/* demande d'accord : ce qui est envoyé reste toujours lisible, même sur une petite fenêtre */
+.bienvenue.accord { flex-wrap: wrap; } .bienvenue.accord .bienvenue-texte { display: block; flex: 1 1 260px; white-space: normal; }

@@ -61,6 +61,15 @@ document.addEventListener("click", async (e) => {
   if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
+  if ((el = t("[data-rapports]"))) { const oui = el.dataset.rapports === "1"; sauver("rapports", oui); bulle(oui ? "Merci ! Tu peux changer d'avis dans Réglages, À propos" : "C'est noté, rien ne sera envoyé"); return rendre(); }
+  if (t("[data-signaler]")) {
+    if (etat.signalement?.enCours) return;
+    etat.signalement = { enCours: true }; rendre();
+    const r = await ipcRenderer.invoke("signaler", etat.texteSouci || "").catch(() => ({ ok: false }));
+    etat.signalement = r.ok ? { ok: true, id: r.id } : { ko: true };
+    if (r.ok) etat.texteSouci = "";
+    return rendre();
+  }
   if ((el = t("[data-bienvenue]"))) {
     etat.bienvenueVue = versionCourte();
     const section = { obs: "overlay", ndd: "notifs" }[el.dataset.bienvenue];
@@ -144,6 +153,7 @@ document.addEventListener("click", async (e) => {
 });
 let minuteurRecherche;
 document.addEventListener("input", (e) => {
+  if (e.target.id === "texte-souci") { etat.texteSouci = e.target.value; return; }
   if (e.target.id === "nouvelle-cle") { etat.saisieCle = e.target.value; return; } // gardée si la page se redessine pendant la saisie
   if (e.target.id === "cherche-reglage" || e.target.id === "cherche-ami") { // garde le curseur dans le champ pendant le nouveau rendu
     const id = e.target.id; etat[id === "cherche-ami" ? "chercheAmi" : "chercheReglage"] = e.target.value; const pos = e.target.selectionStart; rendre();
