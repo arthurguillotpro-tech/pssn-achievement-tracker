@@ -1,9 +1,10 @@
 // PSSN Achievement Tracker (serveur Discord Passione) : détecte le jeu Steam lancé et affiche ses succès en direct.
 // F6 grande fenêtre de détails · F9 afficher/masquer l'overlay · F10 révéler/flouter les succès cachés
-const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification } = require("electron");
+const { app, BrowserWindow, globalShortcut, screen, ipcMain, shell, nativeImage, Tray, Menu, dialog, Notification, clipboard } = require("electron");
 const { execFile, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const ecrireSur = require("./ecrire");
 const http = require("http");
 const os = require("os");
 const { fusion, nouveaux } = require("./fusion");
@@ -16,6 +17,18 @@ const { imagesJeu } = require("./images");
 
 // Une seule instance : relancer l'app (raccourci, démarrage Windows…) ouvre juste la fenêtre de détails.
 if (!app.requestSingleInstanceLock()) app.exit(0);
+// Une erreur imprévue ne doit jamais faire apparaître la boîte « JavaScript error » de Windows : on la note et l'app continue.
+let JOURNAL_APP = null;
+function noter(ligne) {
+  console.log(ligne);
+  if (!JOURNAL_APP) return;
+  try {
+    if (fs.existsSync(JOURNAL_APP) && fs.statSync(JOURNAL_APP).size > 200000) fs.renameSync(JOURNAL_APP, JOURNAL_APP + ".ancien");
+    fs.appendFileSync(JOURNAL_APP, `${new Date().toLocaleString("fr-FR")}  ${ligne}\n`);
+  } catch {}
+}
+process.on("uncaughtException", (e) => noter(`Erreur : ${e?.stack || e}`));
+process.on("unhandledRejection", (e) => noter(`Erreur (promesse) : ${e?.stack || e}`));
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required"); // le son de déblocage joue sans clic préalable
 
 // Deux façons de tourner :
@@ -26,6 +39,8 @@ const RACINE = path.join(__dirname, "..");
 const BASE = EMBALLEE ? app.getPath("userData") : RACINE;
 const DONNEES = path.join(BASE, "donnees");
 fs.mkdirSync(DONNEES, { recursive: true });
+JOURNAL_APP = path.join(DONNEES, "journal.txt");
+noter(`Lancement de la version ${app.getVersion()}${EMBALLEE ? "" : " (mode dossier)"}`);
 if (!EMBALLEE) rangerAncienDossier();
 const CONFIG = path.join(BASE, "config.json");
 const cfg = (() => { try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
@@ -109,7 +124,7 @@ async function telechargerDefs(id, langue, k, fichier) {
   const g = await get(`${API}/IPlayerService/GetGameAchievements/v1/?appid=${id}&language=${langue}`);
   const defs = g.response?.achievements || [];
   cacheDefs.set(k, { defs, t: Date.now() });
-  try { fs.mkdirSync(DOSSIER_CACHE, { recursive: true }); fs.writeFileSync(fichier, JSON.stringify(defs)); } catch {}
+  try { fs.mkdirSync(DOSSIER_CACHE, { recursive: true }); ecrireSur(fichier, JSON.stringify(defs)); } catch {}
   return defs;
 }
 async function defsJeu(id, langue = "french") {
@@ -201,7 +216,7 @@ async function traduireTexte(texte) {
   const r = await fetch(`https://api.mymemory.translated.net/get?langpair=en%7Cfr&q=${encodeURIComponent(texte.slice(0, 480))}`, { signal: AbortSignal.timeout(15000) });
   const d = r.ok ? await r.json() : null;
   const t = d?.responseData?.translatedText;
-  if (r.status === 429 || d?.quotaFinished || /MYMEMORY WARNING|USED ALL AVAILABLE/i.test(t || "")) { quotaTradJusqua = Date.now() + 3 * 3600000; return null; }
+  if (r.status === 429 || d?.quotaFinished || /MYMEMORY WARNING|USED ALL AVAILABLE/i.test(t || "")) { quotaTradJusqua = Date.now() + 3 * 3600000; envoyer("reglages", reglagesPublics()); return null; }
   return Number(d?.responseStatus) === 200 && t && t.trim() !== texte.trim() ? t : null;
 }
 function appliquerTraductions(succes) {
@@ -221,10 +236,10 @@ async function traduireManquants(j, apres) {
       if (Date.now() < quotaTradJusqua) break;
       if (t) { trads[texte] = t; nouveaux++; }
     }
-  } catch (e) { console.log("Traduction impossible pour l'instant :", e.message); }
+  } catch (e) { noter(["Traduction impossible pour l'instant :", e.message].join(" ")); }
   tradEnCours.delete(j.id);
   if (!nouveaux) return;
-  fs.writeFileSync(FICHIER_TRAD, JSON.stringify(trads));
+  ecrireSur(FICHIER_TRAD, JSON.stringify(trads));
   j.succes = calculer(j);
   apres();
 }
@@ -283,6 +298,8 @@ async function couleursDuJeu(id) {
 
 function envoyerJeu() {
   envoyer("jeu", paquet(jeu));
+  // l'icône près de l'horloge dit où tu en es, au survol
+  tray?.setToolTip(jeu ? `PSSN Achievement Tracker · ${jeu.nom.slice(0, 60)} : ${jeu.succes.filter((s) => s.fait).length}/${jeu.succes.length}` : "PSSN Achievement Tracker");
 }
 
 const auDemarrage = () => app.getLoginItemSettings(DEMARRAGE).openAtLogin;
@@ -295,7 +312,7 @@ const touchesPrises = {}; // action -> true si Windows a refusé la touche (déj
 function lierTouche(action, touche) {
   try { touchesPrises[action] = !globalShortcut.register(touche, ACTIONS_TOUCHES[action]); }
   catch { touchesPrises[action] = true; } // combinaison que Windows ne connaît pas
-  if (touchesPrises[action]) console.log(`⚠️ La touche ${touche} est déjà prise par un autre programme.`);
+  if (touchesPrises[action]) noter(`⚠️ La touche ${touche} est déjà prise par un autre programme.`);
   return !touchesPrises[action];
 }
 // Pendant qu'on choisit une nouvelle touche, les raccourcis sont suspendus pour que l'app reçoive la touche pressée.
@@ -325,7 +342,7 @@ let nouvelleVersion = null;
 function reglagesPublics() {
   return {
     ...R, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
-    pret: pret(), dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
+    pret: pret(), tradPause: Date.now() < quotaTradJusqua, dossierDonnees: BASE, version: app.getVersion(), majPrete, touches: { ...touches }, touchesPrises: { ...touchesPrises }, auDemarrage: auDemarrage(), cleOk: !!cfg.apiKey && !cfg.apiKey.includes("COLLE"), steamId: cfg.steamId, dossierStats,
     ecrans: screen.getAllDisplays().length, exclusif, adresseCompagnon: R.compagnon ? `http://${ipLocale()}:${PORT_COMPAGNON}` : null,
   };
 }
@@ -338,7 +355,7 @@ function chargerBiblio() {
 let attenteBiblio;
 function sauverBiblio() {
   clearTimeout(attenteBiblio);
-  attenteBiblio = setTimeout(() => fs.writeFileSync(FICHIER_BIBLIO, JSON.stringify(biblio, (k, v) => (k === "images" ? undefined : v))), 2000);
+  attenteBiblio = setTimeout(() => ecrireSur(FICHIER_BIBLIO, JSON.stringify(biblio, (k, v) => (k === "images" ? undefined : v))), 2000);
 }
 
 function lireBiblio() {
@@ -401,11 +418,11 @@ function placerOverlay() {
 
 // L'overlay se montre seulement si : un jeu tourne, il est au premier plan, et F9 ne l'a pas masqué
 // (sauf quelques secondes après un déblocage).
-let seulToast = false, minuteurFlash = null;
+let seulToast = false, minuteurFlash = null, testJusqua = 0;
 function majVisibilite() {
   const enAvant = jeu && (premierPlan || FORCE), flash = Date.now() < flashJusqua;
   const hud = enAvant && !masque;
-  const toast = flash && (R.notifs === "partout" || (enAvant && (R.notifs !== "overlay" || !masque)));
+  const toast = flash && (R.notifs === "partout" || Date.now() < testJusqua || (enAvant && (R.notifs !== "overlay" || !masque)));
   // overlay masqué (F9) ou hors jeu : seule la notification apparaît, sans la liste des succès
   if (seulToast !== (!hud && toast)) { seulToast = !hud && toast; win.webContents.send("seul-toast", seulToast); }
   if (flash) { clearTimeout(minuteurFlash); minuteurFlash = setTimeout(majVisibilite, flashJusqua - Date.now() + 300); }
@@ -435,14 +452,13 @@ function recalculer() {
   for (const s of neufs) envoyer("debloque", s);
   annoncerSucces(jeu, neufs); // tes amis avec l'app sont prévenus en quelques secondes, sans attendre Steam
   majBiblioJeu(jeu);
-  flashJusqua = Date.now() + 9000 * neufs.length;
+  flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * neufs.length * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
   majVisibilite();
-  setTimeout(majVisibilite, 9000 * neufs.length + 100);
 }
 
 function sauverEpingles(id, liste) {
   epingles[id] = liste;
-  fs.writeFileSync(FICHIER_EPINGLES, JSON.stringify(epingles, null, 2));
+  ecrireSur(FICHIER_EPINGLES, JSON.stringify(epingles, null, 2));
   envoyer("epingles", { appid: id, liste });
 }
 
@@ -461,14 +477,16 @@ function surveillerStats() {
       attente = setTimeout(() => lire(0), 250);
     });
   } catch {
-    console.log("⚠️ Dossier des stats Steam introuvable : les déblocages passeront par l'API Web (jusqu'à 1 min de retard).");
+    noter("⚠️ Dossier des stats Steam introuvable : les déblocages passeront par l'API Web (jusqu'à 1 min de retard).");
   }
 }
 
 // Un seul processus PowerShell, lancé une fois : il donne la fenêtre au premier plan et le jeu Steam en cours.
 // Remplace l'ancien `reg query` lancé toutes les 3 secondes.
+let relancesPs = 0, debutPs = 0;
 function surveillerPremierPlan() {
   if (process.platform !== "win32") return;
+  debutPs = Date.now();
   const ps = (powershell = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "premier-plan.ps1").replace("app.asar", "app.asar.unpacked")], { windowsHide: true }));
   let reste = "";
   ps.stdout.on("data", (d) => {
@@ -480,7 +498,7 @@ function surveillerPremierPlan() {
     const etaitExclusif = exclusif;
     exclusif = Number(etatAffichage) === 3; // QUNS_RUNNING_D3D_FULL_SCREEN
     if (exclusif !== etaitExclusif) {
-      console.log(exclusif ? "🖥️ Jeu en plein écran exclusif détecté" : "🖥️ Fin du plein écran exclusif");
+      noter(exclusif ? "🖥️ Jeu en plein écran exclusif détecté" : "🖥️ Fin du plein écran exclusif");
       placerOverlay();
       envoyer("reglages", reglagesPublics());
     }
@@ -494,7 +512,14 @@ function surveillerPremierPlan() {
     majVisibilite();
   });
   ps.on("error", () => {}); // PowerShell indisponible : on retombe sur reg query
-  ps.on("exit", () => { appidRegistre = null; });
+  ps.on("exit", (code) => {
+    appidRegistre = null;
+    if (quitte) return;
+    // arrêté (antivirus, mise en veille…) : relancé, de moins en moins souvent s'il s'arrête en boucle ; reg query fait le relais en attendant
+    relancesPs = Date.now() - debutPs > 60000 ? 0 : relancesPs + 1;
+    noter(`Surveillance du jeu arrêtée (code ${code}), relance${relancesPs ? ` n° ${relancesPs}` : ""}`);
+    if (relancesPs < 6) setTimeout(surveillerPremierPlan, 2000 * 2 ** relancesPs);
+  });
 }
 
 // Rechargement automatique quand les fichiers de l'app changent : plus besoin de relancer l'app.
@@ -503,7 +528,7 @@ function surveillerFichiers() {
   try {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
-  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis)\.js$|^premier-plan\.ps1$/;
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire)\.js$|^premier-plan\.ps1$/;
   const VUES = /\.(html|css)$|^(ui|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
@@ -511,10 +536,10 @@ function surveillerFichiers() {
     clearTimeout(attente);
     attente = setTimeout(() => {
       if (MOTEUR.test(nom)) {
-        console.log(`🔄 ${nom} modifié : redémarrage de l'app…`);
+        noter(`🔄 ${nom} modifié : redémarrage de l'app…`);
         quitter(true);
       } else if (VUES.test(nom)) {
-        console.log(`🔄 ${nom} modifié : rechargement de l'affichage`);
+        noter(`🔄 ${nom} modifié : rechargement de l'affichage`);
         for (const w of [win, details]) if (w && !w.isDestroyed()) w.webContents.reloadIgnoringCache();
       }
     }, 400); // les éditeurs écrivent souvent un fichier en plusieurs fois
@@ -566,8 +591,8 @@ function demarrerCompagnon() {
     res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] });
     fs.createReadStream(path.join(__dirname, fichier)).pipe(res);
   });
-  serveur.on("error", (e) => console.log("⚠️ Écran compagnon indisponible :", e.message));
-  serveur.listen(PORT_COMPAGNON, () => console.log(`📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}`));
+  serveur.on("error", (e) => noter(`⚠️ Écran compagnon indisponible : ${e.message}`));
+  serveur.listen(PORT_COMPAGNON, () => noter(`📱 Écran compagnon : http://${ipLocale()}:${PORT_COMPAGNON}`));
 }
 
 function arreterCompagnon() {
@@ -754,8 +779,9 @@ function creerRaccourci() {
 }
 
 function ecrireConfig(extra) {
-  const disque = lireJson(CONFIG, {}); // on relit : config.json garde la clé API et tout le reste
-  fs.writeFileSync(CONFIG, JSON.stringify({ ...disque, ...extra }, null, 2));
+  // on relit : config.json garde la clé API et tout le reste ; s'il est illisible un instant, ce qu'on a en mémoire sert de base
+  const disque = lireJson(CONFIG, null) || { steamId: cfg.steamId, apiKey: cfg.apiKey, raccourcis: cfg.raccourcis, fenetre: cfg.fenetre, versionVue: cfg.versionVue, raccourci: cfg.raccourci, ...R };
+  ecrireSur(CONFIG, JSON.stringify({ ...disque, ...extra }, null, 2));
 }
 
 function definirDemarrage(actif) {
@@ -767,7 +793,7 @@ function definirDemarrage(actif) {
 // Page, filtres et taille de l'interface de F6, retrouvés à la prochaine ouverture.
 const FICHIER_INTERFACE = path.join(DONNEES, "interface.json");
 ipcMain.on("memo-lire", (e) => { e.returnValue = lireJson(FICHIER_INTERFACE, {}); });
-ipcMain.on("memo", (_, m) => { try { fs.writeFileSync(FICHIER_INTERFACE, JSON.stringify(m)); } catch {} });
+ipcMain.on("memo", (_, m) => { try { ecrireSur(FICHIER_INTERFACE, JSON.stringify(m)); } catch {} });
 ipcMain.on("fermer-details", () => details?.hide());
 ipcMain.on("fenetre", (_, action) => {
   if (action === "reduire") details?.minimize();
@@ -785,7 +811,7 @@ ipcMain.on("details-pret", () => {
 // Anti-triche : compter quand même un jeu marqué suspect (ou revenir en arrière).
 ipcMain.on("compter-quand-meme", (_, appid) => {
   exceptions.has(appid) ? exceptions.delete(appid) : exceptions.add(appid);
-  fs.writeFileSync(FICHIER_EXCEPTIONS, JSON.stringify([...exceptions]));
+  ecrireSur(FICHIER_EXCEPTIONS, JSON.stringify([...exceptions]));
   const g = biblio?.find((x) => x.appid === appid);
   if (g) {
     const dates = (g.deblocages || []).map((x) => x[0]);
@@ -836,7 +862,7 @@ async function majAuto() {
     if (amis.etat().membres.length) await amis.analyser(() => {}, { paralleles: 2 });
     amis.publier();
   } catch (e) {
-    console.log("Mise à jour automatique reportée :", e.message === "CLE" ? "clé API refusée" : e.message);
+    noter(["Mise à jour automatique reportée :", e.message === "CLE" ? "clé API refusée" : e.message].join(" "));
   } finally {
     analyseEnCours = false;
   }
@@ -905,7 +931,7 @@ ipcMain.on("voir-jeu", async (_, demande) => {
     details.webContents.send("jeu-vu", paquet(j));
     if (!pret) habillage.then(([c, f]) => { j.couleurs = c; j.fond = f; details?.webContents.send("jeu-vu", paquet(j)); }).catch(() => {});
   } catch (e) {
-    console.log("Impossible de charger le jeu", id, e.message);
+    noter(["Impossible de charger le jeu", id, e.message].join(" "));
     details.webContents.send("jeu-vu-echec", id);
   }
 });
@@ -915,7 +941,7 @@ ipcMain.on("marquer-ratable", async (_, { appid: id, succes }) => {
   const liste = new Set(perso[id] || []);
   liste.has(succes) ? liste.delete(succes) : liste.add(succes);
   perso[id] = [...liste];
-  fs.writeFileSync(FICHIER_RATABLES_PERSO, JSON.stringify(perso, null, 2));
+  ecrireSur(FICHIER_RATABLES_PERSO, JSON.stringify(perso, null, 2));
   if (jeu?.id === id) { jeu.aides = await resoudreAides(id, lireAides(id)); return recalculer(); }
   try { const j = await charger(id); j.couleurs = await couleursDuJeu(id); details?.webContents.send("jeu-vu", paquet(j)); } catch {}
 });
@@ -932,7 +958,7 @@ ipcMain.on("analyser-biblio", async () => {
     chargerBiblio();
     amis?.publier();
   } catch (e) {
-    console.log("Analyse de la bibliothèque impossible :", e.message === "CLE" ? "clé API refusée" : e.message);
+    noter(["Analyse de la bibliothèque impossible :", e.message === "CLE" ? "clé API refusée" : e.message].join(" "));
   } finally {
     analyseEnCours = false;
   }
@@ -1040,7 +1066,7 @@ function preparerMisesAJour() {
       n.on("click", installerMaj); n.show();
     }
   });
-  majOutil.on("error", (e) => { console.log("Mise à jour impossible pour l'instant :", e.message); etatMaj({ quoi: "erreur" }); });
+  majOutil.on("error", (e) => { noter(["Mise à jour impossible pour l'instant :", e.message].join(" ")); etatMaj({ quoi: "erreur" }); });
   verifierMaj = () => majOutil.checkForUpdates().catch(() => {});
   const verifier = () => verifierMaj();
   setTimeout(verifier, 30000);
@@ -1139,6 +1165,44 @@ function alerteVoulue(canal, e) {
   return R.alerteTous; // trophée ordinaire (ou plusieurs d'un coup)
 }
 ipcMain.on("dossier-donnees", () => shell.openPath(BASE));
+// Réglages > Notifications > Tester : un exemple de chaque, affiché même hors jeu.
+ipcMain.on("tester-notif", () => {
+  const ex = jeu?.succes.find((s) => !s.fait) || jeu?.succes[0];
+  const moi = ex ? { ...ex, fait: true } : { nom: "Exemple de succès", desc: "Ceci est un test", pct: 3.2, palier: "saphir", points: 100, icon: "", cache: false, fait: true };
+  const premier = amis?.etat().membres[0], profil = premier && amis.etat().profils[premier];
+  const ami = { type: "ami", nom: profil?.nom || "Un ami", avatar: profil?.avatar, jeu: jeu?.nom || "Un jeu", succes: "Exemple d'alerte d'ami", pct: 12.5, palier: "or" };
+  const d = 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1);
+  testJusqua = flashJusqua = Math.max(flashJusqua, Date.now()) + 2 * d;
+  for (const w of [win]) if (w && !w.isDestroyed()) { w.webContents.send("debloque", moi); w.webContents.send("ami-rare", ami); }
+  majVisibilite();
+});
+// Rapport de diagnostic (Réglages > À propos) : tout ce qu'il faut pour comprendre un souci à distance, jamais la clé API.
+const finDe = (f, n) => { try { return fs.readFileSync(f, "utf8").trimEnd().split("\n").slice(-n).join("\n"); } catch { return "(vide)"; } };
+const ilYa = (t) => (t ? `il y a ${Math.round((Date.now() - t) / 60000)} min` : "jamais");
+function diagnostic() {
+  const e = amis?.etat() || { membres: [], profils: {}, scores: {}, presence: {}, surApp: {} };
+  const { apiKey, steamId, raccourcis, fenetre, ...autres } = cfg;
+  const lignes = [
+    `PSSN Achievement Tracker ${app.getVersion()}${EMBALLEE ? "" : " (mode dossier)"} · Windows ${os.release()} · ${new Date().toLocaleString("fr-FR")}`,
+    `Compte : ${steamId || "aucun"} · clé API ${cfg.apiKey ? "présente" : "absente"} · dossier Steam ${dossierStats && fs.existsSync(dossierStats) ? "trouvé" : "introuvable"}`,
+    `Jeu : ${jeu ? `${jeu.nom} (${jeu.id}), ${jeu.succes.filter((x) => x.fait).length}/${jeu.succes.length}` : appid ? `appid ${appid} sans succès` : "aucun"} · surveillance ${powershell && powershell.exitCode === null ? "active" : "par reg query"}${relancesPs ? ` (${relancesPs} relance(s))` : ""}`,
+    `Overlay : ${masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
+    `Relais : écoute ${ecouteActive ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
+    `Mise à jour : ${majPrete ? `${majPrete} prête` : majEtat ? `${majEtat.quoi} ${ilYa(majEtat.date)}` : "pas vérifiée"}`,
+    `Réglages : ${JSON.stringify(R)}`,
+    `Autres clés de config : ${Object.keys(autres).join(", ")}`,
+    "",
+    `Amis suivis (${e.membres.length}) :`,
+    ...e.membres.map((id) => { const p = e.presence?.[id], a = e.surApp?.[id], sc = e.scores?.[id];
+      return `- ${e.profils[id]?.nom || "?"} (${id}) : ${p ? (p.jeu ? `en jeu (${p.jeu})` : p.statut ? "en ligne" : "hors ligne") : "statut inconnu"}${a ? ` · sur l'app ${a.version || ""}` : ""} · ${sc?.erreur ? `erreur : ${sc.erreur}` : sc ? `${sc.points} pts (calculé ${ilYa(sc.date)})` : "score pas calculé"}`; }),
+    "",
+    "Journal de l'app :", finDe(JOURNAL_APP, 40), "",
+    "Journal des amis :", finDe(path.join(DONNEES, "journal-amis.txt"), 40),
+  ];
+  return lignes.join("\n").replaceAll(cfg.apiKey || "\u0000", "[clé masquée]");
+}
+ipcMain.on("copier", (_, texte) => clipboard.writeText(String(texte).slice(0, 2000)));
+ipcMain.handle("diagnostic", () => { try { const t = diagnostic(); clipboard.writeText(t); return t; } catch (e) { noter(`Rapport impossible : ${e.message}`); return false; } });
 
 // Les fenêtres de l'app ont accès à Node : elles ne doivent jamais charger une page du web.
 // Un lien qui voudrait s'ouvrir dedans part dans le navigateur (https seulement), toute autre navigation est bloquée.
@@ -1167,7 +1231,7 @@ app.whenReady().then(async () => {
   win.setIgnoreMouseEvents(true); // les clics passent au jeu
   placerOverlay();
   win.loadFile(path.join(__dirname, "overlay.html"));
-  win.webContents.on("did-finish-load", () => { seulToast = false; majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
+  win.webContents.on("did-finish-load", () => { seulToast = false; win.webContents.send("reglages", reglagesPublics()); majVisibilite(); }); // overlay rechargé : il repart sans « notification seule »
 
   for (const action of Object.keys(ACTIONS_TOUCHES)) lierTouche(action, touches[action]);
 
@@ -1188,7 +1252,8 @@ app.whenReady().then(async () => {
   const envoyerAmis = (canal, donnee) => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     envoyer(canal, donnee);
-    if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now() + 9000); majVisibilite(); }
+    // chaque alerte ajoute son temps d'affichage : plusieurs d'un coup passent toutes, l'une après l'autre
+    if (canal === "ami-rare" || canal === "depasse") { flashJusqua = Math.max(flashJusqua, Date.now()) + 9000 * ({ court: 0.6, long: 1.6 }[R.dureeNotifs] || 1); majVisibilite(); }
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();

@@ -82,7 +82,8 @@ const ipcRenderer = window.require ? require("electron").ipcRenderer : (() => {
   new EventSource("/flux").onmessage = (m) => { const { canal, donnee } = JSON.parse(m.data); ecouteurs[canal]?.(null, donnee); };
   return { on: (canal, f) => (ecouteurs[canal] = f), send() {} };
 })();
-let jeu = null, revele = false, seuil = 5;
+document.addEventListener("error", (e) => { const i = e.target; if (i.tagName === "IMG" && !i.hasAttribute("onerror")) i.style.visibility = "hidden"; }, true); // image Steam absente : pas d'icône cassée
+let jeu = null, revele = false, seuil = 5, reglages = {}; // réglages connus même hors jeu (son, durée des notifications)
 
 // Le cadre de l'icône annonce le trophée à gagner (bronze à diamant).
 function icoSucces(s, url, brille) {
@@ -184,20 +185,21 @@ function suivant() {
   t.className = "toast";
   t.style.setProperty("--p", c.couleur);
   t.innerHTML = c.html;
-  if (jeu?.reglages.son !== false) jouerSon(c.son);
+  if (reglages.son !== false) jouerSon(c.son);
   void t.offsetWidth; // relance l'animation
   t.className = "toast joue";
   if (c.total) setTimeout(() => { const b = t.querySelector(".prog .jauge > i"); if (b) b.style.width = (c.faits / c.total) * 100 + "%"; }, 500);
   setTimeout(() => {
     t.className = "toast sort";
     setTimeout(() => { t.className = "toast"; suivant(); }, 300);
-  }, c.duree * ({ court: 0.6, long: 1.6 }[jeu?.reglages?.dureeNotifs] || 1));
+  }, c.duree * ({ court: 0.6, long: 1.6 }[reglages.dureeNotifs] || 1));
 }
 const notifier = (n) => { file.push(n); if (!enCours) suivant(); };
 
 ipcRenderer.on("jeu", (_, j) => {
   jeu = j;
   if (j) {
+    reglages = j.reglages;
     seuil = j.reglages.seuil;
     document.documentElement.style.setProperty("--opa", j.reglages.opacite);
     document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
@@ -206,6 +208,7 @@ ipcRenderer.on("jeu", (_, j) => {
   }
   rendu();
 });
+ipcRenderer.on("reglages", (_, r) => { reglages = r; });
 ipcRenderer.on("seul-toast", (_, v) => document.body.classList.toggle("seul-toast", v));
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });

@@ -3,6 +3,7 @@
 // Données gardées dans donnees/amis.json (et donnees/amis/<steamid>.json pour la bibliothèque analysée de chacun).
 const fs = require("fs");
 const path = require("path");
+const ecrireSur = require("./ecrire");
 const { scanner } = require("./classement");
 const { pointsDe, palierDe, totaux } = require("./trophees");
 
@@ -15,7 +16,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   let d = { membres: [], profils: {}, scores: {}, fil: [], vus: {}, triche: {} }; // triche : jeux d'amis que tu as signalés
   try { d = { ...d, ...JSON.parse(fs.readFileSync(FICHIER, "utf8")) }; } catch {}
   delete d.duels; // fonction retirée
-  const sauver = () => fs.writeFileSync(FICHIER, JSON.stringify(d));
+  const sauver = () => ecrireSur(FICHIER, JSON.stringify(d));
   const get = async (url) => {
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // Steam qui ne répond pas ne doit pas bloquer la surveillance
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Profil ou liste d'amis privé" : `Steam a répondu ${r.status}`);

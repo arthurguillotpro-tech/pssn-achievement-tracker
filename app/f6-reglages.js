@@ -67,6 +67,7 @@ function pageReglages() {
       ligne("Quand les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.",
         choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
       ligne("Durée", "Combien de temps une notification reste à l'écran.", choix("dureeNotifs", [["court", "Courte"], ["normal", "Normale"], ["long", "Longue"]])),
+      ligne("Essayer", "Affiche tout de suite un exemple de ton succès puis d'une alerte d'ami, avec le son, pour vérifier que tout marche sur ton écran.", `<button class="bouton second petit" data-tester-notif>${icone("cloche", 13)} Tester les notifications</button>`),
       ligne("Son", "Un petit carillon quand un succès tombe, plus long pour un succès rare ou un 100 %.", bascule("son")),
       `<h3 class="sous-titre">Alertes de tes amis Passione</h3>`,
       ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
@@ -95,6 +96,7 @@ function pageReglages() {
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
     { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [
       r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
+      ligne("Un souci ?", "Copie un rapport (version, réglages, état du suivi et de tes amis, dernières lignes du journal) à coller sur Discord pour qu'on trouve ce qui cloche. Ta clé API n'y est jamais.", `<button class="bouton second petit" data-diagnostic>${icone("copier", 13)} Copier le rapport</button>`),
       ligne("Gemmes des paliers", "Une gemme par palier : bronze, argent, or, saphir, diamant.", ["bronze", "argent", "or", "saphir", "diamant"].map((p) => gemme(p)).join("")),
       ligne("Badges de rang", "Pixel art « Rank Badges », un badge par rang, de Recrue à Légende.", [0, 1, 2, 3, 4, 5, 6].map((n) => badgeRang(n, 28)).join("")),
       ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : MyMemory.", "")] },

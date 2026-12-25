@@ -1,6 +1,9 @@
 // Clics, clavier et messages du moteur ; démarrage de la fenêtre.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- évènements ----------
+// Image de Steam qui ne charge pas (hors ligne, jeu retiré…) : on la cache au lieu d'afficher l'icône d'image cassée.
+// Les images qui ont leur propre secours (onerror) s'en occupent seules.
+document.addEventListener("error", (e) => { const i = e.target; if (i.tagName === "IMG" && !i.hasAttribute("onerror")) i.style.visibility = "hidden"; }, true);
 document.addEventListener("click", async (e) => {
   const t = (sel) => e.target.closest(sel);
   let el;
@@ -24,7 +27,7 @@ document.addEventListener("click", async (e) => {
   if (t("[data-effacer]")) { etat.recherche = ""; return rendre(); }
   if (t("[data-copier]")) {
     const s = jeuAffiche()?.succes.find((x) => x.id === etat.choix);
-    if (s) { clipboard?.writeText(s.nom); bulle(`« ${s.nom} » copié`, "copier"); }
+    if (s) { ipcRenderer.send("copier", s.nom); bulle(`« ${s.nom} » copié`, "copier"); }
     return;
   }
   if ((el = t("[data-profil]")) && el.dataset.profil) return ouvrirProfil(el.dataset.profil);
@@ -59,6 +62,8 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
+  if (t("[data-tester-notif]")) { ipcRenderer.send("tester-notif"); return bulle("Regarde le coin de ton écran", "cloche", 2500); }
+  if (t("[data-diagnostic]")) { const ok = await ipcRenderer.invoke("diagnostic"); return bulle(ok ? "Rapport copié : colle-le sur Discord" : "Impossible de préparer le rapport", ok ? "copier" : "alerte", 3000); }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
   if ((el = t("[data-lien]"))) return ouvrirSoluce(el.dataset.lien);
   if ((el = t("[data-jeu]"))) { etat.choixJeu = Number(el.dataset.jeu); return rendre(); }

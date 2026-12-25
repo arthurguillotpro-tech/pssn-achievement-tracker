@@ -517,6 +517,7 @@ button.ligne-profil:hover, .evenement.cliquable:hover { background: rgba(255, 25
 .succes-evenement { font-weight: 600; overflow-wrap: anywhere; }
 .texte-evenement small { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--texte-doux); font-size: 12px; }
 .texte-evenement small .gemme img { width: 16px; height: 16px; }
+.texte-evenement small .jeu-evt { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* le jeu reste sur la ligne du palier, coupé avec « … » */
 .evenement .icone-succes .gemme img { width: 32px; height: 32px; }
 
 /* fenêtre étroite : podium plus compact, ta place passe sous le podium */

@@ -85,7 +85,7 @@ function pageAmis() {
       ${e.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(e.icone)}" loading="lazy"></span>` : `<span class="icone-succes">${gemme(palier)}</span>`}
       <span class="texte-evenement"><span class="ligne1"><b class="lien-profil" data-profil="${e.steamid}" title="Voir le profil de ${esc(e.nom)}">${esc(e.nom)}</b><time>${new Date(e.quand * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></span>
         <b class="succes-evenement">${esc(e.succes || `Un trophée ${p.article}`)}</b>
-        <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span> · ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</small></span></div>`; }).join("");
+        <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small></span></div>`; }).join("");
 
   const nApp = membres.filter((id) => app[id]).length;
   const sousTitre = `${nb(membres.length, "membre suivi", "membres suivis")}${nApp ? ` · ${nApp} sur l'app` : ""}${enJeu.length ? ` · ${nb(enJeu.length, "joue", "jouent")} en ce moment` : ""}. Clique sur quelqu'un pour voir son profil.`;

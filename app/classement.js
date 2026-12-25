@@ -2,6 +2,7 @@
 // Lancer seul : node app/classement.js (depuis le dossier de l'app). Test : node app/classement.js --test
 const fs = require("fs");
 const path = require("path");
+const ecrireSur = require("./ecrire");
 const { resumeJeu } = require("./trophees");
 const BIBLIO = path.join(__dirname, "..", "donnees", "bibliotheque.json");
 
@@ -28,6 +29,7 @@ async function get(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // sinon une requête bloquée fige l'analyse (et son verrou)
   if (r.status === 403 || r.status === 401) throw new Error("CLE");
   if (r.status === 429) throw new Error("Steam limite les requêtes (429). Réessaie dans quelques minutes.");
+  if (r.status >= 500) throw new Error(`Steam a répondu ${r.status}`); // panne passagère : on réessaiera, sans rien conclure sur le jeu
   if (!r.ok) return null; // jeu sans succès, stats privées, etc.
   return r.json();
 }
@@ -75,8 +77,13 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
     if (!complet && Date.now() - fs.statSync(fichier).mtimeMs < SEPT_JOURS)
       avant = new Map(JSON.parse(fs.readFileSync(fichier, "utf8")).filter((r) => r.minutes != null).map((r) => [r.appid, r]));
   } catch {} // pas encore d'analyse : tout est analysé
+  // jeux sans succès (logiciels, démos…) : notés à part avec leur temps de jeu, pour ne pas les redemander à Steam à chaque fois
+  const fichierVides = fichier.replace(/\.json$/, "") + "-sans-succes.json";
+  let vides = {};
+  try { if (avant.size) vides = JSON.parse(fs.readFileSync(fichierVides, "utf8")); } catch {}
   const inchanges = tous.filter((g) => avant.get(g.appid)?.minutes === g.playtime_forever).map((g) => avant.get(g.appid));
-  const jeux = tous.filter((g) => avant.get(g.appid)?.minutes !== g.playtime_forever);
+  const jeux = tous.filter((g) => avant.get(g.appid)?.minutes !== g.playtime_forever && vides[g.appid] !== g.playtime_forever);
+  const videsApres = Object.fromEntries(tous.filter((g) => vides[g.appid] === g.playtime_forever).map((g) => [g.appid, g.playtime_forever]));
   if (!tous.length) throw new Error(steamId === cfg.steamId
     ? "Aucun jeu trouvé. Vérifie que « Détails des jeux » est en Public dans la confidentialité de ton profil Steam."
     : "Profil privé : ses détails de jeux ne sont pas publics.");
@@ -87,15 +94,16 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
   await Promise.all(
     Array.from({ length: paralleles }, async () => {
       while (i < jeux.length) {
-        const r = await jeu(cfg, jeux[i++], steamId, exceptions);
-        if (r) resultats.push(r);
+        const g = jeux[i++], r = await jeu(cfg, g, steamId, exceptions);
+        if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
         progres(++faits, jeux.length);
       }
     })
   );
   if (!jeux.length) progres(0, 0);
   fs.mkdirSync(path.dirname(fichier), { recursive: true });
-  fs.writeFileSync(fichier, JSON.stringify(resultats));
+  ecrireSur(fichier, JSON.stringify(resultats));
+  try { ecrireSur(fichierVides, JSON.stringify(videsApres)); } catch {}
   return resultats;
 }
 
