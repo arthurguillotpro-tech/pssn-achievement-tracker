@@ -104,6 +104,11 @@ function pageReglages() {
     { id: "compte", nom: "Compte et données", ic: "dossier", intro: "Ton compte Steam et l'endroit où l'app range ses données.", lignes: [
       ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
       ligne("Clé API Steam", "Stockée sur ton PC uniquement (config.json). Ne partage jamais ce fichier.", r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`),
+      `<div class="reglage colonne"><div class="lib"><b>Changer de clé</b><small>Crée ou retrouve ta clé sur la page de Steam (nom de domaine : localhost), puis colle-la ici. Elle est vérifiée avant d'être enregistrée.</small></div>
+        <div class="ligne-saisie"><input id="nouvelle-cle" type="password" placeholder="32 caractères, chiffres et lettres" spellcheck="false" autocomplete="off" aria-label="Nouvelle clé API" value="${esc(etat.saisieCle || "")}">
+          <button class="bouton petit" data-cle-changer ${etat.cleEnCours ? "disabled" : ""}>${etat.cleEnCours ? "Vérification…" : "Vérifier et enregistrer"}</button>
+          <button class="bouton second petit" data-ouvrir="https://steamcommunity.com/dev/apikey">${icone("lien", 13)} Page des clés</button></div>
+        ${etat.erreurCle ? `<small class="ko">${esc(etat.erreurCle)}</small>` : ""}</div>`,
       ligne("Mes données", "Scores, amis, épingles, traductions… tout est rangé dans ce dossier.", `<button class="bouton second petit" data-dossier-donnees>${icone("dossier", 13)} Ouvrir le dossier</button>`),
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
     { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [

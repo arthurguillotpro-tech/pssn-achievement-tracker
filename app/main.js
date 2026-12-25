@@ -46,7 +46,7 @@ JOURNAL_APP = path.join(DONNEES, "journal.txt");
 noter(`Lancement de la version ${app.getVersion()}${EMBALLEE ? "" : " (mode dossier)"}`);
 if (!EMBALLEE) rangerAncienDossier();
 const CONFIG = path.join(BASE, "config.json");
-const cfg = (() => { try { return JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch { return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
+const cfg = (() => { try { const c = JSON.parse(fs.readFileSync(CONFIG, "utf8").replace(/^\uFEFF/, "")); if (c.apiKey) c.apiKey = String(c.apiKey).trim(); return c; } catch { return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
 const API = process.env.PSSN_API || "https://api.steampowered.com"; // remplaçable par une fausse API Steam pour les tests
 const compte = () => (/^\d{17}$/.test(cfg.steamId || "") ? String(BigInt(cfg.steamId) - 76561197960265728n) : "0"); // id de compte des fichiers Steam
 const pret = () => /^\d{17}$/.test(cfg.steamId || ""); // compte Steam connu : le suivi peut démarrer
@@ -991,9 +991,10 @@ function analyserBiblio({ paralleles = 4, suivi = false } = {}) {
         avis = { texte: `Steam n'a pas répondu pour ${n === 1 ? r.reportes[0] : `${n} jeux`}. ${n === 1 ? "Il sera réessayé" : "Ils seront réessayés"} à la prochaine mise à jour, le reste est à jour.` };
       }
     } catch (e) {
-      const cause = e.message === "CLE" ? "ta clé API Steam est refusée (Réglages, Compte et données)" : /timeout|aborted|fetch failed/i.test(e.message) ? "Steam est injoignable, vérifie ta connexion" : e.message;
-      noter(`Analyse de la bibliothèque impossible : ${e.message === "CLE" ? "clé API refusée" : e.message}`);
-      avis = { erreur: true, texte: `Analyse impossible : ${cause.replace(/\.$/, "")}. Tes données d'avant sont gardées.` };
+      const cause = e.message === "CLE" ? "ta clé API Steam est refusée. Tu peux la changer dans Réglages, Compte et données"
+        : e.message === "PRIVE" ? "ta clé est bonne, mais Steam garde tes succès privés. Dans Steam : ton profil, Modifier le profil, Confidentialité, puis passe « Détails des jeux » en Public" : /timeout|aborted|fetch failed/i.test(e.message) ? "Steam est injoignable, vérifie ta connexion" : e.message;
+      noter(`Analyse de la bibliothèque impossible : ${e.message === "CLE" ? "clé API refusée" : e.message === "PRIVE" ? "succès privés sur Steam" : e.message}`);
+      avis = { erreur: true, lien: { CLE: "cle", PRIVE: "prive" }[e.message], texte: `Analyse impossible : ${cause.replace(/\.$/, "")}.${biblio ? " Tes données d'avant sont gardées." : ""}` };
     } finally {
       biblioEnCours = null; suiviBiblio = false;
     }
@@ -1155,7 +1156,8 @@ async function steamDetecte() {
 }
 ipcMain.handle("accueil-detecter", async () => ({ steamId: await steamDetecte(), dossier: BASE }));
 // Vérifie la clé avec le compte : renvoie le pseudo et l'avatar, ou une erreur claire.
-ipcMain.handle("accueil-verifier", async (_, { steamId, apiKey }) => {
+ipcMain.handle("accueil-verifier", (_, { steamId, apiKey }) => verifierCle(steamId, apiKey));
+async function verifierCle(steamId, apiKey) {
   if (!/^\d{17}$/.test(steamId || "")) return { erreur: "L'identifiant Steam doit faire 17 chiffres (il commence par 7656)." };
   if (!/^[0-9A-F]{32}$/i.test((apiKey || "").trim())) return { erreur: "Une clé API Steam fait 32 caractères (chiffres et lettres de A à F). Copie-la en entier." };
   try {
@@ -1166,7 +1168,7 @@ ipcMain.handle("accueil-verifier", async (_, { steamId, apiKey }) => {
     if (!p) return { erreur: "Aucun compte Steam ne correspond à cet identifiant." };
     return { ok: true, nom: p.personaname, avatar: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
   } catch { return { erreur: "Impossible de joindre Steam. Vérifie ta connexion internet." }; }
-});
+}
 ipcMain.handle("accueil-terminer", async (_, { steamId, apiKey, auDemarrage }) => {
   Object.assign(cfg, { steamId, apiKey: (apiKey || "").trim() });
   ecrireConfig({ steamId: cfg.steamId, apiKey: cfg.apiKey });
@@ -1175,6 +1177,17 @@ ipcMain.handle("accueil-terminer", async (_, { steamId, apiKey, auDemarrage }) =
   envoyer("reglages", reglagesPublics());
   tick();
   return true;
+});
+// Réglages > Compte et données : nouvelle clé, vérifiée auprès de Steam avant de remplacer l'ancienne. Prise en compte tout de suite.
+ipcMain.handle("cle-changer", async (_, apiKey) => {
+  const r = await verifierCle(cfg.steamId, apiKey);
+  if (!r.ok) return r;
+  cfg.apiKey = apiKey.trim();
+  ecrireConfig({ apiKey: cfg.apiKey });
+  noter("Clé API changée et vérifiée");
+  envoyer("reglages", reglagesPublics());
+  analyserBiblio({ suivi: true }).then((ok) => ok && amis?.publier());
+  return r;
 });
 // Reprendre les données d'une installation en mode dossier (config.json + donnees/), par exemple ta version actuelle.
 ipcMain.handle("accueil-importer", async () => {

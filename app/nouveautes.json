@@ -1,4 +1,9 @@
 {
+  "1.1.2": [
+    "Correction : l'app disait « clé API refusée » alors que la clé était bonne et que Steam gardait les succès privés. Elle dit maintenant la vraie cause, avec un bouton pour ouvrir la page Confidentialité de Steam.",
+    "Nouveau dans Réglages, Compte et données : change ta clé API dans l'app. Elle est vérifiée avant d'être enregistrée, sans toucher à config.json ni redémarrer.",
+    "Un jeu marqué privé sur Steam n'empêche plus l'analyse des autres."
+  ],
   "1.1.1": [
     "Correction : l'analyse de la bibliothèque ne reste plus bloquée (par exemple à 32/33). Si Steam ne répond pas pour un jeu, il est réessayé puis mis de côté, et tous les autres sont analysés.",
     "Un message sous « Bibliothèque » dit quel jeu n'a pas répondu, ou pourquoi l'analyse n'a pas pu se faire.",

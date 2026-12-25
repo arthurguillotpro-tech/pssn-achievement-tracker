@@ -38,7 +38,7 @@ const definitive = (e) => e.message === "CLE" || e.limite || /^Profil privé/.te
 async function insister(f, pauses) {
   for (let n = 0; ; n++) {
     try { return await f(); } catch (e) {
-      if (definitive(e) || n >= pauses.length) throw e;
+      if (definitive(e) || e.prive || n >= pauses.length) throw e;
       await new Promise((ok) => setTimeout(ok, pauses[n]));
     }
   }
@@ -59,9 +59,10 @@ async function pourcentsDe(appid) {
 async function jeu(cfg, g, steamId, exceptions) {
   let a;
   try { a = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamId}&appid=${g.appid}&l=french`); }
-  catch (e) { // chez un ami, Steam répond « refusé » quand ses succès sont privés : ce n'est pas ta clé qui pose problème
-    if (e.message === "CLE" && steamId !== cfg.steamId) throw new Error("Profil privé : ses succès ne sont pas publics.");
-    throw e;
+  catch (e) { // la liste des jeux vient d'être donnée avec cette clé : un refus ici vient de la confidentialité, jamais de la clé
+    if (e.message !== "CLE") throw e;
+    if (steamId !== cfg.steamId) throw new Error("Profil privé : ses succès ne sont pas publics.");
+    throw Object.assign(new Error("PRIVE"), { prive: true }); // toi : tout ton profil, ou juste ce jeu marqué privé
   }
   const succes = a?.playerstats?.achievements;
   if (!succes?.length) return null;
@@ -106,6 +107,7 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
   // les jeux inchangés gardent leur résultat ; le compteur de progression ne compte que ce qui est vraiment analysé
   const resultats = [...inchanges], reportes = [];
   let i = 0, faits = 0, deSuite = 0, arret = null;
+  let dernier = null;
   const reporter = (g) => { reportes.push(g.name); if (anciens.has(g.appid)) resultats.push({ ...anciens.get(g.appid), aRefaire: true }); };
   await Promise.all(
     Array.from({ length: paralleles }, async () => {
@@ -116,7 +118,7 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
           if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
           deSuite = 0;
         } catch (e) {
-          reporter(g);
+          reporter(g); dernier = e;
           if (definitive(e) || ++deSuite >= PANNE) arret ||= e;
         }
         if (!arret) progres(++faits, jeux.length); // plus aucun compteur envoyé une fois l'analyse arrêtée
@@ -125,7 +127,7 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
   );
   if (arret && !arret.limite && definitive(arret)) throw arret; // clé refusée ou profil privé : rien à garder
   while (i < jeux.length) reporter(jeux[i++]); // analyse interrompue : ce qui est déjà lu est gardé, le reste attend la prochaine fois
-  if (arret && reportes.length === jeux.length) throw arret; // rien n'a pu être lu
+  if (jeux.length && reportes.length === jeux.length && (arret || !anciens.size)) throw arret || dernier; // rien n'a pu être lu
   resultats.reportes = reportes;
   if (!jeux.length) progres(0, 0);
   fs.mkdirSync(path.dirname(fichier), { recursive: true });

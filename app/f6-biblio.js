@@ -7,7 +7,8 @@ function pageBiblio() {
   const analyse = etat.analyse
     ? `<button class="bouton second" disabled>${icone("actualiser", 14)} Analyse ${etat.analyse.n} / ${etat.analyse.total}</button>`
     : `<button class="bouton second" data-analyser>${icone("actualiser", 14)} Mettre à jour</button>`;
-  const a = etat.avisBiblio, avis = a && !etat.analyse ? `<p class="avis-biblio ${a.erreur ? "ko" : ""}">${icone(a.erreur ? "alerte" : "info", 14)} ${esc(a.texte)}</p>` : "";
+  const a = etat.avisBiblio, avis = a && !etat.analyse ? `<p class="avis-biblio ${a.erreur ? "ko" : ""}">${icone(a.erreur ? "alerte" : "info", 14)} <span>${esc(a.texte)}</span>
+    ${a.lien === "cle" ? `<button class="bouton second petit" data-ouvrir-reglage="compte">Changer ma clé</button>` : a.lien === "prive" ? `<button class="bouton second petit" data-ouvrir="https://steamcommunity.com/my/edit/settings">Ouvrir la confidentialité Steam</button>` : ""}</p>` : "";
   if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Lance une première analyse pour classer tes jeux.</p>${avis}</div>${analyse}</div>`;
   const jeux = etat.biblio.jeux;
   const moi = etat.amis?.moi;

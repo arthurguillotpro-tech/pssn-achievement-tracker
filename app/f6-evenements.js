@@ -73,6 +73,14 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; etat.themesOuverts = false; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
+  if ((el = t("[data-ouvrir-reglage]"))) { etat.page = "reglages"; etat.sectionReglage = el.dataset.ouvrirReglage; etat.chercheReglage = ""; return rendre(); }
+  if (t("[data-cle-changer]")) {
+    etat.erreurCle = null; etat.cleEnCours = true; rendre();
+    const r = await ipcRenderer.invoke("cle-changer", etat.saisieCle || "").catch(() => ({ erreur: "La vérification n'a pas abouti. Réessaie." }));
+    etat.cleEnCours = false;
+    if (r.ok) { etat.saisieCle = ""; etat.avisBiblio = null; bulle(`Clé enregistrée pour ${r.nom}. Ta bibliothèque se met à jour`); } else etat.erreurCle = r.erreur;
+    return rendre();
+  }
   if (t("[data-discord-lier]")) {
     const r = await ipcRenderer.invoke("discord-lier", $("lien-discord")?.value || "");
     etat.erreurDiscord = r.erreur || null;
@@ -136,6 +144,7 @@ document.addEventListener("click", async (e) => {
 });
 let minuteurRecherche;
 document.addEventListener("input", (e) => {
+  if (e.target.id === "nouvelle-cle") { etat.saisieCle = e.target.value; return; } // gardée si la page se redessine pendant la saisie
   if (e.target.id === "cherche-reglage" || e.target.id === "cherche-ami") { // garde le curseur dans le champ pendant le nouveau rendu
     const id = e.target.id; etat[id === "cherche-ami" ? "chercheAmi" : "chercheReglage"] = e.target.value; const pos = e.target.selectionStart; rendre();
     const c = $(id); if (c) { c.focus(); c.setSelectionRange(pos, pos); } return;

@@ -87,10 +87,10 @@ const testSansSucces = (async () => {
 
     // un jeu que Steam refuse de donner (500) : le reste est analysé, le compteur va au bout, puis plus rien n'est envoyé
     const f2 = path.join(dossier, "b2.json"), jeux = Array.from({ length: 33 }, (_, k) => ({ appid: 100 + k, name: `Jeu ${100 + k}`, playtime_forever: 60 }));
-    let panne = (id) => id === 105, essais = 0;
+    let panne = (id) => id === 105, essais = 0, refus = false;
     global.fetch = async (url) => {
       const u = String(url), rep = (status, corps) => ({ status, ok: status < 400, json: async () => corps });
-      if (u.includes("GetOwnedGames")) return rep(200, { response: { games: jeux } });
+      if (u.includes("GetOwnedGames")) return refus ? rep(401, {}) : rep(200, { response: { games: jeux } });
       if (u.includes("GetPlayerAchievements")) { const id = Number(u.match(/appid=(\d+)/)[1]); if (panne(id)) { essais++; return rep(panne.code || 500, {}); } return rep(200, { playerstats: { achievements: [{ apiname: "A", achieved: 1, unlocktime: 10 }] } }); }
       return rep(200, { achievementpercentages: { achievements: [{ name: "A", percent: 50 }] } });
     };
@@ -106,7 +106,10 @@ const testSansSucces = (async () => {
     // Steam entièrement en panne, ou clé refusée : une erreur claire et le fichier d'avant intact
     const intact = fs.readFileSync(f2, "utf8");
     panne = () => true; await assert.rejects(lancer({ complet: true }), /500/);
-    panne = Object.assign(() => true, { code: 403 }); await assert.rejects(lancer({ complet: true }), /CLE/);
+    panne = Object.assign(() => true, { code: 403 }); await assert.rejects(lancer({ complet: true }), /PRIVE/); // liste donnée, succès refusés : profil privé, pas la clé
+    refus = true; await assert.rejects(lancer({ complet: true }), /CLE/); refus = false;
+    panne = Object.assign((id) => id === 105, { code: 403 }); ({ r } = await lancer({ complet: true, fichier: path.join(dossier, "b3.json") })); // un seul jeu marqué privé
+    assert.deepStrictEqual([r.length, r.reportes], [32, ["Jeu 105"]]);
     assert.strictEqual(fs.readFileSync(f2, "utf8"), intact);
     ok++; console.log("✅ analyse : un jeu en panne chez Steam ne bloque pas les autres");
   } finally { global.fetch = vraiFetch; fs.rmSync(dossier, { recursive: true, force: true }); }
