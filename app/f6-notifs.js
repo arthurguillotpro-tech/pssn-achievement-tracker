@@ -60,7 +60,7 @@ function poserApercu() {
   apercuDe.className = `${classesNotif(d)} nt-repos`; varsNotif(apercuDe, d); apercuDe.innerHTML = htmlNotif(d); placerApercu();
 }
 function placerApercu() {
-  const r = etat.reglages, scene = apercuDe.parentElement, libre = r.notifPosition === "libre", M = 16; placerNotif(scene, bordNotif(r));
+  const r = etat.reglages, scene = apercuDe.parentElement, libre = r.notifPosition === "libre", M = 24; placerNotif(scene, bordNotif(r));
   const t = dansOverlay(r) ? 1 : (r.notifTaille ?? 100) / 100; apercuDe.style.zoom = 1; apercuDe.style.zoom = Math.min(t, (scene.clientHeight - 2 * M) / Math.max(1, apercuDe.offsetHeight)); // la taille choisie, tant qu'elle tient dans l'aperçu
   apercuDe.style.position = libre ? "absolute" : ""; const { x, y } = propreXY(r.notifXY);
   apercuDe.style.left = libre ? (M + (scene.clientWidth - 2 * M - apercuDe.getBoundingClientRect().width) * x / 100) / apercuDe.style.zoom + "px" : ""; apercuDe.style.top = libre ? (M + (scene.clientHeight - 2 * M - apercuDe.getBoundingClientRect().height) * y / 100) / apercuDe.style.zoom + "px" : "";
@@ -89,7 +89,7 @@ function appliquerStyle(cle) {
 // Glisser la notification dans le petit écran : elle ira au même endroit sur le vrai.
 document.addEventListener("pointerdown", (e) => {
   const el = e.target.closest?.("#apercu-notif"); if (!el || e.button) return;
-  const scene = el.parentElement, a = el.getBoundingClientRect(), s = scene.getBoundingClientRect(), dx = e.clientX - a.left, dy = e.clientY - a.top, g = 16; let xy = null;
+  const scene = el.parentElement, a = el.getBoundingClientRect(), s = scene.getBoundingClientRect(), dx = e.clientX - a.left, dy = e.clientY - a.top, g = 24; let xy = null;
   const suivre = (m) => {
     if (!xy && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 5) return;
     const borne = (v) => Math.round(Math.max(0, Math.min(100, v)));

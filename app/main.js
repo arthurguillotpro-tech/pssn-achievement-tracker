@@ -99,7 +99,8 @@ rapports = require("./rapports")({ dsn: process.env.PSSN_SENTRY || undefined, ac
   infos: () => ({ version: app.getVersion(), id: numeroRapport(), installee: EMBALLEE, electron: process.versions.electron, windows: os.release() }) });
 const discord = require("./discord")({ url: () => cfg.discord, noter: (l) => noter(l), aMonNom: () => R.discordNom });
 const moiPourDiscord = () => ({ nom: amis?.etat().profils[cfg.steamId]?.nom, avatar: amis?.etat().profils[cfg.steamId]?.avatarGrand || amis?.etat().profils[cfg.steamId]?.avatar });
-const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640;
+const LARGEUR_OVERLAY = 360, HAUTEUR_OVERLAY = 640, MARGE_LUEUR = 24; // MARGE_LUEUR : la même dans overlay.html et notifs.html
+let zoneOverlay = null; // place de l'overlay à l'écran, sans la marge de lueur
 const SECOURS_API_MS = 60000; // l'API Web ne sert plus que de filet de sécurité
 const DUREE_CACHE_MS = 30 * 60000;
 // Lancement avec Windows : electron.exe + dossier de l'app ; --demarrage = rester discret dans la zone de notification.
@@ -443,7 +444,7 @@ function ouvrirNotifs() {
 }
 function placerNotifs() {
   if (!winNotifs || winNotifs.isDestroyed()) return;
-  const z = ecranOverlay().workArea, t = (R.notifTaille / 100) * facteurEcran(), l = Math.round(440 * t), h = Math.round(230 * t), p = R.notifPosition;
+  const z = ecranOverlay().workArea, t = (R.notifTaille / 100) * facteurEcran(), l = Math.round(448 * t), h = Math.round(246 * t), p = R.notifPosition;
   winNotifs.webContents.send("echelle", t);
   winNotifs.setBounds({ width: l, height: h, x: p === "libre" ? z.x + Math.round((z.width - l) * R.notifXY.x / 100) : p.endsWith("gauche") ? z.x : p.endsWith("droite") ? z.x + z.width - l : z.x + Math.round((z.width - l) / 2), y: p === "libre" ? z.y + Math.round((z.height - h) * R.notifXY.y / 100) : p.startsWith("haut") ? z.y : z.y + z.height - h });
 }
@@ -663,11 +664,14 @@ function placerOverlay() {
   const [v, h] = R.position.split("-");
   // la fenêtre grandit avec la taille choisie : le contenu zoomé garde la même place (elle laisse passer les clics)
   const f = ({ compact: 0.85, normal: 1, grand: 1.18 }[R.taille] || 1) * facteurEcran(), l = Math.round(LARGEUR_OVERLAY * f), H = Math.min(Math.round(HAUTEUR_OVERLAY * f), z.height - 20);
-  win.setBounds({
+  zoneOverlay = {
     x: h === "gauche" ? z.x + 10 : z.x + z.width - l - 10,
     y: v === "haut" ? z.y + 10 : z.y + z.height - H - 10,
     width: l, height: H,
-  });
+  };
+  // la fenêtre déborde de cette zone (jusqu'au bord de l'écran, et de 24 px de l'autre côté) : la lueur des notifications n'est jamais coupée net
+  const o = zoneOverlay, m = Math.round(MARGE_LUEUR * f), g = h === "gauche" ? 10 : m, d = h === "gauche" ? m : 10, ha = v === "haut" ? 10 : m, b = v === "haut" ? m : 10;
+  win.setBounds({ x: o.x - g, y: o.y - ha, width: o.width + g + d, height: o.height + ha + b });
   win.webContents.send("echelle", f);
 }
 
@@ -972,7 +976,7 @@ async function tick() {
       derniereErreur = null;
       envoyerJeu();
       majVisibilite();
-      if (jeu && R.notifDebut && !masqueFini) setTimeout(() => jeu?.id === id && notifierEcran("debut", { appid: id, nom: jeu.nom, total: jeu.succes.length, faits: jeu.succes.filter((s) => s.fait).length }), 4000); // le jeu a eu le temps de s'afficher
+      if (jeu && R.notifDebut && !masqueFini) setTimeout(() => jeu?.id === id && notifierEcran("debut", { appid: id, nom: jeu.nom, image: jeu.images?.capsule || jeu.images?.header, total: jeu.succes.length, faits: jeu.succes.filter((s) => s.fait).length }), 4000); // le jeu a eu le temps de s'afficher
       menuTray();
       modeFenetre();
     } else if (jeu && Date.now() - dernierRefresh > SECOURS_API_MS) {
@@ -1030,7 +1034,7 @@ function memoriserFenetre() {
 // Elle rétrécit si besoin, jamais sous sa taille minimale. Une position choisie à la main qui ne gêne pas est gardée.
 function eviterOverlay() {
   if (!details || !enJeu() || details.isMaximized() || !win || !win.isVisible()) return;
-  const o = win.getBounds(), f = details.getBounds(), z = screen.getDisplayMatching(o).workArea, m = 16;
+  const o = zoneOverlay, f = details.getBounds(), z = screen.getDisplayMatching(o).workArea, m = 16;
   const chevauche = f.x < o.x + o.width && f.x + f.width > o.x && f.y < o.y + o.height && f.y + f.height > o.y;
   if (!chevauche) return;
   const aDroite = o.x + o.width / 2 > z.x + z.width / 2;

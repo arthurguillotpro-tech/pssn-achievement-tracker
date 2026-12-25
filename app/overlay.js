@@ -97,7 +97,7 @@ ipcRenderer.on("jeu", (_, j) => {
     document.body.classList.toggle("peu-anim", j.reglages.animations === "reduit");
     seuil = j.reglages.seuil;
     document.documentElement.style.setProperty("--opa", j.reglages.opacite);
-    document.body.classList.toggle("bas", j.reglages.position.startsWith("bas"));
+    document.body.classList.toggle("bas", j.reglages.position.startsWith("bas")); document.body.classList.toggle("gauche", j.reglages.position.endsWith("gauche"));
     document.body.style.setProperty("--bord-ecran", j.reglages.position.endsWith("gauche") ? -1 : 1);
     placerNotif(document.body, j.reglages.position);
     appliquerTheme(j.reglages.palette || "auto", j.couleurs); // Auto : couleurs du logo du jeu

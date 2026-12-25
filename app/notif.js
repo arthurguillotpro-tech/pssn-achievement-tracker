@@ -13,7 +13,7 @@ const POSITIONS_NOTIF = { overlay: "Avec l'overlay", "haut-gauche": "En haut à 
 const FONDS_NOTIF = { auto: "Automatique", theme: "Sombre", degrade: "Dégradé", jeu: "Image du jeu" };
 const LUEURS_NOTIF = { sans: "Aucune", douce: "Douce", forte: "Forte", vivante: "Vivante" };
 const BAS_NOTIF = { rarete: "Rareté", desc: "Description", alterne: "Les deux", jeu: "Nom du jeu" };
-const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 8, fond: "auto", couleur: "", arrondi: 16, opacite: 96, lueur: "douce", bas: "alterne", phrase: "", ...x });
+const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 8, fond: "auto", couleur: "", arrondi: 16, opacite: 100, lueur: "douce", bas: "alterne", phrase: "", ...x });
 const BASE_NOTIF = { ordinaire: modele(), rare: modele({ duree: 9 }), cent: modele({ style: "affiche", duree: 9, lueur: "vivante" }), amis: modele() };
 // Ambiances toutes prêtes : un clic habille les quatre types de moments.
 const ambiance = (commun, x = {}) => Object.fromEntries(Object.entries(BASE_NOTIF).map(([k, b]) => [k, { ...b, style: "carte", ...commun, ...x[k] }]));
@@ -32,7 +32,8 @@ function propreNotif(x, facteur = 1) {
   const un = (v, liste, base) => (typeof v === "string" && Object.hasOwn(liste, v) ? v : base);
   return Object.fromEntries(Object.entries(BASE_NOTIF).map(([cat, b]) => { const c = x?.[cat] || {}, d = Number(c.duree);
     return [cat, { style: un(c.style, STYLES_NOTIF, b.style), son: un(c.son, SONS_NOTIF, b.son), duree: Number.isFinite(d) && d > 0 ? Math.max(3, Math.min(20, Math.round(d))) : Math.round(b.duree * facteur),
-      fond: un(c.fond, FONDS_NOTIF, b.fond), couleur: /^#[0-9a-f]{6}$/i.test(c.couleur) ? c.couleur : "", arrondi: entreBornes(c.arrondi, 0, 30, b.arrondi), opacite: entreBornes(c.opacite, 40, 100, b.opacite),
+      fond: un(c.fond, FONDS_NOTIF, b.fond), couleur: /^#[0-9a-f]{6}$/i.test(c.couleur) ? c.couleur : "", arrondi: entreBornes(c.arrondi, 0, 30, b.arrondi), opacite: Number(c.opacite) === 96 ? 100 : entreBornes(c.opacite, 40, 100, b.opacite), // 96 : ancienne valeur de base, le texte du jeu se voyait au travers
+      
       lueur: un(c.lueur, LUEURS_NOTIF, b.lueur), bas: un(c.bas, BAS_NOTIF, b.bas), phrase: typeof c.phrase === "string" ? c.phrase.replace(/[\u0000-\u001f]/g, " ").slice(0, 40) : "" }]; }));
 }
 const propreXY = (p) => ({ x: entreBornes(p?.x, 0, 100, 50), y: entreBornes(p?.y, 0, 100, 8) });
@@ -69,7 +70,7 @@ function decrireNotif(canal, n, seuil = 5) {
   if (canal === "depasse") { const moi = n.sens === "moi"; return { ...d, couleur: moi ? "var(--bleu)" : "#ff8a5c", quoi: "Classement Passione", titre: moi ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`, image: n.avatar, rond: true, ic: "trophee", son: moi ? "rang" : "ami" }; }
   if (canal === "bingo") { const lignes = n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"; return { ...d, couleur: "var(--or)", quoi: "Bingo Passione", titre: n.moi ? (n.plein ? "Carton plein !" : `Tu as ${lignes}`) : `${n.nom} ${n.plein ? "a fait carton plein" : `a ${lignes}`}`, sous: n.moi ? "Ta carte est dans F6, Amis, Bingo" : "Et toi, où en est ta carte ?", image: n.avatar, rond: true, ic: "grille", son: n.plein ? "diamant" : "rang", fort: true }; }
   if (canal === "ensemble") return { ...d, couleur: "var(--bleu)", quoi: "Terminé à 100 %", titre: n.nom, sous: `${n.total} succès sur ${n.total}${n.chrono ? `, ${n.chrono}` : ""} · ${n.jeu}`, ic: "ruban", son: "rang", fort: true, eclats: true };
-  if (canal === "debut") return { ...d, couleur: "var(--bleu)", quoi: "Suivi en direct", titre: n.nom, sous: n.faits ? `${n.faits} succès sur ${n.total}, encore ${n.total - n.faits}` : `${n.total} succès à débloquer`, ic: "lecture", son: "aucun", faits: n.faits, total: n.total, pose: true };
+  if (canal === "debut") return { ...d, couleur: "var(--bleu)", quoi: "Suivi en direct", titre: n.nom, sous: n.faits ? `${n.faits} succès sur ${n.total}, encore ${n.total - n.faits}` : `${n.total} succès à débloquer`, ic: "lecture", image: n.image, rond: true, son: "aucun", faits: n.faits, total: n.total, pose: true };
   if (canal === "rang") return { ...d, couleur: "#ffcc33", quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", rang: n.niveau, son: "rang", fort: true };
   return null;
 }
@@ -92,16 +93,16 @@ function varsNotif(el, d, duree) {
 // Image large du jeu, derrière le style « Affiche » : la copie de Steam sur ce PC, sinon son site.
 const artNotif = (d) => (d.art && location.protocol === "file:" ? d.art : d.appid ? art(d.appid, "header.jpg") : "");
 function htmlNotif(d, attente = 0) {
-  const visuel = d.rang != null ? `<span class="nt-visuel nu">${badgeRang(d.rang, 64)}</span>` : d.image ? `<span class="nt-visuel ${d.rond ? "rond" : `icone-succes p-${d.cadre || "bronze"} ${d.fort ? "brille" : ""}`}"><img src="${esc(d.image)}" alt=""></span>` : `<span class="nt-visuel rond plein">${icone(d.ic || "cloche", 28)}</span>`;
+  const visuel = d.rang != null ? `<span class="nt-visuel nu">${badgeRang(d.rang, 64)}</span>` : d.image ? `<span class="nt-visuel ${d.rond ? "rond" : `icone-succes p-${d.cadre || "bronze"} ${d.fort ? "brille" : ""}`}"><img src="${esc(d.image)}" alt="" data-secours="retirer"></span>` : `<span class="nt-visuel rond plein">${icone(d.ic || "cloche", 28)}</span>`;
   const fond = d.fond === "jeu" && d.style !== "mini" ? artNotif(d) : "";
   // Médaillon : notre trophée arrive seul dans une pastille, qui s'ouvre en bandeau puis se referme (voir notif.css)
   if (d.style === "medaillon") return `<span class="nt-barre">${fond ? `<img class="nt-fond" src="${esc(fond)}" alt="" data-secours="retirer">` : ""}</span>
-    <span class="nt-medaille"><i class="nt-onde"></i><i class="nt-onde"></i><span>${d.rang != null ? badgeRang(d.rang, 58) : d.palier ? gemme(d.palier, "moyen", true) : icone(d.ic || "cloche", 32)}</span></span>
-    ${visuel}<span class="nt-texte ${d.puis ? "nt-a" : ""}"><em class="quoi"><span>${esc(d.quoi)}</span>${d.plus ? `<span class="nt-plus chiffres">${esc(d.plus)}</span>` : ""}</em><b class="titre large">${esc(d.titre)}</b><small>${esc(d.sous || "")}</small></span>
+    <span class="nt-medaille"><i class="nt-onde"></i><i class="nt-onde"></i><span>${d.pose && d.image ? `<img src="${esc(d.image)}" alt="" data-secours="retirer">` : d.rang != null ? badgeRang(d.rang, 58) : d.palier ? gemme(d.palier, "moyen", true) : icone(d.ic || "cloche", 32)}</span></span>
+    ${visuel}<span class="nt-texte ${d.puis ? "nt-a" : ""}"><em class="quoi"><span>${esc(d.quoi)}</span>${d.plus ? `<span class="nt-plus chiffres">${esc(d.plus)}</span>` : ""}</em><b class="titre large ${d.titre?.length > 24 ? "long" : ""}">${esc(d.titre)}</b><small>${esc(d.sous || "")}</small></span>
     ${d.puis ? `<span class="nt-texte nt-b">${esc(d.puis)}</span>` : ""}${d.palier ? `<span class="nt-trophee">${gemme(d.palier, "moyen", true)}</span>` : ""}
     ${d.total ? `<span class="nt-prog"><span class="jauge progres"><i style="width:${Math.max(0, ((d.faits - 1) / d.total) * 100)}%"></i></span></span>` : ""}<span class="nt-attente chiffres">${attente ? `+${attente}` : ""}</span>`;
   return `${fond ? `<img class="nt-fond" src="${esc(fond)}" alt="" data-secours="retirer">` : ""}<span class="nt-reflet"></span>${visuel}
-    <span class="nt-texte"><em class="quoi"><span>${esc(d.quoi)}</span>${d.plus ? `<span class="nt-plus chiffres">${esc(d.plus)}</span>` : ""}</em><b class="titre large">${esc(d.titre)}</b><small class="${d.puis ? "nt-alterne" : ""}"><span>${esc(d.sous || "")}</span>${d.puis ? `<span>${esc(d.puis)}</span>` : ""}</small></span>
+    <span class="nt-texte"><em class="quoi"><span>${esc(d.quoi)}</span>${d.plus ? `<span class="nt-plus chiffres">${esc(d.plus)}</span>` : ""}</em><b class="titre large ${d.titre?.length > 24 ? "long" : ""}">${esc(d.titre)}</b><small class="${d.puis ? "nt-alterne" : ""}"><span>${esc(d.sous || "")}</span>${d.puis ? `<span>${esc(d.puis)}</span>` : ""}</small></span>
     ${d.palier ? `<span class="nt-trophee">${gemme(d.palier, "moyen", true)}${d.eclats ? `<span class="nt-eclats">${Array.from({ length: 10 }, (_, k) => `<i style="--a:${k * 36}deg;--k:${k}"></i>`).join("")}</span>` : ""}</span>` : ""}
     ${d.total ? `<span class="nt-prog"><span class="jauge progres"><i style="width:${Math.max(0, ((d.faits - 1) / d.total) * 100)}%"></i></span><span class="chiffres">${d.faits} / ${d.total}</span></span>` : ""}
     <span class="nt-temps"></span><span class="nt-attente chiffres">${attente ? `+${attente}` : ""}</span>`;

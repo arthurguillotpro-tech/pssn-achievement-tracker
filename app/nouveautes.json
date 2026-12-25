@@ -1,4 +1,9 @@
 {
+  "1.5.2": [
+    "La lueur des notifications n'est plus coupée en rectangle quand elles s'affichent avec l'overlay.",
+    "« Suivi en direct » montre l'image de ton jeu au lancement, et les noms longs s'affichent sur deux lignes.",
+    "Les notifications sombres sont bien opaques : le texte du jeu ne se voit plus au travers."
+  ],
   "1.5.1": [
     "Réglages des notifications plus clairs : les ambiances habillent tout, l'onglet « Toutes » règle les quatre types d'un coup, et les autres onglets un seul type.",
     "Un style personnalisé n'est plus perdu quand tu essaies une ambiance : « Personnalisé » te le rend.",
