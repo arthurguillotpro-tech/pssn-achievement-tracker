@@ -22,7 +22,7 @@ function pageReglages() {
   const actif = (cle) => (ETEINTS_PAR_DEFAUT.includes(cle) ? r[cle] === true : r[cle] !== false);
   const bascule = (cle) => `<button class="interrupteur ${actif(cle) ? "on" : ""}" data-bascule="${cle}" role="switch" aria-checked="${actif(cle)}"></button>`;
   const v = Math.round(r.opacite * 100);
-  const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide.replace(/ %/g, "\u00a0%")}</small></div><div class="val">${controle}</div></div>`; // « 100 % » jamais coupé
+  const ligne = (titre, aide, controle) => `<div class="reglage"><div class="lib"><b>${titre}</b><small>${aide.replace(/ ([%:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0")}</small></div><div class="val">${controle}</div></div>`; // « 100 % » jamais coupé
   const touches = (liste) => liste.map((t) => `<span class="touche">${t}</span>`).join(" ");
   const ligneTouche = (action, titre, aide) => {
     const t = r.touches?.[action] ?? TOUCHES_BASE[action];
@@ -55,7 +55,7 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
-  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh), que n'importe qui peut lire : ton SteamID, la version de l'app, le jeu en cours, tes succès et les bravos que tu envoies, même si ton profil Steam est privé. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
+  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh), que n'importe qui peut lire : ton identifiant Steam, la version de l'app, le jeu en cours, tes succès et les bravos que tu envoies, même si ton profil Steam est privé. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
@@ -78,8 +78,8 @@ function pageReglages() {
       ligne("Jeux en plein écran", "La plupart des jeux en plein écran passent par les optimisations de Windows : l'overlay s'affiche par-dessus sans rien régler.",
         r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`),
       ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
-        ? "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. L'overlay passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
-        : "Rien ne peut s'afficher par-dessus un jeu en plein écran exclusif. Branche un 2e écran, ou utilise ton téléphone (Réglages, Téléphone).", bascule("ecranSecours")),
+        ? "Certains jeux prennent tout l'écran et cachent l'overlay. Il passe alors sur ton autre écran, puis revient quand tu quittes le jeu."
+        : "Certains jeux prennent tout l'écran et cachent l'overlay. Le plus simple : dans les options du jeu, choisis « Fenêtré sans bordure ». Sinon, branche un 2e écran ou utilise ton téléphone.", bascule("ecranSecours")),
       ligne("Fenêtre pour le stream (OBS)", r.adresseObs
         ? `Dans OBS : Sources, +, Navigateur, puis colle <b class="chiffres">${esc(r.adresseObs)}</b> avec une largeur de 420 et une hauteur de 600. Tes notifications de trophées apparaissent sur ton live, sur fond transparent. Ajoute <b>?panneau</b> à la fin de l'adresse pour montrer aussi tes objectifs.`
         : "Tes notifications de trophées sur ton live, sur fond transparent, avec une source « Navigateur » dans OBS. Seul ton PC peut ouvrir cette page.",
@@ -90,10 +90,11 @@ function pageReglages() {
       `<h3 class="sous-titre">Alertes de tes amis</h3>`,
       ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
       ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont (même si « Tous leurs trophées » est coupé).`, bascule("alerteRares")),
-      ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
+      ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu.", bascule("alerteEnsemble")),
       ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
-      ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement")),
+      ligne("Classement", "Un ami te dépasse, ou tu passes devant.", bascule("alerteClassement")),
       ligne("Bravos", "Un ami te félicite pour un de tes succès.", bascule("alerteBravo")),
+      ligne("Objectif du groupe", "La barre de la semaine est pleine, grâce à toi ou à un ami.", bascule("alerteObjectif")),
       `<h3 class="sous-titre">Ce que tes amis voient</h3>`,
       ligneVisible] },
     { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon de ton serveur.", lignes: lignesDiscord(r, ligne, bascule) },
@@ -105,7 +106,7 @@ function pageReglages() {
     { id: "touches", nom: "Raccourcis", ic: "clavier", intro: "Les touches qui marchent partout, même en jeu. Clique sur « Changer » puis appuie sur la touche de ton choix.", lignes: [
       ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
-      ligneTouche("reveler", "Voir les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
+      ligneTouche("reveler", "Afficher ou flouter les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
       `<h3 class="sous-titre">Pour l'overlay, seulement quand ton jeu est au premier plan</h3>`,
       ligneTouche("rares", "Succès rares", "Affiche ou cache la section Rares de l'overlay. Elle est cachée de base, pour prendre moins de place."),
       ligneTouche("reduit", "Overlay réduit", "Ne garde que la progression et ton prochain objectif."),
@@ -117,7 +118,7 @@ function pageReglages() {
     { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [
       ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage")), maj] },
     { id: "compte", nom: "Compte et données", ic: "dossier", intro: "Ton compte Steam et l'endroit où l'app range ses données.", lignes: [
-      ligne("Compte Steam", "Ton SteamID64, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
+      ligne("Compte Steam", "Ton identifiant Steam, qui sert aussi à retrouver tes fichiers de succès.", `<img class="steam" src="steam.svg" alt=""> <span class="chiffres">${esc(r.steamId || "")}</span>`),
       ligne("Clé API Steam", "Stockée sur ton PC uniquement (config.json). Ne partage jamais ce fichier.", r.cleOk ? `<span class="ok">${icone("ok", 14)} Configurée</span>` : `<span class="ko">Manquante</span>`),
       `<div class="reglage colonne"><div class="lib"><b>Changer de clé</b><small>Crée ou retrouve ta clé sur la page de Steam (nom de domaine : localhost), puis colle-la ici. Elle est vérifiée avant d'être enregistrée.</small></div>
         <div class="ligne-saisie"><input id="nouvelle-cle" type="password" placeholder="32 caractères, chiffres et lettres" spellcheck="false" autocomplete="off" aria-label="Nouvelle clé API" value="${esc(etat.saisieCle || "")}">
@@ -130,13 +131,13 @@ function pageReglages() {
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
     { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}.`, lignes: [
       r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
-      `<div class="reglage colonne"><div class="lib"><b>Signaler un souci</b><small>Décris ce qui ne va pas en une phrase. L'app y joint sa version, ses réglages et les dernières lignes de son journal (jeux analysés, erreurs). Ta clé, ton pseudo, ton SteamID et ton adresse sont retirés avant l'envoi.</small></div>
+      `<div class="reglage colonne"><div class="lib"><b>Signaler un souci</b><small>Décris ce qui ne va pas en une phrase. L'app y joint sa version, ses réglages et les dernières lignes de son journal (jeux analysés, erreurs). Ta clé, ton pseudo, ton identifiant Steam et ton adresse sont retirés avant l'envoi.</small></div>
         <div class="ligne-saisie"><input id="texte-souci" maxlength="500" placeholder="Exemple : l'analyse reste bloquée à 32/33" autocomplete="off" aria-label="Description du souci" value="${esc(etat.texteSouci || "")}">
           <button class="bouton petit" data-signaler ${etat.signalement?.enCours ? "disabled" : ""}>${etat.signalement?.enCours ? "Envoi…" : "Envoyer"}</button></div>
         ${etat.signalement?.ok ? `<small class="ok">Envoyé, merci ! Ton numéro de rapport : <b class="chiffres">${esc(etat.signalement.id)}</b></small>` : etat.signalement?.ko ? `<small class="ko">L'envoi n'a pas marché. Vérifie ta connexion, ou utilise « Copier le rapport ».</small>` : ""}</div>`,
       ligne("Envoyer les erreurs automatiquement", `Quand l'app rencontre un bug, son créateur le voit sans que tu aies rien à faire. Mêmes informations retirées, stockage en Europe (Sentry). ${r.rapports && r.rapportId ? `Ton numéro : <b>${esc(r.rapportId)}</b>.` : ""}`, bascule("rapports")),
-      ligne("Un souci ?", "Copie un rapport (version, réglages, état du suivi et de tes amis, dernières lignes du journal) à coller sur Discord pour qu'on trouve ce qui cloche. Ta clé API n'y est jamais.", `<button class="bouton second petit" data-diagnostic>${icone("copier", 13)} Copier le rapport</button>`),
-      ligne("Trophées des paliers", "Un trophée par palier : bronze, argent, or, saphir, diamant, et un pour les succès cachés.", ["bronze", "argent", "or", "saphir", "diamant", "cache"].map((p) => gemme(p)).join("")),
+      ligne("Demander de l'aide sur Discord", "Copie un rapport (version, réglages, état du suivi et de tes amis, dernières lignes du journal) à coller sur Discord pour qu'on trouve ce qui cloche. Ta clé API n'y est jamais.", `<button class="bouton second petit" data-diagnostic>${icone("copier", 13)} Copier le rapport</button>`),
+      ligne("Les trophées", "Selon la rareté du succès : bronze, argent, or, saphir, diamant. Le sombre est pour les succès cachés.", ["bronze", "argent", "or", "saphir", "diamant", "cache"].map((p) => gemme(p)).join("")),
       `<div class="reglage colonne"><div class="lib"><b>Badges de rang</b><small>Un badge par rang, selon tes points. À partir d'Expert, ils prennent la lumière.</small></div>
         <div class="galerie-rangs">${RANGS_POINTS.map((min, n) => `<span>${badgeRang(n, 64)}<b>${NOMS_RANGS[n]}</b><small class="chiffres">${nombre(min)} points</small></span>`).join("")}</div></div>`,
       ligne("Crédits", "Icônes des touches « Input Prompts » de Kenney (CC0). Données des succès : API Web de Steam. Traduction automatique : MyMemory.", "")] },
@@ -162,7 +163,7 @@ const videRatables = (j) => j.ratables?.aucun
   : j.succes.some((s) => s.ratable)
     ? `<div class="vide"><strong>Tous les ratables sont faits</strong>Plus rien ne peut t'échapper dans ce jeu.${j.ratables?.note ? `<br>D'après ${esc(j.ratables.source)} : ${esc(j.ratables.note)}.` : ""}</div>`
     : `<div class="vide"><strong>Pas encore vérifié pour ce jeu</strong>Aucun guide n'a encore été consulté pour ce jeu. Si tu sais qu'un succès peut se rater,
-      ouvre-le et clique sur « Marquer comme ratable ». Tu peux aussi demander à Claude de vérifier ce jeu.</div>`;
+      ouvre-le et clique sur « Marquer ratable ».</div>`;
 
 const videRecherche = () => `<div class="vide"><strong>Rien ne correspond à « ${esc(etat.recherche)} »</strong>Vérifie l'orthographe ou cherche dans un autre filtre.
   <br><button class="bouton second" data-effacer>${icone("fermer", 14)} Effacer la recherche</button></div>`;
@@ -178,7 +179,7 @@ function lignesDiscord(r, ligne, bascule) { // helpers de pageReglages (ligne, i
       ${etat.erreurDiscord ? `<small class="ko">${esc(etat.erreurDiscord)}</small>` : ""}</div>`];
   return [
     ligne("Salon relié", "Le lien reste sur ton PC (config.json). Un petit message de test confirme que tout marche.",
-      `<span class="ok">${icone("ok", 14)} Relié</span><button class="bouton second petit" data-discord-test>Tester</button><button class="bouton second petit" data-discord-retirer>Retirer</button>`),
+      `<span class="ok">${icone("ok", 14)} Relié</span><button class="bouton second petit" data-discord-test>Tester</button><button class="bouton second petit" data-discord-retirer>Délier le salon</button>`),
     ligne("Messages à ton nom", "Les messages s'affichent avec ton pseudo et ton avatar Steam, au lieu de « PSSN Achievement Tracker ».", bascule("discordNom")),
     `<h3 class="sous-titre">Ce que l'app publie pour toi</h3>`,
     ligne("Jeux finis à 100 %", "Une carte avec l'image du jeu, ton temps de jeu et la durée de ta chasse. Aussi quand tu finis le jeu de base ou un DLC.", bascule("discordCent")),

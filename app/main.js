@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const ecrireSur = require("./ecrire");
 const { analyser: analyserFiche, ensembles: ensemblesJeu } = require("./fiche");
-const { dureeChasse, TOUCHES_BASE } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
+const { dureeChasse, TOUCHES_BASE, rangPrecis } = require("./ui"); // même texte que dans F6 (« en 12 jours »)
 const passione = require("./passione");
 const os = require("os");
 const { fusion, nouveaux } = require("./fusion");
@@ -51,16 +51,17 @@ JOURNAL_APP = path.join(DONNEES, "journal.txt");
 noter(`Lancement de la version ${app.getVersion()}${EMBALLEE ? "" : " (mode dossier)"}`);
 if (!EMBALLEE) rangerAncienDossier();
 const CONFIG = path.join(BASE, "config.json");
-const cfg = (() => { try { const c = JSON.parse(fs.readFileSync(CONFIG, "utf8").replace(/^\uFEFF/, "")); if (c.apiKey) c.apiKey = String(c.apiKey).trim(); return c; } catch { return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
+const cfg = (() => { try { const c = JSON.parse(fs.readFileSync(CONFIG, "utf8").replace(/^\uFEFF/, "")); if (c.apiKey) c.apiKey = String(c.apiKey).trim(); return c; } catch { ecrireSur.mettreDeCote(CONFIG); return {}; } })(); // pas encore de config : l'assistant de premier lancement s'en charge
 const API = process.env.PSSN_API || "https://api.steampowered.com"; // remplaçable par une fausse API Steam pour les tests
 const compte = () => (/^\d{17}$/.test(cfg.steamId || "") ? String(BigInt(cfg.steamId) - 76561197960265728n) : "0"); // id de compte des fichiers Steam
 const pret = () => /^\d{17}$/.test(cfg.steamId || ""); // compte Steam connu : le suivi peut démarrer
 const FICHIER_EPINGLES = path.join(DONNEES, "epingles.json");
 const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
+const FICHIER_LAISSES = path.join(DONNEES, "laisses.json"); // jeux que tu ne veux plus voir proposés
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const { poserAmbiance, lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "alerteBravo", "ecran", "ecranSecours", "compagnon",
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "alerteBravo", "alerteObjectif", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordRecap", "animations", "intro", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 // Réglages de départ, et ceux du bouton « Réglages conseillés ». Ce qui touche à ton matériel, ta vie privée, Discord, OBS et le téléphone n'y est pas : le bouton n'y touche jamais.
 const CONSEILLES = {
@@ -68,7 +69,7 @@ const CONSEILLES = {
   seuil: 5, palette: "auto", animations: "normal", intro: true,
   son: true, notifs: "jeu", nePasDeranger: false, notifPosition: "overlay", notifTaille: 100, notifVolume: 100,
   // amis : seulement ce qui compte ; chaque petit trophée de chaque ami, ça finit par faire du bruit
-  alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true, alerteBravo: true,
+  alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true, alerteBravo: true, alerteObjectif: true,
 };
 const R = {
   opacite: cfg.opacite ?? CONSEILLES.opacite, position: cfg.position ?? CONSEILLES.position, seuil: cfg.seuil ?? CONSEILLES.seuil,
@@ -86,7 +87,7 @@ const R = {
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
-  alerteTous: cfg.alerteTous ?? CONSEILLES.alerteTous, alerteRares: cfg.alerteRares ?? CONSEILLES.alerteRares, alerteEnsemble: cfg.alerteEnsemble ?? CONSEILLES.alerteEnsemble, alertePlatine: cfg.alertePlatine ?? CONSEILLES.alertePlatine, alerteClassement: cfg.alerteClassement ?? CONSEILLES.alerteClassement, alerteBravo: cfg.alerteBravo ?? CONSEILLES.alerteBravo,
+  alerteTous: cfg.alerteTous ?? CONSEILLES.alerteTous, alerteRares: cfg.alerteRares ?? CONSEILLES.alerteRares, alerteEnsemble: cfg.alerteEnsemble ?? CONSEILLES.alerteEnsemble, alertePlatine: cfg.alertePlatine ?? CONSEILLES.alertePlatine, alerteClassement: cfg.alerteClassement ?? CONSEILLES.alerteClassement, alerteBravo: cfg.alerteBravo ?? CONSEILLES.alerteBravo, alerteObjectif: cfg.alerteObjectif ?? CONSEILLES.alerteObjectif,
   // ce que l'app publie sur le salon Discord (si un webhook est collé dans les réglages)
   discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true,
   discordRecap: cfg.discordRecap ?? false, // récap de fin de saison : une seule personne du serveur doit l'activer
@@ -126,9 +127,10 @@ let win, details, tray, dossierSteam, dossierStats, appid = 0, jeu = null, derni
 let jeuDevant = false; // le jeu était la fenêtre active (avant qu'on ouvre F6) : sert au « mode jeu » de F6
 let masqueFini = false; // jeu déjà à 100 % quand tu le lances : l'overlay ne s'ouvre pas tout seul, F9 l'affiche quand même
 let masque = false, premierPlan = true, flashJusqua = 0, powershell = null, appidRegistre = null, exclusif = false;
-let epingles = {}, biblio = null, biblioDate = 0, exceptions = new Set(), amis = null;
-try { epingles = JSON.parse(fs.readFileSync(FICHIER_EPINGLES, "utf8")); } catch {}
+let epingles = {}, biblio = null, biblioDate = 0, exceptions = new Set(), laisses = new Set(), amis = null;
+try { epingles = JSON.parse(fs.readFileSync(FICHIER_EPINGLES, "utf8")) || {}; } catch { ecrireSur.mettreDeCote(FICHIER_EPINGLES); }
 try { exceptions = new Set(JSON.parse(fs.readFileSync(FICHIER_EXCEPTIONS, "utf8"))); } catch {}
+try { laisses = new Set(JSON.parse(fs.readFileSync(FICHIER_LAISSES, "utf8"))); } catch {}
 chargerBiblio();
 
 async function get(url) {
@@ -168,7 +170,7 @@ async function telechargerDefs(id, langue, k, fichier) {
   const g = await get(`${API}/IPlayerService/GetGameAchievements/v1/?appid=${id}&language=${langue}`);
   const defs = g.response?.achievements || [];
   cacheDefs.set(k, { defs, t: Date.now() });
-  try { fs.mkdirSync(DOSSIER_CACHE, { recursive: true }); ecrireSur(fichier, JSON.stringify(defs)); } catch {}
+  if (defs.length) try { fs.mkdirSync(DOSSIER_CACHE, { recursive: true }); ecrireSur(fichier, JSON.stringify(defs)); } catch {}
   return defs;
 }
 async function defsJeu(id, langue = "french") {
@@ -206,7 +208,7 @@ async function resoudreAides(id, aides) {
 
 // Astuces et succès ratables : aides.json (vérifiés dans des guides de trophées) + ceux que tu marques toi-même dans l'app.
 const FICHIER_RATABLES_PERSO = path.join(DONNEES, "ratables-perso.json");
-const lireJson = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return defaut; } };
+const lireJson = (f, defaut) => { try { return JSON.parse(fs.readFileSync(f, "utf8")) ?? defaut; } catch { return defaut; } };
 function lireAides(id) {
   const aides = { ...(lireJson(EMBALLEE ? path.join(__dirname, "aides.json") : path.join(DONNEES, "aides.json"), {})[id] || {}) };
   for (const s of lireJson(FICHIER_RATABLES_PERSO, {})[id] || []) {
@@ -241,6 +243,7 @@ async function charger(id, steamid = cfg.steamId, discret = false) { // discret 
     fJoueur: path.join(dossierStats, `UserGameStats_${compte()}_${id}.bin`), de: steamid === cfg.steamId ? null : steamid,
   };
   if (!j.de) lireLocal(j);
+  j.aveugle = !j.joueur.length && !j.depart; // ni Steam ni ce PC n'ont dit ce que tu as déjà : voir recalculer()
   j.succes = calculer(j);
   // textes seulement en anglais : traduits en fond, puis la page se met à jour
   traduireManquants(j, () => { if (j === jeu) envoyerJeu(); else if (!discret && details && !details.isDestroyed()) details.webContents.send("jeu-vu", paquet(j)); });
@@ -297,7 +300,7 @@ async function traduireManquants(j, apres) {
 
 // Ne pas déranger : les notifications n'arrivent plus dans l'overlay (sauf « Tester les notifications ») ;
 // F6, l'écran compagnon et la fenêtre OBS les reçoivent toujours.
-const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "ensemble", "bravo"]);
+const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "ensemble", "bravo", "objectif", "palier"]);
 const silence = () => R.nePasDeranger && Date.now() >= testJusqua;
 function envoyer(canal, donnee) {
   if (NOTIFICATIONS.has(canal)) { notifierEcran(canal, donnee); return diffuserCompagnon(canal, { ...donnee, rendu: styleActuel()[categorieNotif(canal, donnee)] }); }
@@ -559,6 +562,7 @@ function reglagesPublics() {
 // Bibliothèque analysée, gardée en mémoire et mise à jour en direct quand tu débloques un succès.
 function chargerBiblio() {
   try { biblio = JSON.parse(fs.readFileSync(FICHIER_BIBLIO, "utf8")); biblioDate = fs.statSync(FICHIER_BIBLIO).mtimeMs; } catch { biblio = null; }
+  if (!Array.isArray(biblio)) biblio = null;
 }
 
 let attenteBiblio;
@@ -572,14 +576,14 @@ function sauverBiblio() {
 function lireBiblio() {
   if (!biblio) return null;
   for (const g of biblio) if (!g.images) { const im = imagesJeu(dossierSteam, g.appid); g.images = { capsule: im.capsule, header: im.header }; }
-  return { jeux: biblio, date: biblioDate, exceptions: [...exceptions] };
+  return { jeux: biblio, date: biblioDate, exceptions: [...exceptions], laisses: [...laisses] };
 }
 
 const totauxMoi = () => totaux(biblio || []);
 
 // Le jeu en cours vient de changer : on met à jour sa ligne de la bibliothèque (points, trophées, dates) et on annonce un nouveau rang.
 function majBiblioJeu(j) {
-  if (!biblio) biblio = [];
+  if (!biblio) return; // pas encore analysée : partir de zéro annoncerait un faux nouveau rang. L'analyse comptera ce succès
   const avant = totauxMoi().rang, ptsAvant = totauxMoi().points;
   let g = biblio.find((x) => x.appid === j.id);
   if (!g) biblio.push((g = { appid: j.id, nom: j.nom, heures: 0 }));
@@ -596,6 +600,8 @@ function majBiblioJeu(j) {
   envoyer("biblio", lireBiblio());
   amis?.publier();
   const apres = totauxMoi().rang, ptsApres = totauxMoi().points;
+  const pal = rangPrecis(ptsApres);
+  if (apres.niveau === avant.niveau && pal.complet !== rangPrecis(ptsAvant).complet && ptsApres > ptsAvant) envoyer("palier", { nom: pal.complet, niveau: pal.niveau, prochain: pal.prochain });
   if (apres.niveau > avant.niveau) { envoyer("rang", apres); if (R.discordRang) discord.rang(moiPourDiscord(), apres); }
   majPassione();
   // Tu passes devant un ami au classement.
@@ -622,8 +628,8 @@ function etatPassione() {
   clePassione = cle;
   const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...autres.map((m) => ({ ...m }))];
   const saison = { ...passione.saisons(membres), relue: moisEnCours(relueLe) };
-  const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m)]));
-  return { saison, series, semaine: passione.semaine(membres), jeuMois: passione.jeuDuMois(membres, saison.cle), moi: cfg.steamId };
+  const series = Object.fromEntries(membres.map((m) => [m.id, { ...passione.serie(m), ...passione.serieSemaines(m) }]));
+  return { saison, series, objectif: passione.objectif(membres), semaine: passione.semaine(membres), jeuMois: passione.jeuDuMois(membres, saison.cle), annees: Object.fromEntries([0, 1].map((k) => new Date().getFullYear() - k).map((a) => [a, passione.titresAnnee(membres, a)])), moi: cfg.steamId };
 }
 let relueLe = 0; // dernière relecture complète, la tienne et celles de tes amis
 const moisEnCours = (t) => t > 0 && passione.cleMois(new Date(t)) === passione.cleMois(new Date());
@@ -648,6 +654,9 @@ function evenementsPassione(v) {
      passee?.cle === hier && memoPassione.saisonPostee !== hier && (new Date().getDate() > 1 || new Date().getHours() >= 12)) {
     if (discord.saison(passee)) { memoPassione.saisonPostee = hier; change = true; }
   }
+  // objectif du groupe rempli : fêté une fois par semaine, même si c'est un ami qui a mis les derniers points. Jamais avant d'avoir relu tout le monde : avec des bibliothèques manquantes, le but serait trop bas
+  const o = v.objectif;
+  if (o?.atteint && v.saison.relue && memoPassione.objectifFete !== o.debut) { memoPassione.objectifFete = o.debut; change = true; if (R.alerteObjectif) envoyer("objectif", { total: o.total, cible: o.cible, joueurs: o.parts.length, suite: o.suite }); }
   if (change) try { ecrireSur(FICHIER_PASSIONE, JSON.stringify(memoPassione)); } catch {}
 }
 
@@ -732,7 +741,9 @@ function chronoChasse(liste) {
 function recalculer() {
   const finisAvant = new Set((jeu.ensembles || []).filter((e) => e.faits === e.total).map((e) => e.id));
   const apres = calculer(jeu);
-  const neufs = nouveaux(jeu.succes, apres);
+  // Steam en panne au lancement, puis revenu : tes vieux succès apparaissent d'un coup, ils ne sont pas nouveaux
+  const neufs = nouveaux(jeu.succes, apres).filter((s) => !jeu.aveugle || !(Date.now() / 1000 - s.quand >= 600));
+  if (jeu.joueur.length || jeu.depart) jeu.aveugle = false;
   jeu.succes = apres;
   if (neufs.length) { // un succès épinglé qu'on vient d'avoir n'a plus besoin d'être épinglé
     const restants = (epingles[jeu.id] || []).filter((id) => !neufs.some((s) => s.id === id));
@@ -868,10 +879,10 @@ function amisTelephone() {
 }
 function moiTelephone() {
   const t = totauxMoi(), v = dernierPassione ? JSON.parse(dernierPassione) : null, moi = cfg.steamId, dernier = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0]));
-  const resume = (g) => ({ appid: g.appid, nom: g.nom, pct: g.pct, restants: g.restants, quand: dernier(g) }), l = (biblio || []).filter((g) => !g.suspect && g.faits && g.restants);
+  const resume = (g) => ({ appid: g.appid, nom: g.nom, pct: g.pct, restants: g.restants, quand: dernier(g) }), l = (biblio || []).filter((g) => !g.suspect && g.faits && g.restants && !laisses.has(g.appid));
   const reprendre = [...l].sort((a, b) => dernier(b) - dernier(a)).slice(0, 6), pris = new Set(reprendre.map((g) => g.appid));
   const classe = v?.saison?.classement || [];
-  return { points: t.points, rang: t.rang, finis: t.finis, succes: t.succes, paliers: t.paliers, serie: v?.series?.[moi] || null, saison: v?.saison ? { nom: v.saison.nom || null, place: classe.findIndex((x) => x.id === moi) + 1, sur: classe.length, jours: v.saison.joursRestants } : null,
+  return { points: t.points, rang: t.rang, finis: t.finis, succes: t.succes, paliers: t.paliers, serie: v?.series?.[moi] || null, objectif: v?.objectif ? { total: v.objectif.total, cible: v.objectif.cible, atteint: v.objectif.atteint, part: v.objectif.parts.find((p) => p.id === moi)?.points || 0 } : null, saison: v?.saison ? { nom: v.saison.nom || null, place: classe.findIndex((x) => x.id === moi) + 1, sur: classe.length, jours: v.saison.joursRestants } : null,
     reprendre: reprendre.map(resume), presque: l.filter((g) => !pris.has(g.appid)).sort((a, b2) => a.restants + (a.raresRestants || 0) * 4 - b2.restants - (b2.raresRestants || 0) * 4).slice(0, 6).map(resume) };
 }
 // autre jeu ouvert depuis le téléphone (pour préparer une session) : gardé 5 minutes, un seul chargement à la fois par jeu
@@ -991,7 +1002,7 @@ async function tick() {
     }
   } catch (e) {
     if (!jeu) { appid = 0; attenteEssai = Date.now() + 30000; } // jeu pas chargé (Steam injoignable…) : nouvel essai dans 30 s
-    if (e.message !== derniereErreur) { envoyer("erreur", e.message); montrerOverlay(true); }
+    if (e.message !== derniereErreur) { noter(`Lecture du jeu impossible : ${e.message}`); envoyer("erreur", "Impossible de lire les succès de ce jeu. L'app réessaie toute seule."); montrerOverlay(true); }
     derniereErreur = e.message;
     return;
   } finally {
@@ -1154,6 +1165,8 @@ ipcMain.on("details-pret", () => {
   if (dernierPassione) details.webContents.send("passione", JSON.parse(dernierPassione));
   details.webContents.send("amis", amis.etat());
 });
+// Un jeu que tu laisses tomber : plus proposé à l'Accueil ni sur le téléphone. Ses points et sa progression ne changent pas.
+ipcMain.on("laisser-jeu", (_, id) => { if (!Number.isInteger(id)) return; laisses.has(id) ? laisses.delete(id) : laisses.add(id); ecrireSur(FICHIER_LAISSES, JSON.stringify([...laisses])); envoyer("biblio", lireBiblio()); });
 // Anti-triche : compter quand même un jeu marqué suspect (ou revenir en arrière).
 ipcMain.on("compter-quand-meme", (_, appid) => {
   exceptions.has(appid) ? exceptions.delete(appid) : exceptions.add(appid);
@@ -1413,7 +1426,7 @@ async function verifierCle(steamId, apiKey) {
   try {
     const r = await fetch(`${API}/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey.trim()}&steamids=${steamId}`, { signal: AbortSignal.timeout(10000) });
     if (r.status === 401 || r.status === 403) return { erreur: "Steam refuse cette clé. Vérifie que tu l'as copiée en entier." };
-    if (!r.ok) return { erreur: `Steam ne répond pas correctement (${r.status}). Réessaie dans un moment.` };
+    if (!r.ok) return { erreur: "Steam ne répond pas correctement. Réessaie dans un moment." };
     const p = (await r.json()).response?.players?.[0];
     if (!p) return { erreur: "Aucun compte Steam ne correspond à cet identifiant." };
     return { ok: true, nom: p.personaname, avatar: p.avatarfull, prive: p.communityvisibilitystate !== 3 };
@@ -1498,7 +1511,7 @@ let dernierSignal = { t: 0, jeu: undefined };
 async function signalerPresence(ferme = false) {
   if (!pret() || (!R.visibleApp && !ferme)) return;
   const jeuNom = jeu?.nom || null;
-  if (!ferme && jeuNom === dernierSignal.jeu && Date.now() - dernierSignal.t < SIGNAL_MS) return;
+  if (!ferme && jeuNom === dernierSignal.jeu && Math.abs(Date.now() - dernierSignal.t) < SIGNAL_MS) return;
   dernierSignal = { t: Date.now(), jeu: jeuNom };
   try {
     await fetch(CANAL_PRESENCE, { method: "POST", signal: AbortSignal.timeout(ferme ? 1500 : 10000), headers: { "Content-Type": "text/plain" },
@@ -1564,7 +1577,7 @@ function ecouterCanal(canal, depuis, traiter) {
         while ((i = tampon.indexOf("\n")) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { traiter(JSON.parse(l)); } catch {} }
       }
     } catch {} // coupure réseau : on se reconnecte
-    clearTimeout(silence);
+    clearTimeout(silence); arret.abort();
     e.active = false;
     setTimeout(e.lancer, 20000);
   } };
@@ -1611,7 +1624,7 @@ ipcMain.handle("discord-lier", async (_, url) => {
   try {
     const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); // un webhook valide se lit sans rien publier
     if (r.status === 404 || r.status === 401) return { erreur: "Discord ne connaît pas ce webhook : il a peut-être été supprimé. Demandes-en un nouveau." };
-    if (!r.ok) return { erreur: `Discord a répondu ${r.status}. Réessaie dans un instant.` };
+    if (!r.ok) return { erreur: "Discord ne répond pas correctement. Réessaie dans un instant." };
   } catch { return { erreur: "Discord est injoignable pour l'instant. Vérifie ta connexion internet." }; }
   cfg.discord = u;
   ecrireConfig({ discord: u });
@@ -1735,7 +1748,12 @@ app.whenReady().then(async () => {
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   bravos = creerBravos({ dossier: DONNEES, moi: () => cfg.steamId, membres: () => amis.etat().membres, change: () => envoyer("bravos", bravos.etat()),
-    publier: (x) => fetch(CANAL_BRAVO, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain" }, body: JSON.stringify(x) }).then((r) => r.ok, () => false),
+    publier: async (x) => {
+      const poster = (entetes) => fetch(CANAL_BRAVO, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain", ...entetes }, body: JSON.stringify(x) }).then((r) => r.ok, () => false);
+      const ok = await poster({});
+      if (ok) for (const In of ["11h", "22h"]) poster({ In }); // le relais n'oublie qu'après 12 h : deux copies programmées, pour l'ami qui n'ouvre l'app que le lendemain (les doublons sont écartés à l'arrivée)
+      return ok;
+    },
     possede: (appid) => jeu?.id === appid || (biblio || []).some((g) => g.appid === appid),
     succesMoi: async (appid, id) => {
       const local = jeu?.id === appid && !jeu.de && jeu.succes.find((x) => x.id === id && x.fait); // partie en cours : lu sur ce PC, sans attendre Steam

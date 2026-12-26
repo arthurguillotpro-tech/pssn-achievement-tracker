@@ -6,7 +6,7 @@ const aDesPoints = () => etat.biblio?.jeux.some((g) => "points" in g);
 function pageBiblio() {
   const analyse = etat.analyse
     ? `<button class="bouton second" disabled>${icone("actualiser", 14)} Analyse ${etat.analyse.n} / ${etat.analyse.total}</button>`
-    : `<button class="bouton second" data-analyser>${icone("actualiser", 14)} Mettre à jour</button>`;
+    : `<button class="bouton second" data-analyser>${icone("actualiser", 14)} Analyser mes jeux</button>`;
   const a = etat.avisBiblio, avis = a && !etat.analyse ? `<p class="avis-biblio ${a.erreur ? "ko" : ""}">${icone(a.erreur ? "alerte" : "info", 14)} <span>${esc(a.texte)}</span>
     ${a.lien === "cle" ? `<button class="bouton second petit" data-ouvrir-reglage="compte">Changer ma clé</button>` : a.lien === "prive" ? `<button class="bouton second petit" data-ouvrir="https://steamcommunity.com/my/edit/settings">Ouvrir la confidentialité Steam</button>` : ""}</p>` : "";
   if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Tous tes jeux, avec ce qu'il te reste à débloquer.</p>${avis}</div></div>` + (sansCle() || premiereAnalyse() || `<div class="vide"><strong>Ta bibliothèque n'a pas encore été lue</strong>L'app lit tes jeux chez Steam pour calculer tes points et ton rang.<br><button class="bouton" data-analyser>${icone("actualiser", 14)} Analyser mes jeux</button></div>`);
@@ -20,9 +20,9 @@ function pageBiblio() {
   if (!liste.some((g) => g.appid === etat.choixJeu)) etat.choixJeu = liste[0]?.appid ?? null;
   const g = jeux.find((x) => x.appid === etat.choixJeu);
   const vitrine = etat.filtreBiblio === "finis";
-  const exception = (etat.biblio.exceptions || []).includes(g?.appid);
+  const exception = (etat.biblio.exceptions || []).includes(g?.appid), laisse = (etat.biblio.laisses || []).includes(g?.appid);
   return `
-    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${aDesPoints() ? resume : "Clique sur « Mettre à jour » pour calculer tes points, tes trophées et ton activité."}</p>${avis}</div>${analyse}</div>
+    <div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>${aDesPoints() ? resume : "Clique sur « Analyser mes jeux » pour calculer tes points, tes trophées et ton activité."}</p>${avis}</div>${analyse}</div>
     <div class="colonnes biblio-colonnes"><div class="biblio-gauche">
       ${outils("biblio", FILTRES_BIBLIO, etat.filtreBiblio, jeux, "data-filtre-biblio", "Chercher un jeu",
         menu("tri", `${icone("trier", 14)}<span class="lib">${TRIS_BIBLIO[etat.triBiblio][0]}</span>`, `<h3>Trier par</h3>` + Object.entries(TRIS_BIBLIO).map(([k, [nom]]) => choixMenu(`data-tri-biblio="${k}"`, nom, { actif: etat.triBiblio === k })).join(""), { titre: "Trier les jeux" }))}
@@ -49,7 +49,7 @@ function pageBiblio() {
         ${blocCoopBiblio(g)}
         ${g.importe && !g.suspect ? `<div class="bloc"><p>${icone("ok", 13)} ${g.rush.n} succès importés d'un coup le ${dateFr(g.rush.quand)} (progression d'une autre version du jeu), puis gagnés normalement : ils comptent dans tes points.</p></div>` : ""}
         <div class="actions">${etat.chargement === g.appid ? `<button class="bouton" disabled>${icone("actualiser", 14)} Chargement des succès…</button>`
-          : `<button class="bouton" data-voir="${g.appid}">Voir les succès de ce jeu</button>`}</div>
+          : `<button class="bouton" data-voir="${g.appid}">Voir les succès de ce jeu</button>`}${g.faits && g.restants ? `<button class="bouton second" data-laisser="${g.appid}" title="${laisse ? "Il reviendra dans « Reprendre » et « À portée de main »" : "Il ne sera plus dans « Reprendre » ni « À portée de main ». Tes points ne changent pas."}">${laisse ? "Me le proposer à nouveau" : "Ne plus me le proposer"}</button>` : ""}</div>
         <div class="bloc"><p>Dernière analyse le ${dateFr(etat.biblio.date / 1000)}.</p></div>` : ""}</aside>
     </div>`;
 }

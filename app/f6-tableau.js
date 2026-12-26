@@ -24,6 +24,16 @@ function choisirJeu() {
     ${l.length ? `<div class="choix-jeu">${l.map(carteReprendre).join("")}</div>` : `<div class="vide"><strong>Pas encore de jeu à montrer</strong>Analyse ta bibliothèque pour retrouver tes jeux ici.<br><button class="bouton" data-page="biblio">Ouvrir la bibliothèque</button></div>`}`;
 }
 
+// Objectif du groupe : la barre de la semaine, une part par personne.
+function panneauObjectif(o, moi) {
+  if (!o) return "";
+  const reste = o.cible - o.total, large = Math.max(o.cible, o.total), mienne = o.parts.find((p) => p.id === moi);
+  const quand = o.jours <= 1 ? "ce soir" : "dimanche soir";
+  return `<section class="panneau objectif ${o.atteint ? "atteint" : ""}"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Objectif du groupe</h3><small class="chiffres">${nombre(o.total)} / ${nombre(o.cible)} points</small></div>
+    <div class="barre-groupe" role="img" aria-label="${nombre(o.total)} points sur ${nombre(o.cible)}">${o.parts.map((p, i) => `<span style="width:${(p.points / large) * 100}%;--k:${i % 4}" title="${esc(p.id === moi ? "Toi" : p.nom)} : ${nombre(p.points)} points${p.brut > p.points ? ` comptés sur ${nombre(p.brut)}` : ""}">${p.points / large > 0.09 ? `<img src="${esc(p.avatar || "")}" alt="" data-secours="retirer">` : ""}</span>`).join("")}</div>
+    <p>${o.atteint ? `<b>Atteint !</b> ${o.suite > 1 ? `${o.suite} semaines réussies d'affilée.` : "Rendez-vous lundi pour le prochain."}` : `Encore <b class="chiffres">${nb(reste, "point")}</b> à vous tous avant ${quand}.${o.suite ? ` ${nb(o.suite, "semaine réussie", "semaines réussies")} d'affilée à prolonger.` : ""}`}
+      ${mienne ? `Ta part : <b class="chiffres">${nombre(mienne.points)}</b>${mienne.brut >= o.plafond ? `, le maximum par personne` : ""}.` : "Un succès suffit pour participer."}</p></section>`;
+}
 // Fin de mois, résultat du mois passé, année terminée : une seule annonce à la fois, qu'on peut fermer.
 function bandeauMois(quand = new Date()) {
   const S = etat.passione?.saison, moi = moiId(), jour = quand.getDate(), vu = (cle) => etat.bandeauxVus.includes(cle);
@@ -61,7 +71,7 @@ function pageTableau() {
   const c = etat.courant?.succes?.length ? etat.courant : null;
   if (!jeux.length && !c) return entete("Lance un jeu Steam : tes succès s'affichent ici, en direct.") + (sansCle() || premiereAnalyse() || `<div class="vide"><strong>Aucun jeu lancé</strong>Analyse ta bibliothèque pour voir ici quoi reprendre et ce qui est presque fini.
     <br><button class="bouton" data-page="biblio">Ouvrir la bibliothèque</button></div>`);
-  const enCours = jeux.filter((g) => g.faits && g.restants);
+  const laisses = etat.biblio?.laisses || [], enCours = jeux.filter((g) => g.faits && g.restants && !laisses.includes(g.appid));
   const recents = enCours.filter((g) => g.appid !== c?.appid).sort((x, y) => joueLe(y) - joueLe(x)), grand = c ? null : recents.shift(), reprendre = recents.slice(0, 4), deja = new Set([...reprendre, ...(grand ? [grand] : []), ...(c ? [c] : [])].map((g) => g.appid));
   // à portée de main : peu de succès manquants, et des succès que d'autres joueurs ont (les très rares passent après)
   const presque = enCours.filter((g) => !deja.has(g.appid)).sort((x, y) => x.restants + (x.raresRestants || 0) * 4 - (y.restants + (y.raresRestants || 0) * 4)).slice(0, 6);
@@ -72,7 +82,7 @@ function pageTableau() {
   const serie = P?.series?.[moi], classe = P?.saison?.classement || [], place = classe.findIndex((r) => r.id === moi) + 1, rg = rangPrecis(a?.moi?.points);
   const tuile = (vers, ic, valeur, libelle, extra = "") => `<button class="tuile" data-aller="${vers}"><span class="tuile-ic">${icone(ic, 16)}</span><span><b class="chiffres">${valeur}</b><small>${libelle}</small></span>${extra}</button>`;
   const tuiles = P ? `<div class="tuiles">
-    ${tuile("profil", "flamme", serie?.actuelle || 0, serie?.actuelle ? (serie.aujourdhui ? `${serie.actuelle > 1 ? "jours" : "jour"} d'affilée` : "à prolonger aujourd'hui") : "série à lancer")}
+    ${tuile("profil", "flamme", serie?.semaines || 0, serie?.semaines ? (serie.cetteSemaine ? `${serie.semaines > 1 ? "semaines" : "semaine"} d'affilée` : "à prolonger avant dimanche") : "série à lancer")}
     ${tuile("amis:mois", "trophee", place ? `${place}<sup>${place === 1 ? "er" : "e"}</sup>` : "–", place ? `ce mois-ci, sur ${classe.length}` : "pas encore classé ce mois-ci")}
     ${tuile("amis:rangs", "ruban", rg.complet, rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} pts` : "le rang le plus haut", badgeRang(rg.niveau, 34))}</div>` : "";
   // tes derniers trophées, avec leur nom et leur icône : préparés par le moteur, comme sur ton profil
@@ -94,6 +104,7 @@ function pageTableau() {
       ${bandeauMois()}
       ${c || grand ? vedette(grand, c) : ""}
       ${tuiles}
+      ${panneauObjectif(P?.objectif, moi)}
       ${reprendre.length ? `<section class="panneau"><h3 class="section">${icone("lecture", 15)} Reprendre</h3><div class="reprendre-grille">${reprendre.map(carteReprendre).join("")}</div></section>` : ""}
       ${presque.length ? `<section class="panneau"><div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} À portée de main</h3><button class="lien" data-aller="biblio:presque">Tout voir</button></div><div class="presque-grille">${presque.map(ligne).join("")}</div></section>` : ""}
       ${miens.length ? `<section class="panneau"><div class="tete-panneau"><h3 class="section">${icone("trophee", 15)} Tes derniers trophées</h3><button class="lien" data-aller="profil">Tout voir</button></div><div class="presque-grille">${miens.map(trophee).join("")}</div></section>` : ""}

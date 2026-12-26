@@ -20,7 +20,7 @@ const etat = {
   amis: null, amisListe: null, amisChoix: new Set(), amisProgres: null,
 };
 // Sans clé Steam, rien ne peut arriver de Steam : on le dit, avec le bouton qui règle le problème.
-const sansCle = () => (etat.reglages.cleOk === false && !etat.biblio ? `<div class="vide"><strong>Il manque ta clé Steam</strong>Le suivi en direct de tes jeux marche déjà. Pour tes points, ta bibliothèque et tes amis, l'app a besoin d'une clé gratuite de Steam.
+const sansCle = () => (etat.reglages.cleOk === false && !etat.biblio ? `<div class="vide"><strong>Il manque ta clé API Steam</strong>Le suivi en direct de tes jeux marche déjà. Pour tes points, ta bibliothèque et tes amis, l'app a besoin d'une clé API gratuite, à créer sur le site de Steam.
     <br><button class="bouton" data-ouvrir-reglage="compte">Ajouter ma clé</button></div>` : "");
 const $ = (id) => document.getElementById(id);
 const jeuAffiche = () => etat.vu || etat.courant;
@@ -40,7 +40,7 @@ const entraideDe = (s) => (etat.entraide?.appid === jeuAffiche()?.appid && !jeuA
 const FILTRES_SUCCES = {
   afaire: ["À faire", (t) => t.filter((s) => !s.fait).sort((a, b) => b.ratable - a.ratable || (b.pct ?? 0) - (a.pct ?? 0))],
   plan: ["Plan de chasse", ordrePlan],
-  ratables: ["Ratables", (t) => t.filter((s) => s.ratable && !s.fait)],
+  ratables: ["À ne pas rater", (t) => t.filter((s) => s.ratable && !s.fait)],
   rares: ["Rares", (t) => t.filter((s) => !s.fait && estRare(s, seuil())).sort((a, b) => a.pct - b.pct)],
   caches: ["Cachés", (t) => t.filter((s) => s.cache && !s.fait)],
   faits: ["Débloqués", (t) => t.filter((s) => s.fait).sort((a, b) => b.quand - a.quand)],

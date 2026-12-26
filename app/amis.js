@@ -14,11 +14,14 @@ const RANG_PALIER = { bronze: 0, argent: 1, or: 2, saphir: 3, diamant: 4 };
 module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, jeuEnCours = () => 0 }) {
   const FICHIER = path.join(dossier, "amis.json");
   let d = { membres: [], profils: {}, scores: {}, fil: [], vus: {}, triche: {} }; // triche : jeux d'amis que tu as signalés
-  try { d = { ...d, ...JSON.parse(fs.readFileSync(FICHIER, "utf8")) }; } catch {}
+  try { d = { ...d, ...JSON.parse(fs.readFileSync(FICHIER, "utf8")) }; } catch { ecrireSur.mettreDeCote(FICHIER); }
   delete d.duels; // fonction retirée
   const sauver = () => ecrireSur(FICHIER, JSON.stringify(d));
+  let pause = 0; // Steam dit « trop de demandes » (429) : plus rien jusque-là
   const get = async (url) => {
+    if (Date.now() < pause) throw new Error("Steam demande une pause");
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); // Steam qui ne répond pas ne doit pas bloquer la surveillance
+    if (r.status === 429) pause = Date.now() + Math.min(900, Number(r.headers.get("retry-after")) || 300) * 1000;
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "Profil ou liste d'amis privé" : `Steam a répondu ${r.status}`);
     return r.json();
   };
@@ -139,7 +142,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       } catch (e) {
         if (!/^Profil privé/.test(e.message)) rates++;
         // Steam en panne : le dernier score connu reste affiché ; un profil devenu privé, lui, s'affiche comme tel
-        if (/^Profil privé/.test(e.message) || d.scores[id]?.points == null) d.scores[id] = { erreur: e.message === "CLE" ? "Clé API refusée" : e.message, date: Date.now() };
+        if (/^Profil privé/.test(e.message) || d.scores[id]?.points == null) d.scores[id] = { erreur: e.message === "CLE" ? "Ta clé API Steam est refusée" : /^Profil privé/.test(e.message) ? e.message : "Steam n'a pas répondu", date: Date.now() };
       }
       sauver();
       publier();

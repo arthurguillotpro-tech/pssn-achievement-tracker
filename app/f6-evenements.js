@@ -120,12 +120,12 @@ document.addEventListener("click", async (e) => {
     if (r.ok) bulle("Salon relié : un message de test vient d'y être publié", "ok", 3500);
     return rendre();
   }
-  if (t("[data-discord-test]")) { const ok = await ipcRenderer.invoke("discord-test"); return bulle(ok ? "Message de test envoyé sur le salon" : "Impossible de publier sur le salon", ok ? "ok" : "alerte", 3000); }
+  if (t("[data-discord-test]")) { const ok = await ipcRenderer.invoke("discord-test"); return bulle(ok ? "Test envoyé : regarde le salon. Rien ? Le lien a peut-être été supprimé, relie-le à nouveau." : "Impossible de publier sur le salon", ok ? "ok" : "alerte", 5000); }
   if (t("[data-discord-retirer]")) { await ipcRenderer.invoke("discord-retirer"); return bulle("Salon Discord retiré", "ok", 2500); }
   if ((el = t("[data-partager-bilan]")) && etat.carteBilan) {
-    const mode = el.dataset.partagerBilan, image = await dessinerBilan(etat.carteBilan);
+    const mode = el.dataset.partagerBilan, image = await (mode === "groupe" ? dessinerGroupe(etat.carteBilan) : dessinerBilan(etat.carteBilan));
     const ok = await ipcRenderer.invoke("partager-image", { mode, image, titre: `Mon année ${etat.carteBilan.an} sur Steam` });
-    return bulle(ok ? (mode === "discord" ? "Bilan publié sur le salon Discord" : "Image copiée : colle-la où tu veux") : "Impossible de partager le bilan", ok ? "ok" : "alerte", 3000);
+    return bulle(ok ? (mode === "discord" ? "Bilan envoyé à Discord" : "Image copiée : colle-la où tu veux") : "Impossible de partager le bilan", ok ? "ok" : "alerte", 3000);
   }
   if (t("[data-diagnostic]")) { const ok = await ipcRenderer.invoke("diagnostic"); return bulle(ok ? "Rapport copié : colle-le sur Discord" : "Impossible de préparer le rapport", ok ? "copier" : "alerte", 3000); }
   if ((el = t("[data-reveler]"))) { etat.reveles.add(el.dataset.reveler); return rendre(); }
@@ -140,6 +140,7 @@ document.addEventListener("click", async (e) => {
     bulle(s.ratablePerso ? "Marque ratable retirée" : "Marqué ratable : il remonte en tête de liste", "alerte");
     return ipcRenderer.send("marquer-ratable", { appid: j.appid, succes: s.id });
   }
+  if ((el = t("[data-laisser]"))) return ipcRenderer.send("laisser-jeu", Number(el.dataset.laisser));
   if ((el = t("[data-compter]"))) { bulle("Choix enregistré, les points sont recalculés"); delete etat.profils[moiId()]; return ipcRenderer.send("compter-quand-meme", Number(el.dataset.compter)); }
   if (t("[data-amis-choisir]")) { etat.page = "amis"; etat.amisListe = "chargement"; etat.amisChoix = new Set(etat.amis?.membres || []); rendre(); return ipcRenderer.send("amis-liste"); }
   if (t("[data-amis-fermer]")) { etat.amisListe = null; return rendre(); }
@@ -266,7 +267,7 @@ ipcRenderer.on("epingles", (_, e) => {
   for (const j of [etat.courant, etat.vu]) if (j && j.appid === e.appid) j.epingles = e.liste;
   if (etat.page === "succes") rendre();
 });
-ipcRenderer.on("jeu-vu-echec", () => { etat.chargement = null; rendre(); });
+ipcRenderer.on("jeu-vu-echec", () => { etat.chargement = null; rendre(); bulle("Impossible d'ouvrir ce jeu : Steam ne répond pas. Réessaie dans un instant.", "alerte", 4000); });
 ipcRenderer.on("jeu-vu", (_, j) => {
   etat.chargement = null;
   const memeJeu = j && etat.vu?.appid === j.appid; // rafraîchissement (marque ratable…) : on garde filtre et sélection

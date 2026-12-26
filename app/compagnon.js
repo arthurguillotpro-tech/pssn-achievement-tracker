@@ -17,7 +17,7 @@ const PAGES_TELEPHONE = { ...COMMUNS, "/": "mobile.html", "/mobile.css": "mobile
 const PAGES_OBS = { ...COMMUNS, "/obs": "overlay.html", "/overlay.html": "overlay.html", "/overlay.js": "overlay.js" };
 const IMAGES_APP = /^\/(polices\/[\w.-]+\.woff2|rangs\/rang-\d{1,2}-(64|224)\.webp|trophees\/(diamant|saphir|or|argent|bronze|cache)-(128|320)\.webp|touches\/(xbox|playstation|clavier)\/[\w-]+\.png)$/;
 // ce que la fenêtre OBS écoute (voir overlay.js) : le reste (bibliothèque, amis…) ne lui est jamais envoyé
-const CANAUX_OBS = new Set(["jeu", "reglages", "passione", "reveler", "epingles", "erreur", "debloque", "ami-rare", "note", "rang", "ensemble", "depasse", "bravo"]);
+const CANAUX_OBS = new Set(["jeu", "reglages", "passione", "reveler", "epingles", "erreur", "debloque", "ami-rare", "note", "rang", "ensemble", "depasse", "bravo", "objectif", "palier"]);
 
 // ---------- adresse du PC sur le Wi-Fi ----------
 // Un PC de joueur a souvent plusieurs cartes réseau : émulateurs Android, machines virtuelles, VPN, réseaux de jeu… Le téléphone ne voit que la vraie.

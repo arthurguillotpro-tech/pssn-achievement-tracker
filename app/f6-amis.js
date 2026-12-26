@@ -1,8 +1,8 @@
 // Page Amis : classement et activité, échelle des rangs, palmarès des mois passés, choix des amis.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 function ilYa(ts) {
-  const m = Math.round((Date.now() / 1000 - ts) / 60);
-  return m < 60 ? `il y a ${Math.max(m, 1)} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`;
+  const m = Math.round((Date.now() / 1000 - ts) / 60), j = Math.round(m / 1440);
+  return m < 60 ? `il y a ${Math.max(m, 1)} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : j < 60 ? `il y a ${j} j` : j < 700 ? `il y a ${Math.round(j / 30.44)} mois` : `il y a ${Math.round(j / 365.25)} ans`;
 }
 
 function pageAmis() {
@@ -12,7 +12,7 @@ function pageAmis() {
   if (etat.amisListe) {
     if (etat.amisListe === "chargement") return entete("Ta liste d'amis Steam arrive…", "") + `<div class="vide">Chargement de ta liste d'amis Steam…</div>`;
     if (etat.amisListe.erreur) return entete("", `<button class="bouton second" data-amis-fermer>Retour</button>`) +
-      `<div class="vide"><strong>Liste d'amis inaccessible</strong>${esc(etat.amisListe.erreur)}. Mets ta liste d'amis en public dans la confidentialité de ton profil Steam.</div>`;
+      `<div class="vide"><strong>Liste d'amis inaccessible</strong>${/privé/i.test(etat.amisListe.erreur) ? "Mets ta liste d'amis en public dans la confidentialité de ton profil Steam." : "Steam n'a pas répondu. Vérifie ta connexion, puis réessaie."}</div>`;
     const q = norm(etat.chercheAmi || "");
     const liste = etat.amisListe.filter((f) => !q || norm(f.nom || "").includes(q))
       .sort((x, y) => etat.amisChoix.has(y.steamid) - etat.amisChoix.has(x.steamid) || (x.nom || "").localeCompare(y.nom || ""));
@@ -64,7 +64,9 @@ function joueurs() {
 
 // ---------- classement ----------
 const PERIODES = { toujours: "Depuis toujours", mois: "Ce mois-ci", semaine: "7 jours" };
-const CRITERES = { points: ["Points", (v) => nombre(v), "point", "points"], finis: ["Jeux à 100 %", (v) => nombre(v), "jeu", "jeux"], rares: ["Trophées rares", (v) => nombre(v), "rare", "rares"] };
+// progression : seulement sur « Ce mois-ci ». Chacun est comparé à lui-même : un débutant peut battre le plus gros joueur.
+const CRITERES = { points: ["Points", (v) => nombre(v), "point", "points"], finis: ["Jeux à 100 %", (v) => nombre(v), "jeu", "jeux"], rares: ["Saphir et diamant", (v) => nombre(v), "trophée", "trophées"], progression: ["Progression", (v) => `${nombre(v)} %`, "", ""] };
+const criteresDe = (periode) => Object.entries(CRITERES).filter(([k]) => k !== "progression" || periode === "mois");
 function classementDe(periode, critere) {
   const P = etat.passione, tous = joueurs(), gains = new Map((P?.semaine || []).map((r) => [r.id, r]));
   const source = periode === "toujours" ? null : new Map((periode === "mois" ? P?.saison?.classement || [] : P?.semaine || []).map((r) => [r.id, r]));
@@ -75,29 +77,30 @@ function classementDe(periode, critere) {
   return { classes, sans: periode === "toujours" ? l.filter((j) => j.val == null) : [], calcule: periode === "toujours" || !!P };
 }
 function vueClassement() {
-  const a = etat.amis, pres = a.presence || {}, periode = PERIODES[etat.periodeAmis] ? etat.periodeAmis : "toujours", critere = CRITERES[etat.triAmis] ? etat.triAmis : "points";
+  const a = etat.amis, pres = a.presence || {}, periode = PERIODES[etat.periodeAmis] ? etat.periodeAmis : "toujours", critere = criteresDe(periode).some(([k]) => k === etat.triAmis) ? etat.triAmis : "points";
   const { classes, sans, calcule } = classementDe(periode, critere), [, fmt, un, plusieurs] = CRITERES[critere], unite = (v) => (v > 1 ? plusieurs : un);
+  const relatif = critere === "progression", duMois = (j) => nb(j.detail?.points || 0, "point"); // des % de chacun ne se soustraient pas : on montre ses points
   const maPlace = classes.findIndex((j) => j.moi), P = etat.passione, enJeu = a.membres.filter((id) => pres[id]?.jeu);
   // les trois marches : la hauteur dit la place, le métal la couleur
   const marche = (j, i) => `<button class="marche m${i + 1} ${j.moi ? "moi" : ""}" data-profil="${j.id}" title="Voir le profil de ${esc(j.nom)}">
       <span class="marche-avatar">${avatarAmi(j.id, i ? 58 : 74, j.avatar)}<span class="marche-coupe">${gemme(METAUX[i], "mini")}</span></span>
       <b class="marche-nom">${nomJoueur(j)}${marqueApp(j.id)}</b>
       <span class="marche-rang">${badgeRang(rangPrecis(j.points).niveau, 20)}${rangPrecis(j.points).complet}</span>
-      <span class="marche-bloc"><i class="marche-n large">${i + 1}</i><span><b class="chiffres">${fmt(j.val)}</b><small>${i ? `à ${fmt(classes[i - 1].val - j.val)} du ${i === 1 ? "1<sup>er</sup>" : "2<sup>e</sup>"}` : `${unite(j.val)}, en tête`}</small></span></span></button>`;
+      <span class="marche-bloc"><i class="marche-n large">${i + 1}</i><span><b class="chiffres">${fmt(j.val)}</b><small>${relatif ? duMois(j) : i ? `à ${fmt(classes[i - 1].val - j.val)} du ${i === 1 ? "1<sup>er</sup>" : "2<sup>e</sup>"}` : `${unite(j.val)}, en tête`}</small></span></span></button>`;
   const podium = classes.length ? `<div class="podium">${classes.slice(0, 3).map(marche).join("")}</div>`
     : `<div class="vide petit"><strong>${calcule ? `Personne n'a marqué ${periode === "mois" ? "ce mois-ci" : "ces 7 derniers jours"}` : "Calcul du classement…"}</strong>${calcule ? "Le premier succès prend la tête." : "Il faut que ta bibliothèque et celles de tes amis aient été analysées une fois."}</div>`;
   return `<div class="page-classement">
     <section class="panneau-amis bloc-podium">
       <div class="reglettes"><div class="choix" role="group" aria-label="Période">${Object.entries(PERIODES).map(([k, lib]) => `<button data-periode-amis="${k}" class="${k === periode ? "actif" : ""}">${lib}</button>`).join("")}</div>
-        <div class="choix" role="group" aria-label="Classer par">${Object.entries(CRITERES).map(([k, [lib]]) => `<button data-tri-amis="${k}" class="${k === critere ? "actif" : ""}">${lib}</button>`).join("")}</div></div>
+        <div class="choix" role="group" aria-label="Classer par">${criteresDe(periode).map(([k, [lib]]) => `<button data-tri-amis="${k}" class="${k === critere ? "actif" : ""}">${lib}</button>`).join("")}</div></div>
       ${podium}
-      ${periode === "mois" && P ? `<p class="note-periode">${icone("calendrier", 13)} Tout le monde repart de zéro dans <b class="chiffres">${nb(P.saison.joursRestants, "jour")}</b>.${P.jeuMois ? ` Jeu du mois : <button class="lien" data-voir-jeu="${P.jeuMois.appid}">${esc(P.jeuMois.nom || "")}</button>` : ""}</p>` : ""}
+      ${critere === "progression" ? `<p class="note-periode">${icone("graphique", 13)} Tes points du mois, comparés à ta moyenne des 3 mois d'avant. 100 % : comme d'habitude. À partir de 100 points.</p>` : periode === "mois" && P ? `<p class="note-periode">${icone("calendrier", 13)} Tout le monde repart de zéro dans <b class="chiffres">${nb(P.saison.joursRestants, "jour")}</b>.${P.jeuMois ? ` Jeu du mois : <button class="lien" data-voir-jeu="${P.jeuMois.appid}">${esc(P.jeuMois.nom || "")}</button>` : ""}</p>` : ""}
     </section>
-    ${maPosition(classes, maPlace, periode, fmt, unite)}
+    ${maPosition(classes, maPlace, periode, fmt, unite, relatif)}
     <section class="panneau-amis bloc-liste">
       <div class="entete-liste"><span>Place</span><span>Joueur</span><span class="col-rang">Rang</span><span class="col-gain">${periode === "toujours" ? "7 jours" : "Succès"}</span><span class="col-val">${CRITERES[critere][0]}</span></div>
       <div class="liste-classement">
-      ${classes.map((j, i) => { const rg = rangPrecis(j.points), p = pres[j.id], etatJ = p?.jeu ? `<span class="statut en-jeu">${esc(p.jeu)}</span>` : i ? `à ${fmt(classes[i - 1].val - j.val)} de ${classes[i - 1].moi ? "toi" : esc(classes[i - 1].nom)}` : "En tête";
+      ${classes.map((j, i) => { const rg = rangPrecis(j.points), p = pres[j.id], etatJ = p?.jeu ? `<span class="statut en-jeu">${esc(p.jeu)}</span>` : relatif ? `${duMois(j)} ce mois-ci` : i ? `à ${fmt(classes[i - 1].val - j.val)} de ${classes[i - 1].moi ? "toi" : esc(classes[i - 1].nom)}` : "En tête";
         return `<div role="button" tabindex="0" class="joueur cliquable ${j.moi ? "moi" : ""}" data-profil="${j.id}" title="Voir le profil de ${esc(j.nom)}">
         <span class="place chiffres ${i < 3 ? `p${i + 1}` : ""}">${i + 1}${j.bouge ? `<i class="${j.bouge > 0 ? "monte" : "descend"}" title="${j.bouge > 0 ? "A gagné" : "A perdu"} ${nb(Math.abs(j.bouge), "place")} en 7 jours">${j.bouge > 0 ? "▲" : "▼"}${Math.abs(j.bouge)}</i>` : ""}</span>
         <span class="qui-joueur">${avatarAmi(j.id, 38, j.avatar)}<span class="qui"><b>${nomJoueur(j)}${marqueApp(j.id)}</b><small>${etatJ}</small></span></span>
@@ -117,7 +120,7 @@ function vueClassement() {
 }
 
 // Ta position : ta place, ton rang précis et ce qu'il manque pour la suite.
-function maPosition(classes, i, periode, fmt, unite) {
+function maPosition(classes, i, periode, fmt, unite, relatif) {
   const j = i >= 0 ? classes[i] : { ...joueurs()[0], val: 0 }, rg = rangPrecis(j.points), devant = classes[i > 0 ? i - 1 : i < 0 ? classes.length - 1 : -1], derriere = i >= 0 ? classes[i + 1] : null;
   const ligne = (ic, titre, txt) => `<div class="fait">${icone(ic, 14)}<span><b>${titre}</b><small>${txt}</small></span></div>`;
   return `<section class="panneau-amis ma-position">
@@ -125,8 +128,8 @@ function maPosition(classes, i, periode, fmt, unite) {
     <button class="mon-rang" data-vue-amis="rangs" title="Voir tous les rangs">${badgeRang(rg.niveau, 56)}<span><b class="large">${rg.complet}</b><small class="chiffres">${nombre(j.points)} points au total</small>
       ${jaugeRang(rg)}</span></button>
     ${rg.prochain ? `<p class="prochain">Encore <b class="chiffres">${nombre(rg.prochain.reste)}</b> points pour <b>${rg.prochain.nom}</b></p>` : `<p class="prochain">Tu as le rang le plus haut.</p>`}
-    <div class="faits">${devant && devant !== j ? ligne("trophee", `Devant toi : ${esc(devant.nom)}`, `encore ${fmt(devant.val - j.val + 1)} ${unite(devant.val - j.val + 1)} pour passer devant`) : i === 0 ? ligne("trophee", "Tu es en tête", classes[1] ? `${fmt(j.val - classes[1].val)} ${unite(j.val - classes[1].val)} d'avance` : "Personne d'autre n'a marqué") : ""}
-      ${derriere && i > 0 ? ligne("amis", `Derrière toi : ${esc(derriere.nom)}`, `à ${fmt(j.val - derriere.val)} ${unite(j.val - derriere.val)}`) : ""}
+    <div class="faits">${devant && devant !== j ? ligne("trophee", `Devant toi : ${esc(devant.nom)}`, relatif ? `à ${fmt(devant.val)}` : `encore ${fmt(devant.val - j.val + 1)} ${unite(devant.val - j.val + 1)} pour passer devant`) : i === 0 ? ligne("trophee", "Tu es en tête", relatif ? `à ${fmt(j.val)}` : classes[1] ? `${fmt(j.val - classes[1].val)} ${unite(j.val - classes[1].val)} d'avance` : "Personne d'autre n'a marqué") : ""}
+      ${derriere && i > 0 ? ligne("amis", `Derrière toi : ${esc(derriere.nom)}`, relatif ? `à ${fmt(derriere.val)}` : `à ${fmt(j.val - derriere.val)} ${unite(j.val - derriere.val)}`) : ""}
       ${periode === "toujours" ? ligne("graphique", `+${fmt(j.gain || 0)} ${unite(j.gain || 0)}`, "ces 7 derniers jours") : ""}</div></section>`;
 }
 // Jauge du rang, coupée en trois : III, II, I.
@@ -180,15 +183,15 @@ function vuePalmares() {
     return `<article class="mois-passe"><header><b>${esc(maj(x.nom))}</b><small>${ma ? `Toi : ${placeTxt(ma)} sur ${sur}` : "Tu n'as pas joué ce mois-là"}</small></header>
       ${x.podium.map((r, i) => `<button class="mois-ligne m${i + 1} ${r.id === moi ? "moi" : ""}" data-profil="${r.id}" title="Voir le profil de ${esc(r.nom)}"><i class="medaille-n">${i + 1}</i>${avatarAmi(r.id, i ? 28 : 40, r.avatar)}<span class="qui"><b>${esc(nomDe(r.id, r.nom))}</b><small class="chiffres">${r.succes} succès${r.finis ? ` · ${nb(r.finis, "jeu fini", "jeux finis")}` : ""}</small></span><b class="pts chiffres">${nombre(r.points)}</b></button>`).join("")}</article>`; }).join("");
   const titres = Object.entries(P.saison.badges).map(([id, l]) => ({ id, n: [1, 2, 3].map((p) => l.filter((b) => b.place === p).length) })).sort((x, y) => y.n[0] - x.n[0] || y.n[1] - x.n[1] || y.n[2] - x.n[2]).slice(0, 8);
-  const series = Object.entries(P.series).map(([id, x]) => ({ id, ...x })).filter((x) => x.actuelle > 0 || x.record > 0).sort((x, y) => y.actuelle - x.actuelle || y.record - x.record).slice(0, 8);
+  const series = Object.entries(P.series).map(([id, x]) => ({ id, ...x })).filter((x) => x.semaines > 0 || x.recordSemaines > 0).sort((x, y) => y.semaines - x.semaines || y.recordSemaines - x.recordSemaines).slice(0, 8);
   return `<div class="page-palmares"><section class="mois-passes">${mois || `<div class="vide"><strong>Pas encore de mois terminé</strong>Le podium de chaque mois s'affichera ici, à partir du 1er du mois prochain.</div>`}</section>
     <aside class="panneau-amis">
       ${titres.length ? `<h3 class="section">${icone("trophee", 15)} Les plus titrés</h3><p class="desc petite">Podiums du mois sur les 12 derniers mois.</p>
         <div class="titres"><div class="titre-ligne tete"><span></span><span></span>${METAUX.map((m, k) => `<i class="medaille-n m${k + 1}">${k + 1}</i>`).join("")}</div>${titres.map((x) => `<button class="titre-ligne ${x.id === moi ? "moi" : ""}" data-profil="${x.id}">${avatarAmi(x.id, 28)}<b>${esc(nomDe(x.id))}</b>${x.n.map((v) => `<span class="chiffres ${v ? "" : "zero"}">${v}</span>`).join("")}</button>`).join("")}</div>` : ""}
       <h3 class="section">${icone("flamme", 15)} Séries en cours</h3>
-      <p class="desc petite">Jours d'affilée avec au moins un succès. Pas encore de succès aujourd'hui ? La série tient jusqu'à minuit.</p>
-      <div class="series">${series.map((x) => `<div class="serie ${x.id === moi ? "moi" : ""} ${x.aujourdhui ? "" : "en-danger"}">${avatarAmi(x.id, 28)}<b>${esc(nomDe(x.id))}</b>
-        <span class="flamme-n chiffres" title="Série en cours">${icone("flamme", 13)} ${x.actuelle}</span><small class="chiffres" title="Plus longue série">record ${x.record}</small></div>`).join("") || `<p class="desc">Aucune série en cours.</p>`}</div>
+      <p class="desc petite">Semaines d'affilée avec au moins un succès. Rien cette semaine ? La série tient jusqu'à dimanche soir.</p>
+      <div class="series">${series.map((x) => `<div class="serie ${x.id === moi ? "moi" : ""} ${x.cetteSemaine ? "" : "en-danger"}">${avatarAmi(x.id, 28)}<b>${esc(nomDe(x.id))}</b>
+        <span class="flamme-n chiffres" title="Série en cours">${icone("flamme", 13)} ${x.semaines}</span><small class="chiffres" title="Plus longue série">record ${x.recordSemaines}</small></div>`).join("") || `<p class="desc">Aucune série en cours.</p>`}</div>
     </aside></div>`;
 }
 

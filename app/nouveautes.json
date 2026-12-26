@@ -1,4 +1,24 @@
 {
+  "1.9.0": [
+    "Objectif du groupe : une barre à remplir ensemble chaque semaine, avec la part de chacun. Elle est sur l'accueil et sur le téléphone.",
+    "Bilan du groupe : un titre par ami (Couche-tard, Perle rare, Marathonien…), avec une image prête à partager. Et chaque chiffre de ton année est comparé à l'année d'avant.",
+    "Bravo : félicite un ami pour son succès en un clic. Il le reçoit même s'il n'ouvre l'app que le lendemain. Il lui faut la 1.9.",
+    "Entraide : sur chaque succès, vois quels amis l'ont déjà et lesquels le cherchent aussi.",
+    "Classement « Progression » : chacun est comparé à lui-même, un petit score peut finir premier.",
+    "Vrai podium en métal, couleurs du logo quand aucun jeu n'est lancé, et une grande notification pour un jeu fini ou un nouveau rang.",
+    "Nouvelle animation de lancement : le logo se construit, puis va se poser à sa place dans l'app.",
+    "Les séries se comptent en semaines : bien plus facile à tenir qu'un succès chaque jour.",
+    "Un jeu que tu laisses tomber ? « Ne plus me le proposer », dans la Bibliothèque.",
+    "Quand Steam ne répond pas, l'app le dit clairement, en français, au lieu de se taire ou d'accuser un profil privé."
+  ],
+  "1.8.0": [
+    "Objectif du groupe : une barre à remplir ensemble chaque semaine, avec la part de chacun. Elle est sur l'accueil et sur le téléphone.",
+    "Bilan du groupe : un titre par ami (Couche-tard, Perle rare, Marathonien…), avec une image prête à partager. Et chaque chiffre de ton année est comparé à l'année d'avant.",
+    "Classement « Progression » : chacun est comparé à lui-même, un petit score peut finir premier.",
+    "Les séries se comptent en semaines : bien plus facile à tenir qu'un succès chaque jour.",
+    "Un jeu que tu laisses tomber ? « Ne plus me le proposer », dans la Bibliothèque.",
+    "Quand Steam ne répond pas, l'app le dit clairement, en français, au lieu de se taire ou d'accuser un profil privé."
+  ],
   "1.7.0": [
     "Bravo : félicite un ami pour son succès en un clic, depuis l'accueil, la page Amis ou la cloche. Il reçoit une notification. Il lui faut aussi la 1.7.",
     "Entraide : sur chaque succès, vois quels amis l'ont déjà et lesquels le cherchent aussi, avec un message tout prêt à leur envoyer.",

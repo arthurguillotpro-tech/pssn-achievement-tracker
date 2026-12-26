@@ -72,7 +72,7 @@ function rendu() {
     ${reduit ? (suivant1 ? ligne(suivant1) : "") : `
     ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans F6</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
-    ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains objectifs<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
+    ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains succès<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2 class="rares">${icone("etoile", 13)} Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
     ${maSerie?.actuelle > 1 || autres > 0 ? `<div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`}`;
   vus = new Set((reduit ? [suivant1].filter(Boolean) : [...affRatables, ...cibles, ...prochains, ...rares]).map((s) => s.id));
@@ -117,7 +117,7 @@ ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.e
 ipcRenderer.on("erreur", (_, m) => {
   document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages (F6).</div>`;
 });
-for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse", "bravo"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
+for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse", "bravo", "objectif", "palier"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
 ipcRenderer.on("notif", (_, n) => notifs.ajouter(n)); // overlay : le moteur ne l'envoie que si elle doit s'afficher
 ipcRenderer.on("notifs-vider", () => notifs.arreter());
 // petit mot après une touche : sans son, deux secondes ; le dernier remplace le précédent

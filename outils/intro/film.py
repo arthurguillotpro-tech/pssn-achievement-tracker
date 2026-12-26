@@ -1,4 +1,4 @@
-# Film de lancement (app/intro.webm) : le logo se construit pendant que l'anneau de progression se remplit. Rendu : Blender (pip install bpy).
+# Film de lancement (app/intro.webm) : le logo se construit pièce par pièce. Rendu : Blender (pip install bpy).
 #   python film.py l=1920 h=1080 s=12 dos=images     (un aperçu : l=640 h=360 ; quelques instants seulement : t=0,1.5,2.3)
 #   python son.py                                     → son.wav
 #   ffmpeg -framerate 30 -i images/%04d.png -i son.wav -vf noise=alls=2:allf=t -c:v libvpx-vp9 -crf 24 -b:v 0 -pix_fmt yuv420p -c:a libopus -b:a 160k ../../app/intro.webm
@@ -57,10 +57,10 @@ em=N("ShaderNodeEmission"); k(cr.outputs[0],em.inputs[0]); k(m2.outputs[0],em.in
 # ---------- objets ----------
 piv=bpy.data.objects.new("pivot",None); S.collection.objects.link(piv)
 def bis(r0,r1,z0,z1,b=.02): return [(r0,z0),(r1-b,z0),(r1-b*.3,z0+b*.3),(r1,z0+b),(r1,z1-b),(r1-b*.3,z1-b*.3),(r1-b,z1),(r0,z1)]
-disque=tour("disque",[(0,-.1),(.955,-.1),(.955,.0),(0,.0)],laque)
+disque=tour("disque",[(0,-.1),(1.03,-.1),(1.03,.0),(0,.0)],laque)
 canal=tour("canal",[(.955,-.03),(1.03,-.03)],gorge); feu=tour("feu",[(.968,-.018),(.98,-.008),(1.005,-.008),(1.017,-.018)],lum)
 bord=tour("bord",[(1.03,-.13),(1.03,.028),(1.036,.036),(1.045,.04),(1.105,.04),(1.118,.034),(1.125,.02),(1.125,-.11),(1.118,-.124),(1.105,-.13),(1.03,-.13)],acier)
-levre=tour("levre",[(.938,.0),(.941,.012),(.948,.014),(.955,.01),(.957,-.03)],acier)
+levre=tour("levre",[(1.008,.0),(1.011,.012),(1.018,.016),(1.026,.012),(1.03,-.03)],acier)
 EP=.13; cs={"barre":(P(430,285)),"coche":(P(480,500)),"coin":(P(405,610))}
 barre=piece("barre",BARRE,EP,blanc,cs["barre"]); coche=piece("coche",COCHE,EP,blanc,cs["coche"]); coin=piece("coin",COIN,EP,blanc,cs["coin"])
 mm=bpy.data.materials.new("halo"); mm.use_nodes=True; nh=mm.node_tree; nh.nodes.clear(); he=nh.nodes.new("ShaderNodeEmission"); he.inputs[0].default_value=lin("1B9BFF"); ho=nh.nodes.new("ShaderNodeOutputMaterial"); nh.links.new(he.outputs[0],ho.inputs[0])
@@ -78,7 +78,7 @@ e1,lim1=encre("encre1","F4F7FC",.3); e2,lim2=encre("encre2","A9BBD6",.4)
 mot=texte("mot","PSSN","titre",1.0,0,0,e1); sous=texte("sous","Achievement Tracker","sous",.3,0,0,e2); bpy.context.view_layer.update(); sous.data.size*=mot.dimensions.x/sous.dimensions.x; bpy.context.view_layer.update(); LM=mot.dimensions.x; print("largeur",LM,sous.dimensions.x)
 # éclats de métal projetés à l'impact, aux couleurs des trophées
 import random; al_=random.Random(7); ecl=[]
-mets=[mat("ecl"+h,Base_Color=lin(h),Metallic=1,Roughness=.25)[0] for h in ("E08A4E","DDE6F4","FFC23A","3E7BFF","5FEAFF")]
+mets=[mat("ecl"+h,Base_Color=lin(h),Metallic=1,Roughness=.25)[0] for h in ("DDE6F4","8FB4FF","3E7BFF","5FEAFF","F4F8FF")]
 for i in range(46):
     an=2*math.pi*(i+al_.random()*.8)/46; t=.016+.034*al_.random()**2; bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,verts=bm.verts,vec=(t*1.6,t,t*.35)); bmesh.ops.bevel(bm,geom=bm.edges[:],offset=t*.08,segments=2,affect="EDGES"); me=bpy.data.meshes.new("ecl"); bm.to_mesh(me); bm.free(); me.materials.append(mets[int(((an/(2*math.pi))%1)*5)]); o=bpy.data.objects.new("ecl",me); S.collection.objects.link(o)
     ecl.append((o,(math.sin(an)*1.0,math.cos(an)*1.0,-.05),(math.sin(an)*(1.1+2.6*al_.random()),math.cos(an)*(1.1+2.6*al_.random()),.4+3.4*al_.random()**1.6),tuple(al_.uniform(-14,14) for _ in range(3))))
@@ -152,6 +152,7 @@ r=S.render; r.engine="CYCLES"; S.cycles.device="CPU"; S.cycles.samples=ECH; S.cy
 r.resolution_x=L; r.resolution_y=H; r.fps=IPS; r.use_motion_blur=A.get("flou","1")=="1"; r.motion_blur_shutter=.5; r.film_transparent=False; r.use_persistent_data=True; r.threads_mode="AUTO"
 S.view_settings.view_transform="Khronos PBR Neutral"; S.view_settings.exposure=.3
 r.image_settings.file_format="PNG"; S.frame_start,S.frame_end=1,NB
+canal.hide_render=feu.hide_render=True # plus d'anneau de lumière : le logo se construit seul dans sa monture
 os.makedirs(DOS,exist_ok=True)
 imgs=[int(round(float(t)*IPS))+1 for t in A["t"].split(",")] if "t" in A else range(int(A.get("de",1)),int(A.get("a",NB))+1,int(A.get("pas",1)))
 import time

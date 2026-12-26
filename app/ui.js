@@ -244,7 +244,7 @@ function battement(toujours = false) {
   document.body.classList.add("eclat");
   clearTimeout(battement.fin); battement.fin = setTimeout(() => document.body.classList.remove("eclat"), 2600);
 }
-if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse, TOUCHES_BASE }; // aussi pour main.js
+if (typeof window === "undefined" && typeof module === "object") module.exports = { dureeChasse, TOUCHES_BASE, rangPrecis }; // aussi pour main.js
 
 // Erreurs de la fenêtre : transmises au moteur, qui les note et, si la personne est d'accord, les envoie (rapports.js).
 (() => {

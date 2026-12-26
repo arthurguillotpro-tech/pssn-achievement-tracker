@@ -103,7 +103,8 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
       avant = new Map(l.map((r) => ({ ...r, lu: r.lu ?? maintenant - (r.appid % 7) * 86400000 })).filter((r) => r.minutes != null && !r.aRefaire && maintenant - r.lu < SEPT_JOURS).map((r) => [r.appid, r]));
   } catch {} // pas encore d'analyse : tout est analysé
   // jeux sans succès (logiciels, démos…) : notés à part avec leur temps de jeu, pour ne pas les redemander à Steam à chaque fois
-  const fichierVides = fichier.replace(/\.json$/, "") + "-sans-succes.json";
+  const fichierVides = fichier.replace(/\.json$/, "") + "-vides.json"; // l'ancien « -sans-succes.json » pouvait contenir de vrais jeux, rangés là après une mauvaise réponse de Steam
+  fs.rmSync(fichier.replace(/\.json$/, "") + "-sans-succes.json", { force: true });
   let vides = {};
   try { if (avant.size) vides = JSON.parse(fs.readFileSync(fichierVides, "utf8")); } catch {}
   const inchanges = tous.filter((g) => avant.get(g.appid)?.minutes === g.playtime_forever).map((g) => avant.get(g.appid));
@@ -124,10 +125,12 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
         const g = jeux[i++];
         try {
           const r = await insister(() => jeu(cfg, g, steamId, exceptions), pauses);
-          if (r) resultats.push(r); else videsApres[g.appid] = g.playtime_forever;
+          if (r) resultats.push(r);
+          else if (anciens.get(g.appid)?.total) reporter(g); // il avait des succès : Steam a mal répondu, on garde ce qu'on savait
+          else videsApres[g.appid] = g.playtime_forever;
           deSuite = 0;
         } catch (e) {
-          if (/^Steam a répondu 5/.test(e.message) && (await sansSucces(g.appid))) { videsApres[g.appid] = g.playtime_forever; progres(++faits, jeux.length); continue; }
+          if (/^Steam a répondu 5/.test(e.message) && !anciens.get(g.appid)?.total && (await sansSucces(g.appid))) { videsApres[g.appid] = g.playtime_forever; progres(++faits, jeux.length); continue; }
           reporter(g); dernier = e;
           if (definitive(e) || ++deSuite >= PANNE) arret ||= e;
         }

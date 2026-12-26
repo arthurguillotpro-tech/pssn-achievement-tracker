@@ -16,7 +16,7 @@ module.exports = function creerBravos({ dossier, moi, membres, possede, succesMo
     try { ecrireSur(FICHIER, JSON.stringify(d)); } catch {} // fichier bloqué : au pire un bravo pourra repartir une 2e fois
   };
   const etat = () => ({ envoyes: Object.keys(d.envoyes), app: Object.keys(d.app).filter((id) => Date.now() - d.app[id] < 30 * JOUR) });
-  const recents = (o, garde = () => true) => Object.entries(o).filter(([k, t]) => Date.now() - t < JOUR && garde(k)).length;
+  const recents = (o, garde = () => true) => Object.entries(o).filter(([k, t]) => Math.abs(Date.now() - t) < JOUR && garde(k)).length;
 
   // Un ami vu sur l'app, en 1.7 ou plus : il peut recevoir un bravo.
   function vuSurApp(id, version) {
@@ -25,12 +25,17 @@ module.exports = function creerBravos({ dossier, moi, membres, possede, succesMo
     d.app[id] = Date.now(); sauver(); change();
   }
 
-  async function envoyer({ de, appid, id }) {
-    const cle = `${de}:${appid}:${id}`;
+  const enRoute = new Map(); // double clic : les deux attendent la même réponse
+  function envoyer(x) {
+    const cle = `${x.de}:${x.appid}:${x.id}`;
+    if (!enRoute.has(cle)) enRoute.set(cle, partir(x, cle).finally(() => enRoute.delete(cle)));
+    return enRoute.get(cle);
+  }
+  async function partir({ de, appid, id }, cle) {
     if (!membres().includes(de) || !Number.isInteger(appid) || typeof id !== "string" || !id || id.length > 120) return { erreur: "Ce succès ne peut pas recevoir de bravo." };
     if (d.envoyes[cle]) return { ok: true };
     if (recents(d.envoyes) >= 20) return { erreur: "20 bravos aujourd'hui, c'est le maximum. Reviens demain !" };
-    d.envoyes[cle] = Date.now(); // noté tout de suite : un double clic n'en envoie qu'un
+    d.envoyes[cle] = Date.now(); // noté tout de suite : compte dans les 20 du jour
     if (!(await publier({ s: moi(), d: de, a: appid, i: id }))) { delete d.envoyes[cle]; change(); return { erreur: "Le bravo n'est pas parti. Vérifie ta connexion." }; }
     sauver(); change();
     return { ok: true };

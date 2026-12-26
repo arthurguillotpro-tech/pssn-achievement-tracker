@@ -42,17 +42,23 @@ function pageBilan() {
   const paliers = Object.fromEntries(Object.keys(PALIERS).map((id) => [id, annee.filter((d) => palierDuPct(d[1]) === id).length]));
   const [type, pourquoi] = typeDeChasseur(annee, parJeu, finisAnnee.length, annee.length, cetteAnnee);
   const jeuAn = parJeu[0].g;
+  // l'année d'avant, juste pour situer : jamais de rouge ni de flèche
+  const avant = jeux.flatMap((g) => (g.deblocages || []).filter(([q]) => q >= new Date(an - 1, 0, 1) / 1000 && q < debut)), finisAvant = jeux.filter((g) => g.total && g.restants === 0 && finiLe(g) >= new Date(an - 1, 0, 1) / 1000 && finiLe(g) < debut).length;
+  const hier = (n) => (avant.length ? `<small class="an-dernier chiffres">${an - 1} : ${nombre(n)}</small>` : "");
+  const duMois = mois.map((n, m) => { const c = new Map(); for (const [q, , , g] of annee) if (new Date(q * 1000).getMonth() === m) c.set(g.nom, (c.get(g.nom) || 0) + 1); return n ? `${nombre(n)} succès, surtout sur ${[...c].reduce((a, b) => (b[1] > a[1] ? b : a))[0]}` : "Aucun succès"; });
+  const groupe = etat.passione?.annees?.[an] || [], moi = moiId(), nomDe = (x) => (x.id === moi ? "Toi" : etat.amis?.profils?.[x.id]?.nom || x.nom);
   // de quoi dessiner la carte à partager (bouton Partager)
-  etat.carteBilan = { an, succes: annee.length, points, jours: jours.size, finis: finisAnnee.length, jeuAn: jeuAn.nom, nJeuAn: parJeu[0].n, type, rare: plusRare ? { nom: plusRare[2], pct: plusRare[1], jeu: plusRare[3].nom } : null, paliers };
+  etat.carteBilan = { an, succes: annee.length, points, jours: jours.size, finis: finisAnnee.length, jeuAn: jeuAn.nom, nJeuAn: parJeu[0].n, type, rare: plusRare ? { nom: plusRare[2], pct: plusRare[1], jeu: plusRare[3].nom } : null, paliers, groupe: groupe.map((x) => ({ ...x, nom: etat.amis?.profils?.[x.id]?.nom || x.nom })) };
   const partage = menu("partage", `${icone("partager", 14)}<span>Partager</span>`, choixMenu('data-partager-bilan="copier"', "Copier l'image", { avant: icone("image", 15), aide: "À coller où tu veux" })
+    + (groupe.length ? choixMenu('data-partager-bilan="groupe"', "Copier l'image du groupe", { avant: icone("amis", 15), aide: "Le titre de chacun" }) : "")
     + (etat.reglages.discordOk ? choixMenu('data-partager-bilan="discord"', "Publier sur Discord", { avant: icone("message", 15), aide: "Dans le salon relié" }) : ""), { titre: "Partager ton bilan" });
   return `<div class="bilan">
     <div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Calculé à partir de tes dates de déblocage Steam.</p></div><div class="entete-actions">${choixAn}${partage}</div></div>
     <div class="stats">
-      <div class="or"><b class="chiffres">${nombre(annee.length)}</b><span>succès débloqués</span></div>
-      <div><b class="chiffres">${nombre(points)}</b><span>points gagnés</span></div>
-      <div><b class="chiffres">${jours.size}</b><span>jours de chasse</span></div>
-      <div><b class="chiffres">${finisAnnee.length}</b><span>jeux terminés à 100 %</span></div>
+      <div class="or"><b class="chiffres">${nombre(annee.length)}</b><span>succès débloqués</span>${hier(avant.length)}</div>
+      <div><b class="chiffres">${nombre(points)}</b><span>points gagnés</span>${hier(avant.reduce((n, x) => n + PALIERS[palierDuPct(x[1])].points, 0))}</div>
+      <div><b class="chiffres">${jours.size}</b><span>${jours.size > 1 ? "jours" : "jour"} de chasse</span>${hier(new Set(avant.map(([q]) => new Date(q * 1000).toDateString())).size)}</div>
+      <div><b class="chiffres">${finisAnnee.length}</b><span>${finisAnnee.length > 1 ? "jeux terminés" : "jeu terminé"} à 100 %</span>${hier(finisAvant)}</div>
       <div><b class="chiffres">${meilleurN}</b><span>succès le ${new Date(meilleurJour).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}, ton record</span></div>
     </div>
     <div class="cartes-bilan">
@@ -62,8 +68,10 @@ function pageBilan() {
         <b>${esc(plusRare[2])}</b><small>${esc(plusRare[3].nom)} · ${pctTxt(plusRare[1])} des joueurs · ${new Date(plusRare[0] * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</small>` : `<small>Aucun trophée or ou plus ${cetteAnnee}.</small>`}</div>
       <div class="carte-bilan"><h3>Ton profil de chasseur</h3><span class="gros">${icone("ruban", 42)}</span><b>${type}</b><small>${pourquoi}</small></div>
     </div>
+    ${groupe.length ? `<section class="annee-groupe"><h3 class="section">${icone("amis", 15)} Votre année à ${groupe.length}</h3><p class="desc petite">Un titre chacun : ce qui le distingue le plus des autres. Calculé avec les amis que tu suis.</p>
+      <div class="titres-groupe">${groupe.map((x) => `<button class="titre-ami ${x.id === moi ? "moi" : ""}" data-profil="${x.id}" title="Voir le profil de ${esc(nomDe(x))}">${avatarAmi(x.id, 44, x.avatar)}<span><b>${esc(x.titre)}</b><span>${esc(nomDe(x))}</span><small>${esc(x.pourquoi)}</small></span></button>`).join("")}</div></section>` : ""}
     <div class="graph"><div class="graph-titre">${icone("graphique", 14)} Mois par mois</div>
-      <div class="barres mois">${mois.map((n, m) => `<div class="barre-jour" title="${n} succès"><i style="height:${(n / maxMois) * 100}%"></i><span>${new Date(an, m, 1).toLocaleDateString("fr-FR", { month: "short" })}</span></div>`).join("")}</div></div>
+      <div class="barres mois">${mois.map((n, m) => `<div class="barre-jour" title="${esc(duMois[m])}"><i style="height:${(n / maxMois) * 100}%"></i><span>${new Date(an, m, 1).toLocaleDateString("fr-FR", { month: "short" })}</span></div>`).join("")}</div></div>
     <div class="stats">${Object.entries(PALIERS).map(([id, p]) => `<div class="palier" style="--p:${p.couleur}"><b class="chiffres">${gemme(id)}${paliers[id]}</b><span>trophées ${p.article}</span></div>`).join("")}</div>
     ${finisAnnee.length ? `<h3 class="section">Terminés à 100 % en ${an}</h3><div class="grille vitrine bilan-vitrine">${finisAnnee.map((g) => `
       <div class="capsule fini"><span class="affiche"><span>${esc(g.nom)}</span><img src="${esc(g.images?.capsule || art(g.appid, "library_600x900.jpg"))}" loading="lazy" data-secours="retirer"></span>
@@ -72,8 +80,8 @@ function pageBilan() {
 }
 
 
-// Carte image du bilan (1200 × 630, le format des aperçus Discord) dessinée dans un canvas, aux couleurs du thème.
-async function dessinerBilan(d) {
+// Ce que partagent les deux images : le fond aux couleurs du thème, la signature et de quoi écrire.
+async function fondCarte() {
   await document.fonts.ready;
   const c = document.createElement("canvas"); c.width = 1200; c.height = 630;
   const g = c.getContext("2d"), css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim() || "#888";
@@ -89,12 +97,27 @@ async function dessinerBilan(d) {
   const texte = (t, x, y, taille, poids = 600, couleur = v("--texte"), max = 0) => {
     g.font = `${poids} ${taille}px ${POLICE}`; g.fillStyle = couleur;
     let s = String(t); if (max) while (g.measureText(s).width > max && s.length > 3) s = s.slice(0, -2).trimEnd() + "…";
-    g.fillText(s === String(t) ? s : s, x, y);
+    g.fillText(s, x, y);
   };
+  texte("PSSN Achievement Tracker", 60, 588, 20, 500, v("--texte-pale"));
+  return { c, g, v, texte };
+}
+// Carte image du groupe : le titre de chacun, sur deux colonnes (10 personnes au plus). Sans les avatars : ils viennent d'un autre site, l'image ne pourrait plus être copiée.
+async function dessinerGroupe(d) {
+  const { c, g, v, texte } = await fondCarte(), l = d.groupe.slice(0, 10), pas = l.length > 8 ? 76 : 94;
+  texte(`Notre année ${d.an} sur Steam`, 60, 108, 52, 800);
+  l.forEach((x, i) => { const cx = 60 + (i % 2) * 550, y = 150 + Math.floor(i / 2) * pas; g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(cx, y, 530, pas - 12, 16); g.fill();
+    texte(x.titre, cx + 22, y + pas * 0.37, 25, 800, v("--texte"), 270); texte(x.nom, cx + 508 - 200, y + pas * 0.37, 20, 600, v("--bleu"), 200); texte(x.pourquoi, cx + 22, y + pas * 0.7, 18, 500, v("--texte-doux"), 486); });
+  return c.toDataURL("image/png");
+}
+
+// Carte image du bilan (1200 × 630, le format des aperçus Discord) dessinée dans un canvas, aux couleurs du thème.
+async function dessinerBilan(d) {
+  const { c, g, v, texte } = await fondCarte();
   const nom = etat.amis?.profils?.[moiId()]?.nom || "";
   texte(`Mon année ${d.an} sur Steam`, 60, 110, 56, 800);
   texte(nom ? `${nom} · ${d.type}` : d.type, 60, 156, 26, 500, v("--texte-doux"), 640);
-  const stats = [[nombre(d.succes), "succès débloqués"], [nombre(d.points), "points gagnés"], [String(d.finis), d.finis > 1 ? "jeux finis à 100 %" : "jeu fini à 100 %"], [String(d.jours), "jours de chasse"]];
+  const stats = [[nombre(d.succes), "succès débloqués"], [nombre(d.points), "points gagnés"], [String(d.finis), d.finis > 1 ? "jeux finis à 100 %" : "jeu fini à 100 %"], [String(d.jours), d.jours > 1 ? "jours de chasse" : "jour de chasse"]];
   stats.forEach(([n, lib], i) => { const x = 60 + (i % 2) * 300, y = 270 + Math.floor(i / 2) * 140;
     texte(n, x, y, 64, 800, i === 0 ? v("--or") : v("--texte")); texte(lib, x, y + 34, 22, 500, v("--texte-doux")); });
   g.fillStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.roundRect(700, 210, 440, 300, 24); g.fill();
@@ -103,6 +126,5 @@ async function dessinerBilan(d) {
   texte(`${nombre(d.nJeuAn)} succès`, 730, 332, 20, 500, v("--texte-doux"));
   if (d.rare) { texte("Succès le plus rare", 730, 392, 20, 600, v("--texte-pale")); texte(d.rare.nom, 730, 428, 26, 700, v("--texte"), 380);
     texte(`${pctTxt(d.rare.pct)} des joueurs · ${d.rare.jeu}`, 730, 460, 19, 500, v("--texte-doux"), 380); }
-  texte("PSSN Achievement Tracker", 60, 588, 20, 500, v("--texte-pale"));
   return c.toDataURL("image/png");
 }

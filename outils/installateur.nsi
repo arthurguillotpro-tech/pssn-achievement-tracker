@@ -28,6 +28,9 @@ VIAddVersionKey /LANG=1036 "LegalCopyright" "Passione"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Installer ${NOM}"
 !define MUI_WELCOMEPAGE_TEXT "Tes succès Steam en direct pendant que tu joues, tes trophées, tes points et le classement entre amis.$\r$\n$\r$\nL'installation prend quelques secondes et ne demande pas de droits administrateur."
+!define MUI_FINISHPAGE_TEXT "C'est installé. Au premier lancement, l'app t'aide à relier ton compte Steam."
+!define MUI_ABORTWARNING_TEXT "Tu veux vraiment arrêter l'installation ?"
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "L'app va être retirée de ce PC. Tes données (clé, objectifs, amis) sont gardées : si tu la réinstalles, tu retrouves tout."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Lancer ${NOM}"
 !insertmacro MUI_PAGE_WELCOME

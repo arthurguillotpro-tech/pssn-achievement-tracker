@@ -123,9 +123,14 @@ const testSansSucces = (async () => {
     panne = () => false; ({ r, p } = await lancer());
     assert.deepStrictEqual([r.find((x) => x.appid === 105).aRefaire, p], [undefined, ["1/1"]]);
     // jeu sans aucun succès qui répond 500 (Spring Dash) : classé « sans succès », ni signalé ni redemandé
+    fs.writeFileSync(f2, JSON.stringify(JSON.parse(fs.readFileSync(f2, "utf8")).filter((x) => x.appid !== 105)));
     vide = true; panne = (id) => id === 105; jeux[5].playtime_forever = 95; ({ r } = await lancer());
     assert.deepStrictEqual([r.reportes, r.some((x) => x.appid === 105)], [[], false]);
     ({ p } = await lancer()); assert.deepStrictEqual(p, ["0/0"]); vide = false;
+    // jeu connu avec ses succès, mais Steam répond « rien » une fois : on garde ce qu'on savait, et il est redemandé
+    jeux[6].playtime_forever = 90; panne = Object.assign((id) => id === 106, { code: 400 }); ({ r } = await lancer());
+    assert.deepStrictEqual([r.find((x) => x.appid === 106)?.faits, r.reportes], [1, ["Jeu 106"]]);
+    panne = () => false; ({ r, p } = await lancer()); assert.deepStrictEqual([r.find((x) => x.appid === 106).aRefaire, p], [undefined, ["1/1"]]);
     // Steam entièrement en panne, ou clé refusée : une erreur claire et le fichier d'avant intact
     const intact = fs.readFileSync(f2, "utf8");
     panne = () => true; await assert.rejects(lancer({ complet: true }), /500/);

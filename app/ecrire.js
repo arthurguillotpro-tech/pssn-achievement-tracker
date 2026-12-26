@@ -8,6 +8,9 @@ module.exports = function ecrireSur(fichier, texte) {
     fs.renameSync(tmp, fichier);
   } catch (e) {
     try { fs.rmSync(tmp, { force: true }); } catch {}
+    if (e.code === "ENOSPC") throw e; // disque plein : écrire par-dessus viderait le bon fichier
     fs.writeFileSync(fichier, texte); // fichier verrouillé un instant (antivirus…) : écriture directe
   }
 };
+// Fichier illisible au démarrage : mis de côté avant que l'app en écrive un neuf, pour pouvoir le réparer.
+module.exports.mettreDeCote = (fichier) => { try { if (fs.statSync(fichier).size) fs.copyFileSync(fichier, `${fichier}.abime`); } catch {} };

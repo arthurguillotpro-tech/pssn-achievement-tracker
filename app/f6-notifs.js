@@ -2,7 +2,7 @@
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- centre de notifications ----------
 $("vers-reglages").innerHTML = icone("reglages", 16);
-const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse", "bravo"].includes(n.canal)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
+const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse", "bravo", "objectif"].includes(n.canal)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
 function jourCentre(t) {
   const minuit = new Date().setHours(0, 0, 0, 0);
   return t >= minuit ? "Aujourd'hui" : t >= minuit - 864e5 ? "Hier" : new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -154,7 +154,7 @@ function lignesNotifs(r, ligne, bascule, choix, choixListe) {
     ligne("Les afficher", "Avec l'overlay : seulement quand il est affiché. En jeu : aussi quand tu l'as masqué (la notification apparaît seule). Partout : aussi hors jeu, sur ton bureau.", choix("notifs", [["overlay", "Avec l'overlay"], ["jeu", "En jeu"], ["partout", "Partout"]])),
     ligne("Au lancement d'un jeu", "Une petite notification te dit que le suivi marche, et où tu en es.", bascule("notifDebut")),
     ligne("Photo du trophée", "L'app photographie ton écran au moment du trophée, notification comprise, et la range dans tes Images. Elle reste sur ton PC. Un jeu en plein écran exclusif peut donner une image noire.",
-      `${choix("capture", [["non", "Jamais"], ["rares", "Les rares"], ["toutes", "Toutes"]])}<button class="bouton second petit" data-notif-photos title="Ouvrir le dossier des photos" aria-label="Ouvrir le dossier des photos">${icone("dossier", 14)}</button>`)];
+      `${choix("capture", [["non", "Jamais"], ["rares", "Or et plus"], ["toutes", "Toutes"]])}<button class="bouton second petit" data-notif-photos title="Ouvrir le dossier des photos" aria-label="Ouvrir le dossier des photos">${icone("dossier", 14)}</button>`)];
 }
 
 // Clics de la cloche et de la page de réglages. Renvoie true si le clic était pour elles.

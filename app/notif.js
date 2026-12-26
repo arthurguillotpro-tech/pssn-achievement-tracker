@@ -2,10 +2,10 @@
 // Le même code dessine l'overlay, la fenêtre de notifications, OBS et l'aperçu des réglages : ce que tu vois en réglant est ce que tu auras en jeu.
 // Chargé aussi par le moteur (main.js) pour les catégories, les durées et les réglages reçus d'un ami.
 const CATS_NOTIF = {
-  ordinaire: { nom: "Trophées", aide: "Tes trophées de bronze et d'argent" },
-  rare: { nom: "Trophées rares", aide: "Tes trophées d'or, de saphir et de diamant" },
-  cent: { nom: "Grands moments", aide: "Un jeu ou un DLC à 100 %, un nouveau rang" },
-  amis: { nom: "Amis", aide: "Leurs trophées et le classement" },
+  ordinaire: { nom: "Bronze et argent", aide: "Tes trophées de bronze et d'argent" },
+  rare: { nom: "Or et plus", aide: "Tes trophées d'or, de saphir et de diamant" },
+  cent: { nom: "Grands moments", aide: "Un jeu ou un DLC à 100 %, un nouveau rang, l'objectif du groupe" },
+  amis: { nom: "Amis", aide: "Leurs trophées, leurs bravos et le classement" },
 };
 const STYLES_NOTIF = { medaillon: "Médaillon", carte: "Carte", ruban: "Ruban", capsule: "Capsule", affiche: "Affiche", mini: "Mini" };
 const SONS_NOTIF = { carillon: "Carillon", cristal: "Cristal", arcade: "Arcade", velours: "Velours", fichier: "Mes sons", aucun: "Aucun son" };
@@ -51,7 +51,7 @@ function bordNotif(r) {
   const { x, y } = propreXY(r.notifXY), c = x < 34 ? "-gauche" : x > 66 ? "-droite" : ""; return (y < 50 ? "haut" : "bas") + c;
 }
 const entreBornes = (v, min, max, base) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(min, Math.min(max, Math.round(Number(v)))) : base);
-const categorieNotif = (canal, n) => (canal === "debut" ? "ordinaire" : canal === "debloque" ? (n.fini ? "cent" : ["or", "saphir", "diamant"].includes(n.palier) ? "rare" : "ordinaire") : canal === "rang" || canal === "ensemble" ? "cent" : "amis");
+const categorieNotif = (canal, n) => (canal === "debut" ? "ordinaire" : canal === "debloque" ? (n.fini ? "cent" : ["or", "saphir", "diamant"].includes(n.palier) ? "rare" : "ordinaire") : ["rang", "ensemble", "objectif"].includes(canal) ? "cent" : canal === "palier" ? "ordinaire" : "amis");
 
 // Style à partager : un petit texte à coller sur Discord. Aucun fichier, aucun code : seulement les choix ci-dessus.
 const enBase = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/=+$/, ""), deBase = (t) => new TextDecoder().decode(Uint8Array.from(atob(t), (c) => c.charCodeAt(0))); // accents compris
@@ -75,6 +75,8 @@ function decrireNotif(canal, n, seuil = 5) {
     : { ...d, couleur: p.couleur, quoi: n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.groupe ? n.jeu : n.succes, sous: n.groupe ? `Dont « ${n.succes} »` : n.ensemble ? "Sur ta partie en ce moment" : `${n.jeu}${n.pct != null ? `, ${pctTxt(n.pct)} des joueurs` : ""}`, detail: n.groupe ? "" : detailAmi(n), image: n.avatar, rond: true, ic: "amis", palier: n.palier, son: "ami" };
   if (canal === "depasse") { const moi = n.sens === "moi"; return { ...d, couleur: moi ? "var(--bleu)" : "#ff8a5c", quoi: "Classement", titre: moi ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`, image: n.avatar, rond: true, ic: "trophee", son: moi ? "rang" : "ami" }; }
   if (canal === "bravo") return { ...d, couleur: "#ffcc33", quoi: "Bravo !", titre: phraseBravo(n), sous: `Pour « ${n.succes} »${n.jeu ? `, ${n.jeu}` : ""}`, image: n.avatar, rond: true, ic: "etoile", son: "ami" };
+  if (canal === "objectif") return { ...d, couleur: "#ffcc33", quoi: "Objectif du groupe atteint", titre: `${nombre(n.total)} points à ${n.joueurs}`, sous: n.suite > 1 ? `${n.suite}e semaine réussie d'affilée. Bien joué !` : "Bien joué, tout le monde !", palier: "or", ic: "amis", son: "rang", fort: true, eclats: true };
+  if (canal === "palier") return { ...d, couleur: "var(--bleu)", quoi: "Nouveau palier", titre: n.nom, sous: n.prochain ? `${n.prochain.nom} dans ${nombre(n.prochain.reste)} points` : "", rang: n.niveau, son: "argent" };
   if (canal === "ensemble") return { ...d, couleur: "var(--bleu)", quoi: "Terminé à 100 %", titre: n.nom, sous: `${n.total} succès sur ${n.total}${n.chrono ? `, ${n.chrono}` : ""} · ${n.jeu}`, ic: "ruban", son: "rang", fort: true, eclats: true };
   if (canal === "debut") return { ...d, couleur: "var(--bleu)", quoi: "Suivi en direct", titre: n.nom, sous: n.faits ? `${n.faits} succès sur ${n.total}, encore ${n.total - n.faits}` : `${n.total} succès à débloquer`, ic: "lecture", image: n.image, rond: true, son: "aucun", faits: n.faits, total: n.total, pose: true };
   if (canal === "rang") return { ...d, couleur: { 9: "#b06bff", 10: "#4f8dff", 11: "#8fe6ff" }[n.niveau] || "#ffcc33", quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", rang: n.niveau, son: "rang", fort: true };

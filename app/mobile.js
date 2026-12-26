@@ -6,7 +6,7 @@ const etat = { jeu: null, amis: null, moi: null, reglages: {}, autre: null, char
 const pref = { vibrer: true, son: false, eveil: false, grand: false, ...memo.pref };
 const garder = () => { try { localStorage.setItem("pssn", JSON.stringify({ vue: etat.vue, pref })); } catch {} };
 const nb = (n, mot, pluriel) => `${nombre(n)} ${n > 1 ? pluriel || mot + "s" : mot}`;
-const ilYa = (ts) => { const m = Math.max(1, Math.round((Date.now() / 1000 - ts) / 60)); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; };
+const ilYa = (ts) => { const m = Math.max(1, Math.round((Date.now() / 1000 - ts) / 60)), j = Math.round(m / 1440); return m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : j < 60 ? `il y a ${j} j` : j < 700 ? `il y a ${Math.round(j / 30.44)} mois` : `il y a ${Math.round(j / 365.25)} ans`; };
 const jeuVu = () => etat.autre || etat.jeu;
 const large = matchMedia("(min-width: 900px) and (min-height: 521px)"); // tablette : la fiche reste ouverte à droite
 document.addEventListener("error", (e) => { if (e.target.tagName === "IMG") secourir(e.target); }, true);
@@ -126,7 +126,7 @@ const avatar = (m, t = 40) => `<span class="avatar" style="--t:${t}px">${m.avata
 function pageAmis() {
   const a = etat.amis; if (!a) return vide("Pas encore d'amis", "Choisis tes amis Steam à suivre sur ton PC, page Amis.");
   const autres = a.membres.filter((m) => !m.moi), jouent = autres.filter((m) => m.jeu), classe = a.membres.filter((m) => m.points != null).sort((x, y) => y.points - x.points);
-  return `<div class="defile"><header class="titre"><h1 class="large">Amis</h1><p>${jouent.length ? `${nb(jouent.length, "joue", "jouent")} en ce moment` : "Personne ne joue en ce moment"}, ${nb(autres.filter((m) => m.enLigne).length, "en ligne", "en ligne")}.</p></header><div class="cartes">
+  return `<div class="defile"><header class="titre"><h1 class="large">Amis</h1><p>${jouent.length ? `${nb(jouent.length, "joue", "jouent")} en ce moment` : "Personne ne joue en ce moment"}${autres.some((m) => m.enLigne) ? `, ${nb(autres.filter((m) => m.enLigne).length, "en ligne", "en ligne")}` : ""}.</p></header><div class="cartes">
     ${jouent.length ? `<section class="carte"><h2>${icone("lecture", 16)} En ce moment</h2>${jouent.map((m) => `<div class="ligne">${avatar(m)}<span class="texte"><b>${esc(m.nom)}</b><small class="vert">${esc(m.jeu)}</small></span>${m.jeuId ? `<img class="mini-jeu" src="/img/${m.jeuId}/header" alt="" loading="lazy" data-secours="retirer">` : ""}</div>`).join("")}</section>` : ""}
     <section class="carte"><h2>${icone("ruban", 16)} Derniers succès</h2>${a.fil.map((e) => `<div class="ligne"><span class="icone-succes p-${e.palier || palierDuPct(e.pct)}">${e.icone ? `<img src="${esc(e.icone)}" alt="" loading="lazy">` : gemme(e.palier || palierDuPct(e.pct))}</span><span class="texte"><b>${esc(e.succes || "Un trophée")}</b><small>${esc(e.nom)} · ${esc(e.jeu)} · ${ilYa(e.quand)}</small>${e.cachee || e.desc ? `<small class="quoi-faire">${e.cachee ? "Succès caché, pour ne rien te dévoiler" : esc(e.desc)}</small>` : ""}</span></div>`).join("") || `<p class="rien">Rien de neuf ces derniers jours.</p>`}</section>
     <section class="carte"><h2>${icone("trophee", 16)} Classement</h2>${classe.map((m, i) => `<div class="ligne ${m.moi ? "moi" : ""}"><span class="place chiffres">${i + 1}</span>${avatar(m, 36)}<span class="texte"><b>${esc(m.nom)}</b><small>${m.niveau != null ? `${badgeRang(m.niveau, 18)} ${rangPrecis(m.points).complet}` : ""}</small></span><b class="points chiffres">${nombre(m.points)}</b></div>`).join("")}</section></div></div>`;
@@ -139,8 +139,9 @@ function pageMoi() {
   return `<div class="defile"><div class="cartes">
     <section class="carte profil">${badgeRang(g.niveau, 84)}<div><h1 class="large">${esc(moi?.nom || g.nom)}</h1><p>${rg.complet} · <b class="chiffres">${nombre(m.points)}</b> points</p>
       ${rg.prochain ? `<span class="jauge progres"><i style="width:${rg.pct}%"></i></span><small>${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points</small>` : "<small>Le rang le plus haut</small>"}</div></section>
-    <section class="carte trio"><div><b class="chiffres">${m.serie?.actuelle || 0}</b><small>${m.serie?.actuelle > 1 ? "jours" : "jour"} d'affilée</small></div>
+    <section class="carte trio"><div><b class="chiffres">${m.serie?.semaines || 0}</b><small>${m.serie?.semaines > 1 ? "semaines" : "semaine"} d'affilée</small></div>
       <div><b class="chiffres">${m.saison?.place ? `${m.saison.place}<sup>${m.saison.place === 1 ? "er" : "e"}</sup>` : "–"}</b><small>ce mois-ci</small></div><div><b class="chiffres">${m.finis || 0}</b><small>${m.finis > 1 ? "jeux" : "jeu"} à 100 %</small></div></section>
+    ${m.objectif ? `<section class="carte"><h2>${icone("amis", 16)} Objectif du groupe</h2><span class="jauge progres"><i style="width:${Math.min(100, (m.objectif.total / m.objectif.cible) * 100)}%"></i></span><p class="note-objectif">${m.objectif.atteint ? "<b>Atteint cette semaine !</b>" : `<b class="chiffres">${nombre(m.objectif.total)}</b> points sur ${nombre(m.objectif.cible)} cette semaine.`} Ta part : <b class="chiffres">${nombre(m.objectif.part)}</b>.</p></section>` : ""}
     <section class="carte"><h2>${icone("ecran", 16)} Sur ton PC</h2>
       ${interrupteur('data-action="overlay"', r.overlay, "Overlay affiché", "Comme la touche F9")}${interrupteur('data-action="reduit"', r.reduit, "Overlay réduit", "Juste la progression et un objectif")}
       ${interrupteur('data-action="rares"', r.rares, "Succès rares", "Dans l'overlay")}${interrupteur('data-action="silence"', r.silence, "Ne pas déranger", "Plus de notification à l'écran du PC. Ce téléphone les reçoit toujours.")}</section>
@@ -164,7 +165,7 @@ function fiche() {
     <div class="bloc">${esc(phraseRarete(s, etat.reglages.seuil))}.<span class="jauge"><i style="width:${s.pct ?? 0}%;background:var(--p)"></i></span></div>
     <div class="actions"><a class="bouton" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener noreferrer">${icone("lecture", 16)} Vidéo</a>
       <a class="bouton second" href="https://www.google.com/search?q=${q}+guide" target="_blank" rel="noopener noreferrer">${icone("lien", 16)} Guide</a>
-      ${s.fait ? "" : `<button class="bouton second large-bouton" data-epingler>${icone("epingle", 16)} ${ep ? "Retirer de mes objectifs" : "Épingler dans l'overlay"}</button>`}</div></div>`;
+      ${s.fait ? "" : `<button class="bouton second large-bouton" data-epingler>${icone("epingle", 16)} ${ep ? "Retirer des objectifs" : "Épingler dans l'overlay"}</button>`}</div></div>`;
 }
 function ouvrirFiche(id) {
   etat.choix = id;
@@ -250,6 +251,8 @@ function annonceDe(canal, n) {
   if (canal === "rang") return { quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", couleur: "#ffcc33", rang: n.niveau, son: "rang", fort: true };
   if (canal === "ensemble") return { quoi: "Terminé à 100 %", titre: n.nom, sous: n.jeu, couleur: "var(--bleu)", ic: "ruban", son: "rang", fort: true };
   if (canal === "depasse") return { quoi: "Classement", titre: n.sens === "moi" ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: `${nombre(n.moi)} points pour toi, ${nombre(n.points)} pour ${n.nom}`, couleur: "var(--bleu)", image: n.avatar, son: "ami" };
+  if (canal === "objectif") return { quoi: "Objectif du groupe atteint", titre: `${nombre(n.total)} points à ${n.joueurs}`, sous: n.suite > 1 ? `${n.suite}e semaine réussie d'affilée` : "Bien joué, tout le monde !", couleur: "#ffcc33", palier: "or", son: "rang", fort: true };
+  if (canal === "palier") return { quoi: "Nouveau palier", titre: n.nom, sous: n.prochain ? `${n.prochain.nom} dans ${nombre(n.prochain.reste)} points` : "", couleur: "var(--bleu)", rang: n.niveau, son: "argent" };
   if (canal === "bravo") return { quoi: "Bravo !", titre: phraseBravo(n), sous: `Pour « ${n.succes} »${n.jeu ? `, ${n.jeu}` : ""}`, couleur: "#ffcc33", image: n.avatar, son: "ami" };
   if (canal === "erreur") return { titre: "Souci sur ton PC", sous: String(n), couleur: "#ff9b9b", ic: "alerte" };
   return null;

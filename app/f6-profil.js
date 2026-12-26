@@ -61,7 +61,7 @@ function contenuProfil() {
   if (!d) return `<div class="profil"><div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
   const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [], o = i.objets, b = i.badges;
   const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";
-  const [cs, txtStatut] = i.erreur ? ["hors", esc(i.erreur)] : statutProfil(i);
+  const [cs, txtStatut] = i.erreur ? ["hors", "Profil illisible pour l'instant"] : statutProfil(i);
   const moiTotaux = etat.amis?.moi;
   const ecart = !moi && t && moiTotaux ? t.points - moiTotaux.points : null;
   const rares = d.rares || [], tous = d.derniers || []; // préparés par le moteur, avec le vrai nom et l'icône du succès
@@ -93,17 +93,18 @@ function contenuProfil() {
         <span class="trophee-geant">${badgeRang(t.rang.niveau, 92)}</span>
         <b class="large">${rangPrecis(t.points).complet}</b>
         <span class="points chiffres">${nombre(t.points)} points</span>
-        ${(() => { const rg = rangPrecis(t.points); return `${jaugeRang(rg)}<small>${rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points` : "Rang maximum"}</small>`; })()}
+        ${(() => { const rg = rangPrecis(t.points); return `${jaugeRang(rg)}<small>${rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points` : "Le rang le plus haut"}</small>`; })()}
         ${ecart !== null ? `<small class="${ecart > 0 ? "ko" : "ok"}">${ecart > 0 ? `${nombre(ecart)} points d'avance sur toi` : ecart < 0 ? `${nombre(-ecart)} points de retard sur toi` : "À égalité avec toi"}</small>` : ""}
       </div>` : ""}
     </section>
-    ${!t ? `<div class="vide">${moi ? "<strong>Pas encore de points</strong>Va dans Bibliothèque et clique sur « Mettre à jour »."
-        : d.infos?.prive || etat.amis?.scores?.[id]?.erreur ? `<strong>Profil privé</strong>${esc(nom)} doit mettre « Détails des jeux » en public dans sa confidentialité Steam pour que ses succès apparaissent.`
-        : `<strong>Scores pas encore calculés</strong>Va dans Amis et clique sur « Mettre à jour les scores ».`}</div>` : `
+    ${!t ? `<div class="vide">${moi ? "<strong>Pas encore de points</strong>Va dans Bibliothèque et clique sur « Analyser mes jeux »."
+        : d.infos?.prive || /^Profil privé/.test(etat.amis?.scores?.[id]?.erreur || "") ? `<strong>Profil privé</strong>${esc(nom)} doit mettre « Détails des jeux » en public dans sa confidentialité Steam pour que ses succès apparaissent.`
+        : etat.amis?.scores?.[id]?.erreur ? `<strong>Scores indisponibles</strong>Steam n'a pas répondu pour ${esc(nom)}. L'app réessaiera toute seule.`
+        : `<strong>Scores pas encore calculés</strong>Va dans Amis, ouvre le menu ⋮ et clique sur « Mettre à jour les scores ».`}</div>` : `
     <div class="stats">
       ${Object.entries(PALIERS).map(([pid, p]) => `<div class="palier" style="--p:${p.couleur}"><b>${gemme(pid)}${nombre(t.paliers[pid] || 0)}</b><span>${p.nom.toLowerCase()}</span></div>`).join("")}
       <div><b>${nombre(t.succes)}</b><span>succès</span></div>
-      <div class="or"><b>${t.finis}</b><span>jeux à 100 %</span></div>
+      <div class="or"><b>${t.finis}</b><span>${t.finis > 1 ? "jeux" : "jeu"} à 100 %</span></div>
       <div><b>${Math.round(commences.length ? commences.reduce((n, g) => n + g.pct, 0) / commences.length : 0)} %</b><span>complétion moyenne</span></div>
     </div>
     ${blocPassione(id, moi, jeux)}
@@ -176,7 +177,7 @@ function brancherVideos() {
 function blocPassione(id, moi, jeux) {
   const P = etat.passione;
   const sr = P?.series?.[id], badges = P?.saison?.badges?.[id] || [];
-  const comparaison = moi ? "" : toiContreLui(jeux);
+  const comparaison = moi ? "" : toiContreLui(jeux, etat.amis?.profils?.[id]?.nom || "ton ami");
   if (!sr && !badges.length && !comparaison) return "";
   return `<div class="profil-passione">
     ${sr ? `<div class="carte-profil carte-serie"><h3>${icone("flamme", 15)} Série</h3>
@@ -212,16 +213,16 @@ function calendrier(jours = {}) {
 }
 
 // Toi contre lui : les jeux que vous avez tous les deux, avec votre avancée.
-function toiContreLui(jeuxAmi) {
+function toiContreLui(jeuxAmi, nom) {
   const miens = new Map((etat.biblio?.jeux || []).map((g) => [g.appid, g]));
   const communs = (jeuxAmi || []).filter((g) => miens.has(g.appid) && !g.suspect && (g.faits || miens.get(g.appid).faits))
     .map((g) => ({ g, m: miens.get(g.appid) })).sort((a, b) => (b.g.faits + b.m.faits) - (a.g.faits + a.m.faits));
   if (!communs.length) return "";
   const devant = communs.filter((x) => x.m.pct > x.g.pct).length, derriere = communs.filter((x) => x.m.pct < x.g.pct).length;
-  return `<div class="carte-profil carte-duo"><h3>${icone("amis", 15)} Toi contre lui <span class="n chiffres">${communs.length} jeux en commun</span></h3>
+  return `<div class="carte-profil carte-duo"><h3>${icone("amis", 15)} Toi et ${esc(nom)} <span class="n chiffres">${nb(communs.length, "jeu", "jeux")} en commun</span></h3>
     <p class="desc">Tu es devant sur <b>${devant}</b> ${devant > 1 ? "jeux" : "jeu"}, derrière sur <b>${derriere}</b>.</p>
     <div class="duo-liste">${communs.slice(0, 12).map(({ g, m }) => `<button class="duo-jeu" data-voir-jeu="${g.appid}" title="Voir tes succès de ${esc(g.nom)}">
       <span class="duo-nom">${esc(g.nom)}</span>
-      <span class="duo-barres"><span class="duo-barre moi" title="Toi : ${m.pct} %"><i style="width:${m.pct}%"></i></span><span class="duo-barre lui" title="Lui : ${g.pct} %"><i style="width:${g.pct}%"></i></span></span>
+      <span class="duo-barres"><span class="duo-barre moi" title="Toi : ${m.pct} %"><i style="width:${m.pct}%"></i></span><span class="duo-barre lui" title="${esc(nom)} : ${g.pct} %"><i style="width:${g.pct}%"></i></span></span>
       <span class="duo-pct chiffres"><b class="${m.pct >= g.pct ? "devant" : ""}">${Math.floor(m.pct)} %</b><small>${Math.floor(g.pct)} %</small></span></button>`).join("")}</div></div>`;
 }
