@@ -314,7 +314,7 @@ ipcRenderer.on("bravos", (_, b) => { etat.bravos = b; if (["amis", "tableau"].in
 ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (["amis", "tableau"].includes(etat.page)) rendre(); });
 ipcRenderer.on("profil", (_, d) => {
   recevoirProfil(d);
-  if (d.fini) etat.profilsEnRoute.delete(d.steamid);
+  if (d.fini) etat.profilsEnRoute.delete(d.steamid); else etat.profilsEnRoute.add(d.steamid); // préparé par le moteur : le redemander pendant ce temps tournait en rond sans fin
   if ((etat.page === "profil" && d.steamid === idProfil()) || (etat.page === "tableau" && d.steamid === moiId())) rendre(); else if (d.fini) preparerProfils();
 });
 ipcRenderer.on("mode-jeu", (_, v) => { etat.modeJeu = v; document.body.classList.toggle("en-jeu", v); });

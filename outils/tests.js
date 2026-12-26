@@ -47,6 +47,17 @@ etape("rangs précis", () => {
   assert.strictEqual(ui.rangPrecis(undefined).complet, "Recrue III");
 });
 
+// ton profil préparé par le moteur au démarrage : F6 ne le redemande pas en route (les deux se relançaient sans fin, un cœur entier occupé)
+etape("profil préparé d'avance : pas redemandé en boucle", () => {
+  const lire = (f) => fs.readFileSync(path.join(app, f), "utf8"), ecoute = /ipcRenderer\.on\("profil"[\s\S]*?\n\}\);/.exec(lire("f6-evenements.js"))[0], demandes = [];
+  const etat = { page: "tableau", amis: { moi: { steamid: "1" } }, reglages: {}, profils: {}, profilsEnRoute: new Set() };
+  let recevoir;
+  new Function("etat", "ipcRenderer", `${lire("f6-profil.js")}; const rendre = () => demanderProfil(moiId()); ${ecoute}`)(etat, { send: (c, id) => demandes.push(id), on: (_, f) => (recevoir = f) });
+  const etapes = [{}, { infosOk: true }, { infosOk: true, complet: true, fini: true }];
+  for (const e of etapes) recevoir(null, { steamid: "1", rares: [], derniers: [], date: Date.now(), ...e });
+  assert.deepStrictEqual([demandes, etat.profilsEnRoute.size], [[], 0]);
+});
+
 // toutes les images dont l'app a besoin sont là
 etape("images de l'app", () => {
   const manque = [

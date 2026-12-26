@@ -35,6 +35,10 @@
       "app/premier-plan.ps1"
     ],
     "afterPack": "outils/apres-emballage.js",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
     "win": {
       "target": [
         {
