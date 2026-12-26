@@ -424,7 +424,7 @@ const teinteNotifs = () => ({ palette: R.palette || "auto", couleurs: jeu?.coule
 const dansOverlay = () => R.notifPosition === "overlay" || R.notifPosition === R.position; // même coin : l'une au-dessus de l'autre, jamais superposées
 const notifVisible = () => Date.now() < testJusqua || (!silence() && (R.notifs === "partout" || (!!jeu && (premierPlan || !!FORCE) && (R.notifs !== "overlay" || !overlayMasque()))));
 const publierCentre = () => { if (details && !details.isDestroyed()) details.webContents.send("centre", historique); };
-function sauverCentre() { ecrireSur(FICHIER_NOTIFS, JSON.stringify(historique)); publierCentre(); }
+function sauverCentre() { try { ecrireSur(FICHIER_NOTIFS, JSON.stringify(historique)); } catch (e) { noter(`Historique des notifications non enregistré : ${e.message}`); } publierCentre(); } // fichier verrouillé (antivirus…) : la notification s'affiche quand même
 function notifierEcran(canal, n) {
   const visible = notifVisible(), e = { ...n, canal, num: ++numeroNotif };
   if (canal === "debut") return visible && montrerNotif(e); // rien à garder dans l'historique
@@ -450,7 +450,8 @@ function ouvrirNotifs() {
   winNotifs = new BrowserWindow({ transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, resizable: false, show: false, hasShadow: false, webPreferences: FENETRE_SURE });
   winNotifs.setAlwaysOnTop(true, "screen-saver"); winNotifs.setIgnoreMouseEvents(true); // les clics passent au jeu
   const w = winNotifs;
-  w.prete = w.loadFile(path.join(__dirname, "notifs.html")).then(() => { w.webContents.send("teinte", teinteNotifs()); w.webContents.send("reglages", reglagesPublics()); return w; });
+  w.webContents.on("did-finish-load", () => { w.hide(); w.webContents.send("teinte", teinteNotifs()); w.webContents.send("reglages", reglagesPublics()); }); // aussi après un plantage : sinon elle oublie que le son est coupé
+  w.prete = w.loadFile(path.join(__dirname, "notifs.html")).then(() => w);
   return w.prete;
 }
 function placerNotifs() {
@@ -619,10 +620,12 @@ function etatPassione() {
   if (cle === clePassione && dernierPassione) return JSON.parse(dernierPassione);
   clePassione = cle;
   const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...autres.map((m) => ({ ...m }))];
-  const saison = passione.saisons(membres);
+  const saison = { ...passione.saisons(membres), relue: moisEnCours(relueLe) };
   const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m)]));
   return { saison, series, semaine: passione.semaine(membres), jeuMois: passione.jeuDuMois(membres, saison.cle), moi: cfg.steamId };
 }
+let relueLe = 0; // dernière relecture complète, la tienne et celles de tes amis
+const moisEnCours = (t) => t > 0 && passione.cleMois(new Date(t)) === passione.cleMois(new Date());
 // throttle : au plus une fois toutes les 5 s (plusieurs succès d'affilée, plusieurs amis analysés)
 function majPassione() {
   clearTimeout(attentePassione);
@@ -638,9 +641,10 @@ function majPassione() {
 // Podium du mois sur Discord.
 function evenementsPassione(v) {
   let change = false;
-  // récap de la saison passée : le 1er du mois à partir de midi (les bibliothèques de chacun ont eu le temps d'être relues)
+  // récap de la saison passée : le 1er du mois à partir de midi, et jamais avant d'avoir relu les bibliothèques ce mois-ci (sinon il serait faux)
   const passee = v.saison.passees[0], hier = passione.cleMois(new Date(Date.now() - 86400000 * new Date().getDate()));
-  if (R.discordRecap && passee?.cle === hier && memoPassione.saisonPostee !== hier && (new Date().getDate() > 1 || new Date().getHours() >= 12)) {
+  if (R.discordRecap && (v.saison.relue || new Date().getDate() >= 4) && // toujours en jeu, ou Steam en panne : au 4 du mois, on publie ce qu'on sait
+     passee?.cle === hier && memoPassione.saisonPostee !== hier && (new Date().getDate() > 1 || new Date().getHours() >= 12)) {
     if (discord.saison(passee)) { memoPassione.saisonPostee = hier; change = true; }
   }
   if (change) try { ecrireSur(FICHIER_PASSIONE, JSON.stringify(memoPassione)); } catch {}
@@ -814,7 +818,7 @@ function surveillerPremierPlan() {
   });
   ps.on("error", () => {}); // PowerShell indisponible : on retombe sur reg query
   ps.on("exit", (code) => {
-    appidRegistre = null;
+    appidRegistre = null; premierPlan = true; // plus personne pour dire où tu es : dans le doute, on montre
     if (quitte) return;
     // arrêté (antivirus, mise en veille…) : relancé, de moins en moins souvent s'il s'arrête en boucle ; reg query fait le relais en attendant
     relancesPs = Date.now() - debutPs > 60000 ? 0 : relancesPs + 1;
@@ -858,7 +862,8 @@ function amisTelephone() {
   const e = amis?.etat(); if (!e) return null;
   const t = totauxMoi(), un = (id, moi) => { const p = e.presence[id], a = e.surApp[id], sc = moi ? { points: t.points, niveau: t.rang.niveau, rang: t.rang.nom } : e.scores[id] || {};
     return { id, moi, nom: e.profils[id]?.nom || (moi ? "Toi" : "Un ami"), avatar: e.profils[id]?.avatar || null, jeu: moi ? jeu?.nom || null : p?.jeu || null, jeuId: moi ? jeu?.id || null : p?.jeuId || null, enLigne: moi || p?.statut > 0 || !!a, app: !moi && !!a, points: sc.points ?? null, niveau: sc.niveau ?? null, rang: sc.rang ?? null }; };
-  return { membres: [un(cfg.steamId, true), ...e.membres.map((id) => un(id, false))], fil: e.fil.slice(0, 20).map(({ nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand }) => ({ nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand })) };
+  return { membres: [un(cfg.steamId, true), ...e.membres.map((id) => un(id, false))], fil: e.fil.slice(0, 20).map(({ id, nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand }) => { const s = cacheDefs.get(`${a}:french`)?.defs.find((x) => x.internal_name === id); // description : seulement si la liste du jeu est déjà là, le téléphone ne fait rien demander à Steam
+    return { nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand, ...(s?.hidden ? { cachee: true } : { desc: (R.traduire && trads[s?.localized_desc]) || s?.localized_desc || "" }) }; }) };
 }
 function moiTelephone() {
   const t = totauxMoi(), v = dernierPassione ? JSON.parse(dernierPassione) : null, moi = cfg.steamId, dernier = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0]));
@@ -939,7 +944,7 @@ function rangerAncienDossier() {
 
 let quitte = false;
 function quitter(relancer = false) {
-  if (!relancer && !quitte) { quitte = true; return signalerPresence(true).finally(() => quitter(false)); } // dire « app fermée » (1,5 s au plus)
+  if (!relancer && !quitte && R.visibleApp) { quitte = true; return signalerPresence(true).finally(() => quitter(false)); } // dire « app fermée » (1,5 s au plus)
   quitte = true;
   powershell?.kill();
   tray?.destroy();
@@ -1044,11 +1049,13 @@ function eviterOverlay() {
 
 function basculerDetails() {
   if (details && details.isVisible() && !details.isMinimized()) return details.hide();
-  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); eviterOverlay(); details.show(); return details.focus(); }
+  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); eviterOverlay(); if (introVoulue()) details.webContents.send("intro"); details.show(); return details.focus(); }
   creerDetails(true);
 }
 
+// Animation de lancement : à la première ouverture seulement, jamais fenêtre cachée (démarrage avec Windows), ni en jeu, ni pendant l'assistant.
 let introVue = false;
+function introVoulue() { if (introVue || !R.intro || R.animations === "reduit" || !pret() || enJeu()) return false; return (introVue = true); }
 function creerDetails(montrer) {
   if (details) return;
   const b = boundsValides(cfg.fenetre) || {};
@@ -1064,8 +1071,7 @@ function creerDetails(montrer) {
   details.on("app-command", (_, cmd) => { if (cmd === "browser-backward" || cmd === "browser-forward") details.webContents.send("naviguer", cmd === "browser-backward" ? -1 : 1); });
   for (const ev of ["maximize", "unmaximize"]) details.on(ev, () => { memoriserFenetre(); details.webContents.send("agrandie", details.isMaximized()); });
   details.on("close", (e) => { if (!quitte) { e.preventDefault(); details.hide(); } }); // la croix range l'app près de l'horloge
-  // animation de lancement : à la première ouverture seulement, et pas pendant l'assistant de premier lancement
-  details.loadFile(path.join(__dirname, "details.html"), R.intro && R.animations !== "reduit" && !introVue && pret() ? { query: { intro: "1" } } : {}); introVue = true;
+  details.loadFile(path.join(__dirname, "details.html"), montrer && introVoulue() ? { query: { intro: "1" } } : {});
   details.webContents.once("did-finish-load", () => {
     modeFenetre();
     if (!montrer) return;
@@ -1118,7 +1124,7 @@ function creerRaccourci() {
 
 function ecrireConfig(extra) {
   // on relit : config.json garde la clé API et tout le reste ; s'il est illisible un instant, ce qu'on a en mémoire sert de base
-  const disque = lireJson(CONFIG, null) || { steamId: cfg.steamId, apiKey: cfg.apiKey, raccourcis: cfg.raccourcis, fenetre: cfg.fenetre, versionVue: cfg.versionVue, raccourci: cfg.raccourci, ...R };
+  const disque = lireJson(CONFIG, null) || { ...cfg, ...R };
   ecrireSur(CONFIG, JSON.stringify({ ...disque, ...extra }, null, 2));
 }
 
@@ -1228,7 +1234,8 @@ async function majAuto() {
   analyseEnCours = true;
   try {
     if (!(await analyserBiblio({ paralleles: 2 }))) return; // Steam ne répond pas : inutile d'enchaîner sur les amis
-    if (amis.etat().membres.length) await amis.analyser(() => {}, { paralleles: 2 });
+    const rates = amis.etat().membres.length ? await amis.analyser(() => {}, { paralleles: 2 }) : 0;
+    if (!rates && (biblio || []).filter((g) => g.aRefaire).length <= 5) { relueLe = Date.now(); clePassione = ""; majPassione(); }
     amis.publier();
   } catch (e) {
     noter(["Mise à jour automatique reportée :", e.message === "CLE" ? "clé API refusée" : e.message].join(" "));
@@ -1331,9 +1338,9 @@ ipcMain.on("analyser-biblio", async () => {
 });
 // Réglages modifiés dans l'app : appliqués tout de suite et gardés dans config.json.
 let recu = 0; // numéro du dernier changement reçu de la fenêtre : elle ignore les réponses en retard sur ses propres clics
-ipcMain.on("reglages-conseilles", (_, n) => { recu = n;
-  const base = propreNotif(null), sien = propreNotif(R.notifCats), change = JSON.stringify(sien) !== JSON.stringify(base);
-  changerReglages({ ...CONSEILLES, notifCats: {}, ...(change ? { notifPerso: sien } : {}) }); // ton style de notifications reste sous « Personnalisé »
+ipcMain.on("reglages-conseilles", (_, n, perso) => { recu = n;
+  const change = JSON.stringify(propreNotif(R.notifCats)) !== JSON.stringify(propreNotif(null));
+  changerReglages({ ...CONSEILLES, notifCats: {}, ...(perso || (change && !R.notifPerso) ? { notifPerso: propreNotif(R.notifCats) } : {}) }); // tes formes, sons et phrases restent sous « Personnalisé », sans écraser celui que tu y as déjà
 });
 ipcMain.on("reglages", (_, modif, n) => { if (n) recu = n; changerReglages(modif); });
 function changerReglages(modif) {
@@ -1392,6 +1399,11 @@ async function steamDetecte() {
   } catch { return null; }
 }
 ipcMain.handle("accueil-detecter", async () => ({ steamId: await steamDetecte(), dossier: BASE }));
+// Lien de profil personnalisé (steamcommunity.com/id/pseudo) : la page publique du profil donne l'identifiant à 17 chiffres.
+ipcMain.handle("accueil-profil", async (_, pseudo) => {
+  if (!/^[\w-]{2,32}$/.test(pseudo || "")) return null;
+  try { const r = await fetch(`https://steamcommunity.com/id/${pseudo}?xml=1`, { signal: AbortSignal.timeout(10000) }); return /<steamID64>(\d{17})</.exec(await r.text())?.[1] || null; } catch { return null; }
+});
 // Vérifie la clé avec le compte : renvoie le pseudo et l'avatar, ou une erreur claire.
 ipcMain.handle("accueil-verifier", (_, { steamId, apiKey }) => verifierCle(steamId, apiKey));
 async function verifierCle(steamId, apiKey) {
@@ -1554,9 +1566,11 @@ async function ecouterPresence() {
 }
 
 // Trophée d'un ami : ce qu'il fallait faire, pris dans la liste de succès du jeu. Steam trop lent ou muet : l'alerte part sans.
-async function decrireAmi(canal, e) {
-  if (canal !== "ami-rare" || e.platine || e.groupe) return e;
-  const defs = await Promise.race([defsJeu(e.appid).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
+let steamMuet = 0; // après une attente pour rien, les alertes suivantes n'attendent plus pendant une minute
+async function decrireAmi(e) {
+  if (e.platine || e.groupe) return e;
+  const defs = await Promise.race([defsJeu(e.appid).catch(() => null), new Promise((ok) => setTimeout(ok, Date.now() < steamMuet ? 300 : 5000, "muet"))]);
+  if (defs === "muet") { steamMuet = Date.now() + 60000; return e; }
   const s = defs?.find((x) => x.internal_name === e.id), fait = jeu?.id === e.appid && jeu.succes.some((x) => x.id === e.id && x.fait);
   if (!s) return e;
   return s.hidden && !fait ? { ...e, cachee: true } : { ...e, desc: (R.traduire && trads[s.localized_desc]) || s.localized_desc || "" };
@@ -1644,7 +1658,11 @@ ipcMain.handle("diagnostic", async () => { try { const t = diagnostic(); await c
 // (fichier déposé sur la fenêtre, dossier réseau…) est bloquée, et aucune autorisation (micro, caméra, position…) n'est accordée.
 const PAGES_APP = require("url").pathToFileURL(__dirname).href + "/";
 app.on("web-contents-created", (_, wc) => {
-  wc.on("render-process-gone", (_, d) => { if (d.reason === "clean-exit" || d.reason === "killed") return; noter(`Fenêtre arrêtée : ${d.reason} (${d.exitCode})`); rapports?.signaler({ name: "FenêtreArrêtée", message: d.reason }, { geree: false, ou: "fenêtre", details: { code: d.exitCode } }); });
+  let plantages = [];
+  wc.on("render-process-gone", (_, d) => { if (d.reason === "clean-exit" || quitte) return;
+    plantages = [...plantages.filter((t) => Date.now() - t < 600000), Date.now()];
+    if (plantages.length <= 3) setTimeout(() => { if (!wc.isDestroyed()) wc.reload(); }, 1000); // l'overlay et la fenêtre reviennent tout seuls ; au 4e plantage en 10 minutes, on n'insiste pas
+    if (d.reason === "killed") return; noter(`Fenêtre arrêtée : ${d.reason} (${d.exitCode})`); rapports?.signaler({ name: "FenêtreArrêtée", message: d.reason }, { geree: false, ou: "fenêtre", details: { code: d.exitCode } }); });
   wc.on("will-navigate", (e, url) => { if (!url.startsWith(PAGES_APP)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   wc.on("will-attach-webview", (e) => e.preventDefault());
   wc.session.setPermissionRequestHandler((_, __, repondre) => repondre(false));
@@ -1693,7 +1711,8 @@ app.whenReady().then(async () => {
   envoyerAmis = (canal, donnee) => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     if (canal === "ami-rare" && absent()) manquees.amis += donnee.groupe || 1;
-    suite = suite.then(() => decrireAmi(canal, donnee)).then((e) => envoyer(canal, e)); // une à la fois : l'ordre reste le bon
+    if (canal !== "ami-rare") return envoyer(canal, donnee);
+    suite = suite.then(() => decrireAmi(donnee)).then((e) => envoyer(canal, e)).catch((e) => noter(`Alerte d'ami perdue : ${e.message}`)); // une à la fois : l'ordre reste le bon
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();

@@ -45,15 +45,18 @@ async function insister(f, pauses) {
 }
 
 // Les % mondiaux d'un jeu changent peu : partagés entre toi et tes amis pendant une analyse.
+// Gardés un jour : l'app peut rester ouverte des semaines.
 const cachePourcents = new Map();
 async function pourcentsDe(appid) {
-  if (!cachePourcents.has(appid)) {
-    const p = await get(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`);
+  const c = cachePourcents.get(appid);
+  if (!c || Date.now() - c.t > 86400000) {
+    // un refus sur un seul jeu ne veut pas dire que la clé est mauvaise : ce jeu n'a juste pas de %
+    const p = await get(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`).catch((e) => { if (e.message === "CLE") return null; throw e; });
     const pourcents = {};
     for (const x of p?.achievementpercentages?.achievements || []) pourcents[x.name] = Number(x.percent);
-    cachePourcents.set(appid, pourcents);
+    cachePourcents.set(appid, { pourcents, t: Date.now() });
   }
-  return cachePourcents.get(appid);
+  return cachePourcents.get(appid).pourcents;
 }
 
 // Certains jeux sans aucun succès font répondre 500 à Steam au lieu de « pas de succès » : la liste officielle du jeu tranche.
@@ -76,13 +79,14 @@ async function jeu(cfg, g, steamId, exceptions) {
     exceptions.has(g.appid),
     g.playtime_forever / 60
   );
-  return { appid: g.appid, nom: g.name, heures: Math.round(g.playtime_forever / 60), minutes: g.playtime_forever, ...resume(succes, pourcents), ...trophees };
+  return { lu: Date.now(), appid: g.appid, nom: g.name, heures: Math.round(g.playtime_forever / 60), minutes: g.playtime_forever, ...resume(succes, pourcents), ...trophees };
 }
 
 // Analyse toute une bibliothèque (la tienne, ou celle d'un ami si son profil est public).
 // progres(n, total) est appelé après chaque jeu. exceptions : jeux à compter même s'ils semblent suspects.
 // Analyse incrémentale : un jeu dont le temps de jeu n'a pas bougé depuis la dernière analyse n'a pas pu gagner de succès,
-// on garde son résultat. Analyse complète si la précédente a plus de 7 jours (les % de rareté évoluent) ou si complet = true.
+// on garde son résultat 7 jours (les % de rareté évoluent), sauf si complet = true. Chaque jeu a sa propre date de lecture (lu) :
+// ils ne sont pas tous relus en même temps. Résultat d'une ancienne version, sans date : relu dans les 7 jours, réparti selon son numéro.
 const SEPT_JOURS = 7 * 86400000;
 // Un jeu que Steam n'arrive pas à donner (certains répondent 500 pendant des heures) n'arrête pas l'analyse : son ancien
 // résultat est gardé, marqué aRefaire, et il est redemandé la fois suivante. resultats.reportes donne leurs noms.
@@ -94,8 +98,9 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
   try {
     const l = JSON.parse(fs.readFileSync(fichier, "utf8"));
     anciens = new Map(l.map((r) => [r.appid, r]));
-    if (!complet && Date.now() - fs.statSync(fichier).mtimeMs < SEPT_JOURS)
-      avant = new Map(l.filter((r) => r.minutes != null && !r.aRefaire).map((r) => [r.appid, r]));
+    const maintenant = Date.now();
+    if (!complet && maintenant - fs.statSync(fichier).mtimeMs < SEPT_JOURS)
+      avant = new Map(l.map((r) => ({ ...r, lu: r.lu ?? maintenant - (r.appid % 7) * 86400000 })).filter((r) => r.minutes != null && !r.aRefaire && maintenant - r.lu < SEPT_JOURS).map((r) => [r.appid, r]));
   } catch {} // pas encore d'analyse : tout est analysé
   // jeux sans succès (logiciels, démos…) : notés à part avec leur temps de jeu, pour ne pas les redemander à Steam à chaque fois
   const fichierVides = fichier.replace(/\.json$/, "") + "-sans-succes.json";
@@ -133,6 +138,7 @@ async function scanner(cfg, progres = () => {}, { steamId = cfg.steamId, fichier
   if (arret && !arret.limite && definitive(arret)) throw arret; // clé refusée ou profil privé : rien à garder
   while (i < jeux.length) reporter(jeux[i++]); // analyse interrompue : ce qui est déjà lu est gardé, le reste attend la prochaine fois
   if (jeux.length && reportes.length === jeux.length && (arret || !anciens.size)) throw arret || dernier; // rien n'a pu être lu
+  if (!anciens.size) for (const r of resultats) r.lu -= (r.appid % 7) * 86400000; // toute première lecture : les suivantes s'étalent sur la semaine
   resultats.reportes = reportes;
   if (!jeux.length) progres(0, 0);
   fs.mkdirSync(path.dirname(fichier), { recursive: true });

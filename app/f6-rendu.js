@@ -133,7 +133,7 @@ function rendre() {
 
 function ouvrirSoluce(type) {
   const j = jeuAffiche(), s = j?.succes.find((x) => x.id === etat.choix);
-  if (!s) return;
+  if (!s || estFlou(s)) return; // un succès caché ne part pas dans une recherche
   const q = encodeURIComponent(`${j.nom} ${s.nomEn} achievement`);
   ipcRenderer.send("ouvrir", type === "guide" ? `https://www.google.com/search?q=${q}+guide` : `https://www.youtube.com/results?search_query=${q}`);
 }
@@ -213,7 +213,8 @@ function deplacer(pas) {
     etat.choixJeu = l[Math.min(Math.max(i + pas, 0), l.length - 1)]?.appid ?? etat.choixJeu;
   }
   rendre();
-  document.querySelector(".choisi")?.scrollIntoView({ block: "nearest" });
+  const c = document.querySelector(".choisi"); c?.scrollIntoView({ block: "nearest" });
+  if (c && document.activeElement?.matches(".ligne, .capsule")) c.focus(); // le clavier suit la sélection
 }
 
 function sauver(cle, valeur) {

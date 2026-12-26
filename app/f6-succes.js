@@ -5,8 +5,8 @@ function ligneSucces(s) {
   const p = PALIERS[s.palier] || PALIERS.bronze;
   return `<button class="ligne ${estFlou(s) ? "flou" : ""} ${etat.choix === s.id ? "choisi" : ""}" data-succes="${esc(s.id)}" style="--p:${p.couleur}"${estFlou(s) ? ` title="Succès caché : clic droit pour l'afficher"` : ""}>
     <span class="icone-succes p-${s.palier}"><img src="${esc(s.fait ? s.icon : s.icongray)}" loading="lazy"></span>
-    <span class="txt"><b>${s.fait ? icone("ok", 14) : ""}${s.ratable && !s.fait ? `<span class="ratable">${icone("alerte", 13)}</span>` : ""}${estEpingle(s) && !s.fait ? `<span class="epingle">${icone("epingle", 13)}</span>` : ""}${esc(s.nom)}</b>
-      <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${esc(s.desc || "Pas de description chez Steam")}</small>
+    <span class="txt"><b>${s.fait ? icone("ok", 14) : ""}${s.ratable && !s.fait ? `<span class="ratable">${icone("alerte", 13)}</span>` : ""}${estEpingle(s) && !s.fait ? `<span class="epingle">${icone("epingle", 13)}</span>` : ""}${estFlou(s) ? "Succès caché" : esc(s.nom)}</b>
+      <small>${s.progres && !s.fait ? `<span class="chiffres">${nombre(s.progres.actuel)} / ${nombre(s.progres.max)}</span> · ` : ""}${estFlou(s) ? "Clique pour le voir, au risque d'un spoil" : esc(s.desc || "Pas de description chez Steam")}</small>
       ${!s.fait && !estFlou(s) ? etiquettesDe(s, 2) : ""}</span>
     <span class="rarete"><span class="chiffres pct-palier">${gemme(s.palier)}${pctTxt(s.pct)}</span><span class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></span></span></button>`;
 }
@@ -68,7 +68,7 @@ function detailSucces(s) {
     <h2 class="large">Succès caché</h2>
     <p class="desc">Steam le garde secret : son nom et sa description peuvent dévoiler une partie de l'histoire ou une surprise du jeu. Tu veux le voir quand même ?</p>
     <div class="actions"><button class="bouton" data-reveler="${esc(s.id)}">${icone("oeil", 15)} Voir quand même</button>
-      ${hist.avant.length ? `<button class="bouton second" data-revenir>${icone("retour", 15)} Revenir</button>` : ""}</div>
+      </div>
     <p class="desc-petite">Astuce : un clic droit sur un succès caché de la liste l'affiche aussi, et un second clic droit le cache à nouveau.</p>`;
   const p = PALIERS[s.palier] || PALIERS.bronze;
   const pr = s.progres;
@@ -125,7 +125,7 @@ function pageSucces() {
     ${j.de ? `<br><button class="bouton second" data-retour-profil="${j.de.steamid}">${icone("retour", 14)} Retour au profil de ${esc(j.de.nom)}</button>` : ""}</div>`;
   const faits = tous.filter((s) => s.fait).length;
   const liste = listeSucces();
-  if (!liste.some((s) => s.id === etat.choix)) etat.choix = liste[0]?.id ?? null;
+  if (!liste.some((s) => s.id === etat.choix)) etat.choix = (liste.find((s) => !estFlou(s)) || liste[0])?.id ?? null;
   const choisi = tous.find((s) => s.id === etat.choix);
   const enDirect = etat.courant && etat.courant.appid === j.appid;
   return `

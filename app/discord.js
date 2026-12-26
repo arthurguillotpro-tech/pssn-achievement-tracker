@@ -15,7 +15,7 @@ const pct = (p) => `${String(Math.round(p * 10) / 10).replace(".", ",")} %`;
 // Pseudo affiché par Discord : 1 à 80 caractères, et Discord refuse les noms qui contiennent « discord » ou « clyde ».
 const nomWebhook = (nom) => { const n = String(nom || "").trim().slice(0, 80); return n && !/discord|clyde/i.test(n) ? n : null; };
 
-module.exports = function creerDiscord({ url, noter = () => {}, aMonNom = () => true }) {
+module.exports = function creerDiscord({ url, noter = () => {}, aMonNom = () => true, attenteDiscord = 5000 }) {
   const file = [];
   let enCours = false;
   // envoi un par un, avec une pause : Discord limite le nombre de messages par minute
@@ -42,8 +42,12 @@ module.exports = function creerDiscord({ url, noter = () => {}, aMonNom = () => 
           await new Promise((ok) => setTimeout(ok, Math.min(attente, 30) * 1000));
           continue;
         }
+        if (r.status >= 500 && essai < 3) throw new Error(`réponse ${r.status}`);
         if (!r.ok) noter(`Discord a refusé un message (${r.status})${r.status === 404 ? " : le webhook a été supprimé, recolle-en un dans les réglages" : ""}`);
-      } catch (e) { noter(`Discord injoignable : ${e.message}`); }
+      } catch (e) {
+        noter(`Discord injoignable : ${e.message}`);
+        if (essai < 3) { file.unshift({ corps, image, essai: essai + 1 }); await new Promise((ok) => setTimeout(ok, attenteDiscord * 4 ** essai)); continue; } // coupure : 5 s, 20 s puis 80 s avant d'abandonner
+      }
       await new Promise((ok) => setTimeout(ok, 1200));
     }
     enCours = false;

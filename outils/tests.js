@@ -135,11 +135,40 @@ const testSansSucces = (async () => {
     assert.deepStrictEqual([r.length, r.reportes], [32, ["Jeu 105"]]);
     assert.strictEqual(fs.readFileSync(f2, "utf8"), intact);
     ok++; console.log("✅ analyse : un jeu en panne chez Steam ne bloque pas les autres");
+
+    // raretés : chaque jeu est relu quand sa propre lecture a plus de 7 jours, même si le fichier est réécrit sans arrêt
+    const l2 = JSON.parse(intact); l2.forEach((x) => (x.lu = Date.now())); l2[0].lu = Date.now() - 8 * 86400000; fs.writeFileSync(f2, JSON.stringify(l2)); panne = () => false;
+    ({ p } = await lancer()); assert.deepStrictEqual(p, ["1/1"]); ({ p } = await lancer()); assert.deepStrictEqual(p, ["0/0"]);
+    ok++; console.log("✅ analyse : raretés rafraîchies jeu par jeu");
+
+    // un ami en direct : % mondiaux en panne = repris plus tard avec la bonne rareté ; il te dépasse = une alerte, une seule
+    const moi = "76561198000000002", ami = "76561198000000001", dos = path.join(dossier, "a"), t0 = Math.floor(Date.now() / 1000), recus = []; let faits = 0, limite = true;
+    fs.mkdirSync(dos); fs.writeFileSync(path.join(dos, "amis.json"), JSON.stringify({ membres: [ami], profils: { [ami]: { nom: "Ami" } }, scores: { [ami]: { points: 100 } } }));
+    global.fetch = async (url) => { const u = String(url), rep = (status, corps) => ({ status, ok: status < 400, json: async () => corps });
+      if (u.includes("Percentages")) return limite ? rep(429, {}) : rep(200, { achievementpercentages: { achievements: [{ name: "S1", percent: "0.4" }, { name: "S2", percent: "60" }] } });
+      if (u.includes("GetPlayerAchievements")) return rep(200, { playerstats: { gameName: "Jeu", achievements: [1, 2].map((n) => ({ apiname: `S${n}`, name: `S${n}`, achieved: n <= faits ? 1 : 0, unlocktime: n <= faits ? t0 + n : 0 })) } });
+      if (u.includes("GetRecentlyPlayedGames")) return rep(200, { response: { games: [{ appid: 7, name: "Jeu", playtime_forever: 10 + faits }] } });
+      return rep(200, { response: {} }); };
+    const amis = require(path.join(app, "amis.js"))({ cfg: { steamId: moi, apiKey: "x" }, dossier: dos, envoyer: (c, e) => c !== "amis" && recus.push([c, e.palier ?? e.points]), totauxMoi: () => ({ points: 200 }), seuil: () => 5 });
+    await amis.surveiller(); faits = 1; await amis.surveiller(); assert.deepStrictEqual(recus, []);
+    limite = false; await amis.surveiller(); assert.strictEqual(recus[0][1], "diamant"); assert.strictEqual(recus.filter(([c]) => c === "depasse").length, 1);
+    faits = 2; await amis.surveiller(); assert.strictEqual(recus.filter(([c]) => c === "depasse").length, 1);
+    ok++; console.log("✅ ami : rareté juste après une panne, dépassement annoncé");
+
+    // Discord injoignable un instant : le message repart ; séries : le changement d'heure ne compte pas un jour en double
+    const envois = []; let coupe = 2;
+    global.fetch = async (_, o) => { if (coupe-- > 0) throw new Error("coupure"); envois.push(JSON.parse(o.body).content); return { ok: true, status: 204, headers: new Map() }; };
+    require(path.join(app, "discord.js"))({ url: () => "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz", attenteDiscord: 1 }).poster({ content: "podium" });
+    await new Promise((r2) => setTimeout(r2, 100)); assert.deepStrictEqual(envois, ["podium"]);
+    const fuseau = process.env.TZ; process.env.TZ = "Europe/Paris"; const s2 = (x) => Math.floor(new Date(x) / 1000), serieDe = (l, q) => require(path.join(app, "passione.js")).serie([{ appid: 1, nom: "x", total: 9, faits: l.length, deblocages: l.map((x) => [s2(x), 50]) }], +new Date(q)).actuelle;
+    assert.deepStrictEqual([serieDe(["2026-10-23T12:00", "2026-10-24T12:00", "2026-10-25T12:00"], "2026-10-25T23:30"), serieDe(["2026-10-23T12:00", "2026-10-24T12:00"], "2026-10-25T23:30"), serieDe(["2027-03-27T12:00", "2027-03-28T12:00"], "2027-03-29T00:30")], [3, 2, 2]);
+    if (fuseau === undefined) delete process.env.TZ; else process.env.TZ = fuseau;
+    ok++; console.log("✅ Discord réessaie, séries justes au changement d'heure");
   } finally { global.fetch = vraiFetch; fs.rmSync(dossier, { recursive: true, force: true }); }
 })();
 
 // modules de la 1.0, chacun avec ses propres vérifications (fiche 100 %, saisons et Bingo, Discord)
-etape("fiche 100 %, saisons, Bingo, Discord", () => {
+etape("fiche 100 %, saisons, Discord", () => {
   for (const m of ["fiche.js", "passione.js", "discord.js"])
     require("child_process").execFileSync(process.execPath, [path.join(app, m)], { env: { ...process.env, TZ: "Europe/Paris" }, stdio: "pipe" });
 });

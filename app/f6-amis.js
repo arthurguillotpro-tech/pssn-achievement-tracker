@@ -21,9 +21,10 @@ function pageAmis() {
       <div class="outils"><label class="recherche">${icone("chercher", 14)}<input id="cherche-ami" placeholder="Chercher un ami" value="${esc(etat.chercheAmi || "")}" spellcheck="false"></label></div>
       <div class="choix-amis">${liste.map((f) => `
         <button class="ami ${etat.amisChoix.has(f.steamid) ? "actif" : ""}" data-ami="${f.steamid}">
-          <img src="${esc(f.avatar || "")}" alt=""><span><b>${esc(f.nom || f.steamid)}</b><small>${f.prive ? "Profil privé : ses scores resteront vides" : "Profil public"}</small></span>
+          <img src="${esc(f.avatar || "")}" alt=""><span><b>${esc(f.nom || f.steamid)}</b><small>${f.prive ? "Profil privé : ses scores resteront vides" : "Profil visible"}</small></span>
           <span class="coche">${etat.amisChoix.has(f.steamid) ? icone("ok", 14) : ""}</span></button>`).join("") || `<div class="vide">Personne ne s'appelle « ${esc(etat.chercheAmi)} » dans ta liste.</div>`}</div>`;
   }
+  if (sansCle()) return entete("Le classement et l'activité de ton groupe.", "") + sansCle();
   const membres = a?.membres || [];
   const maj = etat.amisProgres
     ? `<button class="bouton second" disabled>${icone("actualiser", 14)} ${esc(etat.amisProgres.nom)} ${etat.amisProgres.ami}/${etat.amisProgres.sur}</button>`
@@ -90,13 +91,13 @@ function vueClassement() {
       <div class="entete-liste"><span>Place</span><span>Joueur</span><span class="col-rang">Rang</span><span class="col-gain">${periode === "toujours" ? "7 jours" : "Succès"}</span><span class="col-val">${CRITERES[critere][0]}</span></div>
       <div class="liste-classement">
       ${classes.map((j, i) => { const rg = rangPrecis(j.points), p = pres[j.id], etatJ = p?.jeu ? `<span class="statut en-jeu">${esc(p.jeu)}</span>` : i ? `à ${fmt(classes[i - 1].val - j.val)} de ${classes[i - 1].moi ? "toi" : esc(classes[i - 1].nom)}` : "En tête";
-        return `<div class="joueur cliquable ${j.moi ? "moi" : ""}" data-profil="${j.id}" title="Voir le profil de ${esc(j.nom)}">
+        return `<div role="button" tabindex="0" class="joueur cliquable ${j.moi ? "moi" : ""}" data-profil="${j.id}" title="Voir le profil de ${esc(j.nom)}">
         <span class="place chiffres ${i < 3 ? `p${i + 1}` : ""}">${i + 1}${j.bouge ? `<i class="${j.bouge > 0 ? "monte" : "descend"}" title="${j.bouge > 0 ? "A gagné" : "A perdu"} ${nb(Math.abs(j.bouge), "place")} en 7 jours">${j.bouge > 0 ? "▲" : "▼"}${Math.abs(j.bouge)}</i>` : ""}</span>
         <span class="qui-joueur">${avatarAmi(j.id, 38, j.avatar)}<span class="qui"><b>${nomJoueur(j)}${marqueApp(j.id)}</b><small>${etatJ}</small></span></span>
         <span class="col-rang" title="${rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points` : "Le rang le plus haut"}">${badgeRang(rg.niveau, 26)}<span><b>${rg.complet}</b><span class="jauge progres"><i style="width:${rg.pct}%"></i></span></span></span>
         <span class="col-gain chiffres ${periode === "toujours" && j.gain ? "plus" : ""}">${periode === "toujours" ? (j.gain ? `+${nombre(j.gain)}` : "–") : nombre(j.detail?.succes || 0)}</span>
         <span class="col-val pts chiffres">${fmt(j.val)}</span></div>`; }).join("")}
-      ${sans.map((j) => `<div class="joueur cliquable sans-score" data-profil="${j.id}"><span class="place">–</span><span class="qui-joueur">${avatarAmi(j.id, 38, j.avatar)}<span class="qui"><b>${esc(j.nom)}</b><small>${j.erreur ? esc(j.erreur === "CLE" ? "Profil privé : ses succès ne sont pas publics." : j.erreur) : "Scores pas encore calculés"}</small></span></span></div>`).join("")}
+      ${sans.map((j) => `<div role="button" tabindex="0" class="joueur cliquable sans-score" data-profil="${j.id}"><span class="place">–</span><span class="qui-joueur">${avatarAmi(j.id, 38, j.avatar)}<span class="qui"><b>${esc(j.nom)}</b><small>${j.erreur ? esc(j.erreur === "CLE" ? "Profil privé : ses succès ne sont pas publics." : j.erreur) : "Scores pas encore calculés"}</small></span></span></div>`).join("")}
       </div>
     </section>
     <aside class="panneau-amis bloc-activite">
@@ -133,7 +134,7 @@ function filActivite() {
   let dernierJour = "";
   const fil = activite.map((e) => { const palier = e.palier || palierDuPct(e.pct), p = PALIERS[palier], j = jour(e.quand);
     const titre = j !== dernierJour ? `<h4 class="jour">${(dernierJour = j)}</h4>` : "";
-    return `${titre}<div class="evenement cliquable" style="--p:${p.couleur}" title="Voir ce succès" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
+    return `${titre}<div role="button" tabindex="0" class="evenement cliquable" style="--p:${p.couleur}" title="Voir ce succès" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
       ${e.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(e.icone)}" loading="lazy"></span>` : `<span class="icone-succes">${gemme(palier)}</span>`}
       <span class="texte-evenement"><span class="ligne1"><b class="lien-profil" data-profil="${e.steamid}" title="Voir le profil de ${esc(e.nom)}">${esc(e.nom)}</b><time>${new Date(e.quand * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></span>
         <b class="succes-evenement">${esc(e.succes || `Un trophée ${p.article}`)}</b>

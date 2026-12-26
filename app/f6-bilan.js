@@ -17,11 +17,11 @@ function pageBilan() {
   const compte = new Map();
   for (const g of etat.biblio?.jeux || []) if (!g.suspect) for (const [q] of g.deblocages || []) { const a = new Date(q * 1000).getFullYear(); compte.set(a, (compte.get(a) || 0) + 1); }
   const annees = [...compte.keys()].sort((x, y) => y - x).slice(0, 6);
-  const parDefaut = new Date().getMonth() === 0 && (compte.get(actuelle) || 0) < 10 && compte.has(actuelle - 1) ? actuelle - 1 : actuelle;
+  const parDefaut = new Date().getMonth() === 0 && compte.has(actuelle - 1) ? actuelle - 1 : actuelle;
   const an = annees.includes(etat.anneeBilan) || etat.anneeBilan === actuelle ? etat.anneeBilan : parDefaut;
   const cetteAnnee = an === actuelle ? "cette année" : `en ${an}`;
   const choixAn = annees.length > 1 ? menu("annee", `${icone("calendrier", 14)}<span>${an}</span>`, [...new Set([actuelle, ...annees])].sort((x, y) => y - x).slice(0, 6).map((a) => choixMenu(`data-annee-bilan="${a}"`, a, { actif: a === an, aide: `${nombre(compte.get(a) || 0)} succès` })).join(""), { titre: "Choisir l'année" }) : "";
-  if (!aDesPoints()) return `<div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Va dans Bibliothèque et clique sur « Mettre à jour » : le bilan se calcule à partir de tes dates de déblocage.</p></div></div>`;
+  if (!aDesPoints()) return `<div class="entete-page"><div><h1 class="large">Ton année ${an}</h1><p>Le bilan se calcule à partir des dates de tes succès.</p></div></div>` + (sansCle() || premiereAnalyse() || `<div class="vide"><strong>Rien à montrer pour l'instant</strong>L'app doit d'abord lire tes jeux chez Steam.<br><button class="bouton" data-analyser>${icone("actualiser", 14)} Analyser mes jeux</button></div>`);
   const debut = new Date(an, 0, 1) / 1000, fin = new Date(an + 1, 0, 1) / 1000;
   const jeux = etat.biblio.jeux.filter((g) => !g.suspect);
   const annee = [], parJeu = [];

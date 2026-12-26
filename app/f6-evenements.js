@@ -59,10 +59,11 @@ document.addEventListener("click", async (e) => {
   if (t("[data-intro-voir]")) return lancerIntro();
   if ((el = t("[data-lancer]"))) { ipcRenderer.send("lancer-jeu", Number(el.dataset.lancer)); bulle("Steam lance le jeu", "lecture", 3000); return; }
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
+  if ((el = t("[data-bandeau-fermer]"))) { etat.bandeauxVus = [...etat.bandeauxVus.slice(-7), el.dataset.bandeauFermer]; memoriser(); return rendre(); }
   if ((el = t("[data-aller]"))) { // raccourcis de l'accueil : page, puis l'onglet ou le filtre voulu
     const [page, sous] = el.dataset.aller.split(":");
     if (page === "profil") return ouvrirProfil(moiId());
-    Object.assign(etat, { page, recherche: "" }, page === "amis" ? (sous === "mois" ? { vueAmis: "classement", periodeAmis: "mois" } : { vueAmis: sous }) : { filtreBiblio: sous, triBiblio: "auto" });
+    Object.assign(etat, { page, recherche: "" }, page === "bilan" ? { anneeBilan: Number(sous) } : page === "amis" ? (sous === "mois" ? { vueAmis: "classement", periodeAmis: "mois" } : { vueAmis: sous }) : { filtreBiblio: sous, triBiblio: "auto" });
     return rendre();
   }
   if ((el = t("[data-tri-biblio]"))) { etat.triBiblio = el.dataset.triBiblio; return rendre(); }
@@ -70,7 +71,6 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-aller-succes]"))) { etat.filtreSucces = "tous"; etat.recherche = ""; etat.choix = el.dataset.allerSucces; return rendre(); }
   if ((el = t("[data-filtre-biblio]"))) { etat.filtreBiblio = el.dataset.filtreBiblio; return rendre(); }
   if ((el = t("[data-succes]"))) { etat.choix = el.dataset.succes; return rendre(); } // caché : le détail demande d'abord confirmation
-  if (t("[data-revenir]")) return naviguer(-1);
   if (t("[data-original]")) { etat.voirOriginal = !etat.voirOriginal; return rendre(); }
   if ((el = t("[data-annee-bilan]"))) { etat.anneeBilan = Number(el.dataset.anneeBilan); return rendre(); }
   if ((el = t("[data-rapports]"))) { const oui = el.dataset.rapports === "1"; sauver("rapports", oui); bulle(oui ? "Merci ! Tu peux changer d'avis dans Réglages, À propos" : "C'est noté, rien ne sera envoyé"); return rendre(); }
@@ -95,7 +95,7 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
   if ((el = t("[data-remettre]"))) {
     etat.remettre = el.dataset.remettre === "demande";
-    if (el.dataset.remettre === "oui") { ipcRenderer.send("reglages-conseilles", ++numeroEnvoi); etat.styleChoisi = null; bulle("Réglages conseillés remis", "ok"); }
+    if (el.dataset.remettre === "oui") { ipcRenderer.send("reglages-conseilles", ++numeroEnvoi, styleActif() === "perso"); etat.styleChoisi = null; bulle("Réglages conseillés remis", "ok"); }
     return rendre();
   }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
@@ -134,7 +134,7 @@ document.addEventListener("click", async (e) => {
     return ipcRenderer.send("marquer-ratable", { appid: j.appid, succes: s.id });
   }
   if ((el = t("[data-compter]"))) { bulle("Choix enregistré, les points sont recalculés"); delete etat.profils[moiId()]; return ipcRenderer.send("compter-quand-meme", Number(el.dataset.compter)); }
-  if (t("[data-amis-choisir]")) { etat.amisListe = "chargement"; etat.amisChoix = new Set(etat.amis?.membres || []); rendre(); return ipcRenderer.send("amis-liste"); }
+  if (t("[data-amis-choisir]")) { etat.page = "amis"; etat.amisListe = "chargement"; etat.amisChoix = new Set(etat.amis?.membres || []); rendre(); return ipcRenderer.send("amis-liste"); }
   if (t("[data-amis-fermer]")) { etat.amisListe = null; return rendre(); }
   if ((el = t("[data-ami]"))) { const id = el.dataset.ami; etat.amisChoix.has(id) ? etat.amisChoix.delete(id) : etat.amisChoix.add(id); return rendre(); }
   if (t("[data-amis-enregistrer]")) {
@@ -211,25 +211,28 @@ document.addEventListener("keydown", (e) => {
   }
   const ouvert = document.querySelector(".menu-panneau:popover-open");
   if (ouvert) return clavierMenu(e, ouvert);
-  const enSaisie = e.target.id === "recherche";
+  const recherche = e.target.id === "recherche", enSaisie = !!e.target.matches?.("input, textarea");
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[role=button]")) { e.preventDefault(); return e.target.click(); }
+  if (e.key === "Enter" && ["acc-steam", "acc-cle"].includes(e.target.id)) { e.preventDefault(); return document.querySelector(".actions-accueil .bouton:not(.second)")?.click(); }
   if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return naviguer(e.key === "ArrowLeft" ? -1 : 1); }
   if (e.key === "Enter" && e.target.id === "nom-style") { e.preventDefault(); return document.querySelector("[data-style-garder]").click(); }
-  if (e.key === "Backspace" && !enSaisie && !e.target.matches?.("input, textarea")) { e.preventDefault(); return naviguer(-1); }
+  if (e.key === "Backspace" && !enSaisie) { e.preventDefault(); return naviguer(-1); }
   if (e.ctrlKey && /^[1-7]$/.test(e.key)) { e.preventDefault(); etat.page = Object.keys(PAGES)[Number(e.key) - 1]; etat.recherche = ""; return rendre(); }
   if (e.ctrlKey && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return zoomer(e.key === "0" ? 1 : etat.zoom + (e.key === "-" ? -0.1 : 0.1)); }
   if (e.key === "Escape") {
-    if (enSaisie && etat.recherche) { etat.recherche = ""; return rendre(); }
+    if (recherche && etat.recherche) { etat.recherche = ""; return rendre(); }
     if (etat.amisListe) { etat.amisListe = null; return rendre(); }
     if (etat.modeJeu) return ipcRenderer.send("fermer-details"); // hors jeu, Échap ne ferme pas la fenêtre par surprise
     return;
   }
   if ((e.ctrlKey && e.key.toLowerCase() === "f") || (e.key === "/" && !enSaisie)) { e.preventDefault(); return $("recherche")?.focus(); }
-  if (etat.page === "reglages") return;
+  if (etat.page === "reglages" || (enSaisie && !recherche)) return;
   const pas = { ArrowDown: 1, ArrowUp: -1, ArrowRight: etat.page === "biblio" ? 1 : 0, ArrowLeft: etat.page === "biblio" ? -1 : 0 }[e.key];
   if (pas) { e.preventDefault(); return deplacer(pas); }
-  if (e.key === "Enter" && !e.target.closest(".menu-bouton, .tuile, .reprendre, .presque, .ami-ligne")) {
-    if (etat.page === "succes") return ouvrirSoluce("video");
-    if (etat.choixJeu) return voirJeu(etat.choixJeu);
+  // Entrée ouvre ce qui est choisi ; sur tout autre bouton, elle garde son effet normal
+  if (e.key === "Enter" && (e.target === document.body || recherche || e.target.matches(".choisi"))) {
+    if (etat.page === "succes") { e.preventDefault(); return ouvrirSoluce("video"); }
+    if (etat.page === "biblio" && etat.choixJeu) { e.preventDefault(); return voirJeu(etat.choixJeu); }
   }
   if (enSaisie) return;
   if (/^[1-7]$/.test(e.key)) {
@@ -275,7 +278,7 @@ ipcRenderer.on("jeu-vu", (_, j) => {
 });
 ipcRenderer.on("biblio", (_, b) => { etat.biblio = b; etat.analyse = null; rendre(); });
 ipcRenderer.on("biblio-avis", (_, a) => { etat.avisBiblio = a; }); // suivi de « biblio », qui redessine
-ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (etat.page === "biblio") rendre(); });
+ipcRenderer.on("biblio-progres", (_, p) => { etat.analyse = p; if (["biblio", "tableau", "bilan"].includes(etat.page)) rendre(); });
 ipcRenderer.on("reglages", (_, r) => {
   const avant = etat.reglages;
   recevoirReglages(r);
@@ -288,7 +291,7 @@ ipcRenderer.on("reglages", (_, r) => {
 });
 ipcRenderer.on("reveler", () => { etat.revele = !etat.revele; rendre(); });
 ipcRenderer.on("page", (_, p) => { if (p === "profil") etat.profilId = null; etat.page = p; rendre(); });
-ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (etat.page === "amis") rendre(); });
+ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (["amis", "tableau"].includes(etat.page)) rendre(); });
 ipcRenderer.on("profil", (_, d) => {
   recevoirProfil(d);
   if (d.fini) etat.profilsEnRoute.delete(d.steamid);
@@ -304,7 +307,7 @@ ipcRenderer.on("touche-changee", (_, { action, erreur }) => {
 // la souris arrive sur un ami : son profil commence à se charger, avant même le clic
 document.addEventListener("mouseover", (e) => { const id = e.target.closest?.("[data-profil]")?.dataset.profil; if (id && !etat.profils[id]?.complet) demanderProfil(id); });
 window.addEventListener("blur", () => { if (etat.capture) { arreterCapture(); rendre(); } });
-ipcRenderer.on("passione", (_, p) => { etat.passione = p; if (etat.page === "amis" || etat.page === "profil") rendre(); });
+ipcRenderer.on("passione", (_, p) => { etat.passione = p; if (["amis", "profil", "tableau"].includes(etat.page)) rendre(); });
 ipcRenderer.on("amis", (_, a) => {
   etat.amis = a;
   // nouvelles données d'amis : activité rafraîchie (au plus toutes les 5 s)

@@ -9,7 +9,7 @@ function pageBiblio() {
     : `<button class="bouton second" data-analyser>${icone("actualiser", 14)} Mettre à jour</button>`;
   const a = etat.avisBiblio, avis = a && !etat.analyse ? `<p class="avis-biblio ${a.erreur ? "ko" : ""}">${icone(a.erreur ? "alerte" : "info", 14)} <span>${esc(a.texte)}</span>
     ${a.lien === "cle" ? `<button class="bouton second petit" data-ouvrir-reglage="compte">Changer ma clé</button>` : a.lien === "prive" ? `<button class="bouton second petit" data-ouvrir="https://steamcommunity.com/my/edit/settings">Ouvrir la confidentialité Steam</button>` : ""}</p>` : "";
-  if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Lance une première analyse pour classer tes jeux.</p>${avis}</div>${analyse}</div>`;
+  if (!etat.biblio) return `<div class="entete-page"><div><h1 class="large">Bibliothèque</h1><p>Tous tes jeux, avec ce qu'il te reste à débloquer.</p>${avis}</div></div>` + (sansCle() || premiereAnalyse() || `<div class="vide"><strong>Ta bibliothèque n'a pas encore été lue</strong>L'app lit tes jeux chez Steam pour calculer tes points et ton rang.<br><button class="bouton" data-analyser>${icone("actualiser", 14)} Analyser mes jeux</button></div>`);
   const jeux = etat.biblio.jeux;
   const commences = jeux.filter((g) => g.faits > 0);
   const moyenne = commences.length ? commences.reduce((n, g) => n + g.pct, 0) / commences.length : 0;

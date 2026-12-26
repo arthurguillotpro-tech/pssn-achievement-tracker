@@ -55,7 +55,7 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
-  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app, le jeu en cours et les succès débloqués sont envoyés, déjà visibles sur ton profil Steam. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
+  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh), que n'importe qui peut lire : ton SteamID, la version de l'app, le jeu en cours et tes succès, même si ton profil Steam est privé. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",

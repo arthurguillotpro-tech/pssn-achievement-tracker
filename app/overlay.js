@@ -28,7 +28,7 @@ function ligne(s) {
   const flou = s.cache && !s.fait && !revele;
   const neuve = !vus.has(s.id);
   return `<div class="s ${flou ? "flou" : ""} ${neuve ? "entre" : ""}" ${neuve ? `style="--k:${k++}"` : ""}>${icoSucces(s, s.icongray)}
-    <div class="txt"><b>${esc(s.nom)}</b><small>${esc(s.desc || "Succès caché")}</small>${compteur(s)}</div>
+    <div class="txt"><b>${flou ? "Succès caché" : esc(s.nom)}</b><small>${flou ? "Masqué pour ne rien te dévoiler" : esc(s.desc || "Steam ne donne aucune description")}</small>${compteur(s)}</div>
     <span class="pct chiffres" ${PALIERS[s.palier] ? `style="--pc:${PALIERS[s.palier].couleur}"` : ""}>${pctTxt(s.pct)}</span></div>`;
 }
 let avant = null; // { appid, faits } du dernier affichage, pour animer la jauge et le compteur
@@ -46,7 +46,8 @@ function rendu() {
   const tousRares = libres.filter((s) => estRare(s, seuil)).sort((a, b) => a.pct - b.pct);
   // prochains : l'ordre du plan de chasse (fiche 100 %), sinon les plus faciles
   const ordre = jeu.fiche ? new Map(jeu.fiche.plan.flatMap((e) => e.ids).map((id, i) => [id, i])) : null;
-  const prochains = libres.filter((s) => !estRare(s, seuil)).sort((a, b) => (ordre ? (ordre.get(a.id) ?? 1e9) - (ordre.get(b.id) ?? 1e9) : 0)).slice(0, cibles.length ? 2 : 3);
+  const possibles = libres.filter((s) => !estRare(s, seuil)).sort((a, b) => (ordre ? (ordre.get(a.id) ?? 1e9) - (ordre.get(b.id) ?? 1e9) : 0)), visibles = possibles.filter((s) => revele || !s.cache); // un succès caché n'est pas un objectif : on ne sait pas quoi faire
+  const prochains = (visibles.length ? visibles : possibles).slice(0, cibles.length ? 2 : 3);
   const affRatables = ratables.slice(0, 3);
   // rares : cachés de base (touche F4) ; montrés quand même s'il ne reste qu'eux, sinon l'overlay serait vide
   const queRares = !affRatables.length && !cibles.length && !prochains.length;

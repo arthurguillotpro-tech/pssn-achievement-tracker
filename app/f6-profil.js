@@ -57,6 +57,7 @@ function pageProfil() {
 function contenuProfil() {
   const id = idProfil(), moi = id === moiId(), pr = etat.amis?.profils || {};
   const d = etat.profils[id];
+  if (!d && sansCle()) return `<div class="profil">${sansCle()}</div>`;
   if (!d) return `<div class="profil"><div class="vide"><strong>Chargement du profil Steam…</strong></div></div>`;
   const i = d.infos || {}, t = d.totaux, jeux = d.jeux || [], o = i.objets, b = i.badges;
   const nom = i.nom || pr[id]?.nom || "Joueur Steam", pron = moi ? "Tes" : "Ses";

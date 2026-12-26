@@ -59,7 +59,8 @@ function valeurStat(cache, statId, flottant) {
 
 // Fichier du joueur : succès débloqués (Map id -> date unix) et progression des succès à compteur (Map id -> valeur).
 function lireJoueur(fichier, schema) {
-  const cache = parseKV(fs.readFileSync(fichier)).cache || {};
+  const cache = parseKV(fs.readFileSync(fichier)).cache;
+  if (!cache) throw new Error("fichier en cours d'écriture"); // vide un instant : le lire comme « aucun succès » ferait annoncer les anciens comme nouveaux
   const debloques = new Map(), progression = new Map();
   for (const s of schema) {
     const st = cache[s.stat];

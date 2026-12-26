@@ -7,10 +7,11 @@ const ipcRenderer = window.pont; // voir pont.js
 const memo = (() => { try { return ipcRenderer.sendSync("memo-lire") || {}; } catch { return {}; } })();
 let dernierMemo = "";
 const memoriser = () => {
-  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, triBiblio: etat.triBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bienvenueVue: etat.bienvenueVue });
+  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, triBiblio: etat.triBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bienvenueVue: etat.bienvenueVue, bandeauxVus: etat.bandeauxVus });
   if (m !== dernierMemo) { dernierMemo = m; ipcRenderer.send("memo", JSON.parse(m)); }
 };
 const etat = {
+  bandeauxVus: Array.isArray(memo.bandeauxVus) ? memo.bandeauxVus.slice(-8) : [], // annonces de l'accueil déjà fermées : « mois:2026-12 »
   page: memo.page || "tableau", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
   modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilsEnRoute: new Set(),
   courant: null, vu: null, biblio: null, analyse: null,
@@ -18,6 +19,9 @@ const etat = {
   choix: null, choixJeu: null, revele: false, reveles: new Set(), chargement: null,
   amis: null, amisListe: null, amisChoix: new Set(), amisProgres: null,
 };
+// Sans clé Steam, rien ne peut arriver de Steam : on le dit, avec le bouton qui règle le problème.
+const sansCle = () => (etat.reglages.cleOk === false && !etat.biblio ? `<div class="vide"><strong>Il manque ta clé Steam</strong>Le suivi en direct de tes jeux marche déjà. Pour tes points, ta bibliothèque et tes amis, l'app a besoin d'une clé gratuite de Steam.
+    <br><button class="bouton" data-ouvrir-reglage="compte">Ajouter ma clé</button></div>` : "");
 const $ = (id) => document.getElementById(id);
 const jeuAffiche = () => etat.vu || etat.courant;
 const seuil = () => etat.reglages.seuil;

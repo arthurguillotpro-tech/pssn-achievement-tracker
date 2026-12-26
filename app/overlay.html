@@ -23,6 +23,7 @@
   .hud::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--degrade); }
   .tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 40px; }
   .tete .logo { max-width: 190px; max-height: 52px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .6)); }
+  .tete .nom[hidden] { display: none !important; }
   .tete .nom { font-size: 17px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tete .compte { font-size: 13px; color: var(--texte-doux); white-space: nowrap; }
   .tete .compte b { color: var(--texte); font-size: 15px; }
@@ -47,7 +48,7 @@
   /* titres de section : même forme partout, la couleur dit de quoi il s'agit */
   h2 { --c: var(--texte-doux); font-size: 12px; font-weight: 650; color: var(--c); margin: 14px 0 5px; display: flex; align-items: center; gap: 6px; }
   h2 .ic { flex: none; }
-  h2 span { margin-left: auto; font-weight: 400; font-size: 10.5px; color: var(--texte-pale); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  h2 span { margin-left: auto; font-weight: 400; font-size: 10.5px; color: var(--texte-doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   h2.epingles { --c: var(--bleu); } h2.fini { --c: var(--bleu); }
   .s { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
   .s .icone-succes { width: 34px; height: 34px; }
@@ -65,9 +66,9 @@
   .s .compteur .jauge { flex: 1; max-width: 120px; height: 3px; }
   .s .compteur em { font-style: normal; color: var(--bleu); }
   h2.ratables { --c: #ffa45c; } h2.rares { --c: var(--or); }
-  .flou b, .flou small, .flou img { filter: blur(5px); }
+  .flou img { filter: blur(5px); }
   /* pied : la série et ce qu'il reste à chasser, sous un filet (les raccourcis se règlent dans F6, pas besoin de les rappeler ici) */
-  .pied { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .07); color: var(--texte-pale); font-size: 10.5px; text-shadow: none; display: flex; flex-wrap: wrap; gap: 5px 12px; }
+  .pied { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .07); color: var(--texte-doux); font-size: 10.5px; text-shadow: none; display: flex; flex-wrap: wrap; gap: 5px 12px; }
   /* L'overlay arrive de son bord de l'écran et y repart : retour au jeu, Alt+Tab, F9, début et fin de partie. Un aller-retour rapide reprend là où il en était. */
   #hud { transition: opacity 240ms var(--ease-out), transform 280ms var(--ease-out); }
   body.seul-toast #hud { display: none; opacity: 0; transform: translateX(calc(var(--bord-ecran, 1) * 22px)); transition: opacity 150ms ease, transform 170ms var(--ease-in-out), display 170ms allow-discrete; }

@@ -22,7 +22,10 @@ function lancerIntro() {
   film.play().catch(fini);
 }
 // Au lancement : le moteur ouvre la page avec « ?intro=1 ». Rien ne bouge tant que la fenêtre n'est pas montrée.
+ipcRenderer.on("intro", () => { if (!mouvementReduit()) lancerIntro(); }); // app lancée avec Windows : jouée quand tu ouvres la fenêtre pour la première fois
+ipcRenderer.on("mode-jeu", (_, enJeu) => { if (enJeu) finirIntro(false); }); // un jeu démarre : F6 doit répondre tout de suite
 if (new URLSearchParams(location.search).has("intro")) {
+  history.replaceState(null, "", location.pathname); // fenêtre rechargée après un plantage : l'intro ne se rejoue pas
   const voile = document.body.appendChild(Object.assign(document.createElement("div"), { id: "intro" })); let prete = true;
   ipcRenderer.on("mode-jeu", (_, enJeu) => { if (enJeu && (prete || introEnCours)) { prete = false; finirIntro(false); voile.remove(); } }); // en jeu, F6 doit s'ouvrir tout de suite
   const partir = () => { if (!prete || document.hidden) return; prete = false; if (mouvementReduit()) return voile.remove(); lancerIntro(); };

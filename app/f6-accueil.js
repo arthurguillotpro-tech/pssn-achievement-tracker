@@ -16,13 +16,14 @@ function pageAccueil() {
     <h2 class="large">Ton compte Steam</h2>
     <p>${a.detecte ? "On a trouvé le compte connecté à Steam sur ce PC. Si ce n'est pas le bon, colle l'adresse de ton profil Steam."
       : "Colle l'adresse de ton profil Steam (Steam > ton pseudo > Profil, puis clic droit > Copier l'adresse) ou ton identifiant à 17 chiffres."}</p>
-    <label class="champ"><span>Identifiant ou lien du profil</span><input id="acc-steam" value="${esc(a.steamId)}" placeholder="7656119… ou https://steamcommunity.com/profiles/7656119…" spellcheck="false"></label>
+    <label class="champ"><span>Identifiant ou lien du profil</span><input id="acc-steam" value="${esc(a.steamId)}" placeholder="7656119… ou https://steamcommunity.com/id/ton-pseudo" spellcheck="false"></label>
     ${erreur}
     <div class="actions-accueil"><button class="bouton second" data-acc-importer>${icone("dossier", 14)} J'avais déjà PSSN : importer mes données</button>
-      <button class="bouton" data-acc-suivant>Continuer ${icone("fleche", 14)}</button></div>`;
+      <button class="bouton" data-acc-suivant ${a.enCours ? "disabled" : ""}>${a.enCours ? "Recherche…" : `Continuer ${icone("fleche", 14)}`}</button></div>`;
   else if (a.etape === 2) corps = `
     <h2 class="large">Ta clé API Steam</h2>
     <p>Elle permet à l'app de lire tes succès et ceux de tes amis. Elle est gratuite et reste sur ton PC : ne la partage avec personne.</p>
+    <p class="petit-texte">Steam ne donne une clé qu'aux comptes qui ont déjà dépensé au moins 5 $, et peut demander Steam Guard sur l'appli mobile.</p>
     <ol class="etapes-cle">
       <li>Ouvre la page des clés Steam (connecte-toi si Steam le demande) :
         <button class="bouton second petit" data-ouvrir="https://steamcommunity.com/dev/apikey">${icone("lien", 13)} Ouvrir la page des clés</button></li>
@@ -30,7 +31,6 @@ function pageAccueil() {
       <li>Copie la clé affichée (32 caractères) et colle-la ici.</li>
     </ol>
     <label class="champ"><span>Clé API</span><input id="acc-cle" value="${esc(a.apiKey)}" placeholder="32 caractères, chiffres et lettres" spellcheck="false" autocomplete="off"></label>
-    <p class="petit-texte">Steam ne donne une clé qu'aux comptes qui ont dépensé au moins 5 € sur Steam.</p>
     ${a.verif?.ok ? `<div class="compte-ok"><img src="${esc(a.verif.avatar || "")}" alt=""><span><b>${esc(a.verif.nom)}</b><small>Clé vérifiée : c'est bien ton compte ?</small></span>${icone("ok", 18)}</div>
       ${a.verif.prive ? `<p class="petit-texte ko">Ton profil Steam est privé : passe « Détails des jeux » en public (Steam > Profil > Modifier > Confidentialité) pour que tes amis voient tes scores.</p>` : ""}` : ""}
     ${erreur}
@@ -44,8 +44,11 @@ function pageAccueil() {
     <ul class="recap">
       <li><span class="touche">F6</span> ouvre cette fenêtre, <span class="touche">F9</span> affiche ou masque l'overlay, <span class="touche">F10</span> révèle les succès cachés. Tu peux les changer dans Réglages.</li>
       <li>L'app reste près de l'horloge : clic droit sur son icône pour le menu.</li>
-      <li>Dans Amis, choisis tes amis Steam pour le classement.</li>
+      <li>Dans Amis, choisis tes amis Steam pour le classement. Chacun doit avoir « Détails des jeux » en public :
+        <button class="bouton second petit" data-ouvrir="https://steamcommunity.com/my/edit/settings">${icone("lien", 13)} Vérifier le mien</button></li>
     </ul>
+    <div class="reglage"><div class="lib"><b>Prévenir tes amis à la seconde</b><small>Ton identifiant Steam, ton jeu et tes succès passent par un relais public (ntfy.sh), que n'importe qui peut lire. Coupé, tes amis voient tes succès avec quelques minutes de retard.</small></div>
+      <div class="val"><button class="interrupteur ${etat.reglages.visibleApp !== false ? "on" : ""}" data-bascule="visibleApp" role="switch" aria-checked="${etat.reglages.visibleApp !== false}"></button></div></div>
     <div class="reglage"><div class="lib"><b>Lancer avec Windows</b><small>L'app démarre discrètement et attend ton prochain jeu.</small></div>
       <div class="val"><button class="interrupteur ${a.auDemarrage ? "on" : ""}" data-acc-demarrage role="switch" aria-checked="${a.auDemarrage}"></button></div></div>
     <div class="actions-accueil"><button class="bouton second" data-acc-retour>${icone("retour", 14)} Retour</button>
@@ -71,6 +74,15 @@ async function actionAccueil(t) {
   }
   if (el("[data-acc-suivant]")) {
     lireChamps();
+    const perso = a.etape === 1 && /steamcommunity\.com\/id\/([\w-]+)/i.exec(a.steamId);
+    if (perso) { // lien personnalisé : on demande à Steam l'identifiant à 17 chiffres
+      if (a.enCours) return true;
+      a.enCours = true; a.erreur = null; rendre();
+      const id = await ipcRenderer.invoke("accueil-profil", perso[1]);
+      a.enCours = false;
+      if (!id) { a.erreur = "Impossible de retrouver ce profil. Vérifie le lien et ta connexion, ou colle ton identifiant à 17 chiffres."; return rendre() || true; }
+      a.steamId = id;
+    }
     if (a.etape === 1 && !/^\d{17}$/.test(a.steamId)) { a.erreur = "Il faut ton identifiant Steam à 17 chiffres (il commence par 7656) ou le lien de ton profil."; return rendre() || true; }
     Object.assign(a, { etape: a.etape + 1, erreur: null });
     return rendre() || true;

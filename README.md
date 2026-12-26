@@ -4,11 +4,11 @@ Tes succès Steam en direct pendant que tu joues, tes trophées et le classement
 
 ## Installer
 
-1. Télécharge `PSSN-Achievement-Tracker-Setup-x.y.z.exe` dans la dernière version (onglet **Releases**, à droite).
+1. Télécharge `PSSN-Achievement-Tracker-Setup-x.y.z.exe` dans la [dernière version](https://github.com/arthurguillotpro-tech/pssn-achievement-tracker/releases/latest) (le fichier `.exe`).
 2. Lance-le. L'installation prend quelques secondes et ne demande pas de droits administrateur.
-3. Au premier lancement, l'assistant détecte ton compte Steam et t'aide à créer ta clé API Steam (gratuite, elle reste sur ton PC).
+3. Au premier lancement, l'assistant détecte ton compte Steam et t'aide à créer ta clé API Steam (gratuite, elle reste sur ton PC). Steam n'en donne qu'aux comptes qui ont déjà dépensé au moins 5 $, et peut demander Steam Guard sur mobile. Sans clé, le suivi en direct de tes jeux marche quand même.
 
-Windows peut afficher « Windows a protégé votre ordinateur » : l'installateur n'est pas signé (un certificat coûte cher). Clique sur **Informations complémentaires** puis **Exécuter quand même**.
+Windows peut afficher « Windows a protégé votre ordinateur » : l'installateur n'est pas signé (un certificat coûte cher). Clique sur **Informations complémentaires** puis **Exécuter quand même**. Si ce bouton n'existe pas, c'est le « Contrôle intelligent des applications » de Windows 11 qui bloque les apps non signées : l'app ne peut pas s'installer sur ce PC pour l'instant.
 
 Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » apparaît quand une nouvelle version est prête.
 
@@ -33,7 +33,7 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 Ta clé API et tes données restent sur ton PC, dans `%APPDATA%\PSSN Achievement Tracker`. Ne partage jamais `config.json`.
 Désinstaller l'app garde ce dossier : une réinstallation retrouve tout.
 
-Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours et les succès débloqués, déjà visibles sur un profil Steam public. Se coupe dans **Réglages > Amis > Visible sur l'app**.
+Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours et les succès débloqués. Ce relais est public : n'importe qui peut le lire. Ça se coupe dans l'assistant de départ ou dans **Réglages > Amis > Visible sur l'app**.
 
 Discord : le lien du webhook reste dans `config.json` sur ton PC. Ne le poste pas dans un salon public : n'importe qui pourrait publier avec.
 

@@ -64,10 +64,11 @@ function serie(m, maintenant = Date.now()) {
   const jours = new Map();
   for (const x of Array.isArray(m) ? deblocages(m) : listeDe(m)) jours.set(x.jour, (jours.get(x.jour) || 0) + 1);
   const t = Math.floor(maintenant / 1000);
-  const aujourdhui = cleJour(t), hier = cleJour(t - 86400);
+  const recule = (n) => { const d = new Date(maintenant); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return cleJour(d.getTime() / 1000); }; // à midi : le changement d'heure ne fait ni sauter ni compter deux fois un jour
+  const aujourdhui = recule(0), hier = recule(1);
   // série en cours : compte à rebours depuis aujourd'hui (ou hier, si rien encore aujourd'hui : elle n'est pas perdue avant minuit)
   let actuelle = 0;
-  for (let d = jours.has(aujourdhui) ? t : jours.has(hier) ? t - 86400 : null; d != null && jours.has(cleJour(d)); d -= 86400) actuelle++;
+  for (let n = jours.has(aujourdhui) ? 0 : jours.has(hier) ? 1 : null; n != null && jours.has(recule(n)); n++) actuelle++;
   // record : la plus longue suite de jours consécutifs
   let record = 0, suite = 0, prec = null;
   for (const j of [...jours.keys()].sort()) {

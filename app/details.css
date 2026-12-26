@@ -47,6 +47,7 @@ nav button.actif { color: var(--texte); background: color-mix(in srgb, var(--ble
         background: linear-gradient(0deg, rgba(var(--fond-rgb), .92) 0%, rgba(var(--fond-rgb), .25) 55%, rgba(var(--fond-rgb), 0) 100%),
                     linear-gradient(90deg, rgba(var(--fond-rgb), .55), transparent 45%), var(--art) center 25% / cover no-repeat, var(--marine); }
 .hero .logo { max-width: min(380px, 40%); max-height: 62%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .6)); }
+.hero h1[hidden] { display: none !important; } /* logo du jeu affiché : pas son nom en plus */
 .hero h1 { margin: 0; font-size: clamp(24px, 3.2vw, 40px); line-height: 1.08; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); min-width: 0;
            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } /* nom sans logo : 2 lignes max */
 .avancee { display: flex; align-items: center; gap: 18px; flex: none; padding: 14px 18px 14px 14px; border-radius: 20px;
@@ -97,7 +98,7 @@ body.eclat .point:not(.off)::after, body.eclat .statut-profil.s-jeu .pastille::a
 .ligne small { display: block; color: var(--texte-doux); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
 .ligne .rarete { display: flex; flex-direction: column; gap: 7px; align-items: flex-end; font-size: 12.5px; color: var(--texte-doux); }
 .ligne .rarete .jauge { width: 100%; }
-.ligne.flou b, .ligne.flou small, .ligne.flou img { filter: blur(6px); }
+.ligne.flou img { filter: blur(6px); } .ligne.flou b { color: var(--texte-doux); }
 .vide { padding: 60px 30px; color: var(--texte-doux); text-align: center; line-height: 1.6; }
 .vide strong { display: block; color: var(--texte); font-size: 18px; margin-bottom: 4px; }
 .vide .bouton { margin-top: 14px; }
@@ -131,7 +132,7 @@ body.eclat .point:not(.off)::after, body.eclat .statut-profil.s-jeu .pastille::a
 .stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 14px 6px; flex: none; border-radius: var(--r-panneau); background: var(--panneau); box-shadow: inset 0 0 0 1px var(--bord); }
 .stats div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0 6px; text-align: center; }
 .stats div + div { box-shadow: -1px 0 0 var(--bord); }
-.stats b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; white-space: nowrap; font-size: clamp(15px, 1.65vw, 24px); font-stretch: 118%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats b { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; white-space: nowrap; font-size: clamp(15px, 1.65vw, 24px); font-stretch: 118%; font-weight: 700; }
 .stats div > span { color: var(--texte-doux); font-size: clamp(11px, .95vw, 12.5px); line-height: 1.3; }
 .stats .or b { color: var(--or); }
 .grille { overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 20px 16px; align-content: start;
@@ -276,7 +277,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 .ami { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; border: 0; box-shadow: inset 0 0 0 1px var(--bord); background: none; cursor: pointer; text-align: left; }
 .ami:hover { background: rgba(255, 255, 255, .04); }
 .ami > img { width: 38px; height: 38px; border-radius: 12px; background: var(--marine); }
-.ami span:not(.coche) { flex: 1; min-width: 0; display: flex; flex-direction: column; } .ami small { color: var(--texte-pale); font-size: 11.5px; }
+.ami span:not(.coche) { flex: 1; min-width: 0; display: flex; flex-direction: column; } .ami small { color: var(--texte-pale); font-size: 11.5px; } .ami :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ami .coche { width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--trait); display: grid; place-items: center; }
 .ami.actif { box-shadow: inset 0 0 0 1.5px var(--bleu); background: color-mix(in srgb, var(--bleu) 10%, transparent); }
 .ami.actif .coche { background: var(--degrade); color: var(--texte-bouton); box-shadow: none; }
@@ -356,7 +357,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px;
 button.capsule { font: inherit; }
 
 /* ---------- gemmes ---------- */
-.pct-palier { display: inline-flex; align-items: center; gap: 6px; }
+.pct-palier { display: inline-grid; grid-template-columns: auto 5.6ch; align-items: center; gap: 6px; text-align: right; } /* colonne fixe : les trophées restent alignés d'une ligne à l'autre */
 .mini-paliers span { display: inline-flex; align-items: center; gap: 3px; }
 .socle-trophee .gemme { position: absolute; left: calc(50% + 28px); bottom: -10px; }
 .ligne-profil .medaille .gemme { margin: 0; }
@@ -516,7 +517,7 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 .texte-evenement { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .texte-evenement .ligne1 { display: flex; justify-content: space-between; gap: 8px; }
 .texte-evenement .ligne1 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.texte-evenement time { flex: none; color: var(--texte-pale); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.texte-evenement time { flex: none; color: var(--texte-pale); font-size: 11.5px; }
 .succes-evenement { font-weight: 600; overflow-wrap: anywhere; }
 .texte-evenement small { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--texte-doux); font-size: 12px; }
 .texte-evenement small .gemme img { width: 16px; height: 16px; }
@@ -913,3 +914,12 @@ body.peu-anim .contenu:active { transform: none; }
 /* ---------- animation de lancement ---------- */
 #intro { position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #020717; cursor: pointer; -webkit-app-region: no-drag; } #intro video { display: block; width: 100%; height: 100%; object-fit: cover; } #intro.part { pointer-events: none; animation: intro-part 500ms var(--ease-in-out) both; } @keyframes intro-part { to { opacity: 0; transform: scale(1.07); } }
 #intro .passer { position: absolute; right: 22px; bottom: 18px; padding: 8px 16px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .08); cursor: pointer; animation: intro-passer 400ms 900ms ease both; } #intro .passer:hover { color: #fff; background: rgba(255, 255, 255, .16); } @keyframes intro-passer { from { opacity: 0; } }
+
+/* 1.6.2 : annonces de l'accueil, ce qu'un ami a dû faire, première analyse */
+.bandeau-mois { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--bleu) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bleu) 38%, transparent); }
+.bandeau-mois .qui { flex: 1; min-width: 0; } .bandeau-mois b { display: block; font-size: 14.5px; } .bandeau-mois small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.4; color: var(--texte-doux); } .bandeau-mois .bouton { flex: none; } .bandeau-mois .ctrl { flex: none; width: 30px; height: 30px; }
+.ami-ligne .qui small.quoi-faire { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--texte-doux); }
+.pct-viser { flex: none; margin-left: auto; font-size: 11.5px; color: var(--texte-doux); }
+.vide .ligne-jauge.premiere { max-width: 360px; margin: 18px auto 0; }
+@media (max-height: 800px) { .carte-accueil:has(.pas:nth-child(n+2).actif) .tete-accueil { display: none; } } /* étapes 2 et 3 : le bouton reste visible sans défiler */
+@media (max-height: 680px) { .carte-accueil .tete-accueil { display: none; } .carte-accueil .actions-accueil { position: sticky; bottom: 0; z-index: 1; margin-top: 12px; padding: 12px 0; background: rgb(var(--fond-rgb)); box-shadow: 0 60px 0 rgb(var(--fond-rgb)), 0 -14px 14px -4px rgb(var(--fond-rgb)); } }

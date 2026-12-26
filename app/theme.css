@@ -24,7 +24,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; font-stretch: 100%; color: var(--texte); -webkit-font-smoothing: antialiased; }
 .ic { display: inline-block; vertical-align: -0.16em; flex: none; }
-.chiffres { font-variant-numeric: tabular-nums; }
+/* pas de tabular-nums : dans Mona Sans, ces chiffres-là sont dessinés comme ceux d'une machine à écrire (zéro barré) */
 .large { font-stretch: 118%; font-weight: 700; letter-spacing: -0.01em; }
 
 /* Icône de succès : liseré doré si rare, reflet animé seulement quand on veut attirer l'œil (.brille). */

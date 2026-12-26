@@ -107,11 +107,18 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
   const fichierAmi = (id) => path.join(dossier, "amis", `${id}.json`);
   const noter = (id, jeux) => {
     const t = totaux(appliquer(id, jeux));
-    // Un ami qui passe devant toi au classement : petite alerte dans l'overlay (jamais au premier calcul de son score).
-    const avant = d.scores[id]?.points, moi = totauxMoi().points;
-    if (avant != null && avant <= moi && t.points > moi) envoyer("depasse", { sens: "ami", nom: nomDe(id), avatar: d.profils[id]?.avatar, points: t.points, moi });
+    const avant = d.scores[id]?.points;
     d.scores[id] = { points: t.points, finis: t.finis, rares: t.rares, succes: t.succes, suspects: t.suspects, date: Date.now() };
+    depassement(id, avant);
   };
+  // Un ami qui passe devant toi au classement : une alerte par jour et par ami au plus (jamais au premier calcul de son score).
+  const depasse = {};
+  function depassement(id, avant) {
+    const points = d.scores[id]?.points, moi = totauxMoi().points;
+    if (avant == null || points == null || avant > moi || points <= moi || Date.now() - (depasse[id] || 0) < 86400000) return;
+    depasse[id] = Date.now();
+    envoyer("depasse", { sens: "ami", nom: nomDe(id), avatar: d.profils[id]?.avatar, points, moi });
+  }
   function basculerTriche(id, appid) {
     const l = new Set(d.triche[id] || []);
     l.has(appid) ? l.delete(appid) : l.add(appid);
@@ -123,24 +130,35 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
 
   // Analyse la bibliothèque de chaque ami (comme la tienne) pour le classement. Incrémentale : seuls les jeux rejoués sont relus.
   async function analyser(progres = () => {}, { paralleles = 4 } = {}) {
+    let rates = 0; // lectures incomplètes (Steam en panne) : un profil privé n'en est pas une
     for (const [k, id] of d.membres.entries()) {
       try {
         const jeux = await scanner(cfg, (n, total) => progres({ nom: nomDe(id), n, total, ami: k + 1, sur: d.membres.length }),
           { steamId: id, fichier: fichierAmi(id), paralleles });
-        noter(id, jeux);
+        noter(id, jeux); if (jeux.reportes?.length > 5) rates++; // un ou deux jeux que Steam ne donne jamais ne comptent pas
       } catch (e) {
+        if (!/^Profil privé/.test(e.message)) rates++;
         // Steam en panne : le dernier score connu reste affiché ; un profil devenu privé, lui, s'affiche comme tel
         if (/^Profil privé/.test(e.message) || d.scores[id]?.points == null) d.scores[id] = { erreur: e.message === "CLE" ? "Clé API refusée" : e.message, date: Date.now() };
       }
       sauver();
       publier();
     }
+    return rates;
   }
 
   const pourcents = new Map();
+  const panne = new Map(); // jeu -> début de la panne des %
   async function pourcentsDe(appid) {
     if (!pourcents.has(appid)) {
-      const p = await get(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`).catch(() => null);
+      // refus net (ce jeu ne donne pas ses %) : retenu. Panne ou trop de demandes : l'erreur remonte et ce jeu sera relu, au lieu d'annoncer un diamant comme un bronze
+      const p = await get(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?gameid=${appid}`).catch((e) => { if (/privé|répondu 4(?!29)/.test(e.message)) return null;
+        if (!panne.has(appid)) panne.set(appid, Date.now());
+        if (Date.now() - panne.get(appid) < 30 * 60000) throw e;
+        return undefined; // une demi-heure sans % : l'alerte part quand même, sans rareté, et rien n'est retenu
+      });
+      if (p === undefined) return {};
+      panne.delete(appid);
       pourcents.set(appid, Object.fromEntries((p?.achievementpercentages?.achievements || []).map((x) => [x.name, Number(x.percent)])));
     }
     return pourcents.get(appid);
@@ -175,11 +193,13 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     // première fois : on ne relaie que les 2 derniers jours (sans alerte ni points en plus, déjà comptés par l'analyse)
     const depuis = dernier ?? Date.now() / 1000 - 2 * 86400, premiereFois = dernier === undefined;
     const neufs = succes.filter((s) => s.achieved && s.unlocktime > depuis);
-    vus[appid] = Math.max(dernier || 0, ...succes.map((s) => s.unlocktime || 0));
-    if (!neufs.length) return false;
-    journal(`${nomDe(id)} : ${neufs.length} nouveau(x) succès sur ${jeu || nomJeu || appid}${premiereFois ? " (première vérification, 2 derniers jours)" : ""}`);
+    const vuJusqua = Math.max(dernier || 0, ...succes.map((s) => s.unlocktime || 0));
+    if (!neufs.length) { vus[appid] = vuJusqua; return false; }
     const pct = await pourcentsDe(appid);
-    const ajoutes = [];
+    if ((vus[appid] ?? -1) >= vuJusqua) return false; // l'autre surveillance vient de passer
+    journal(`${nomDe(id)} : ${neufs.length} nouveau(x) succès sur ${jeu || nomJeu || appid}${premiereFois ? " (première vérification, 2 derniers jours)" : ""}`);
+    vus[appid] = vuJusqua; // après les % : s'ils n'arrivent pas, ces succès seront repris au prochain passage
+    const ajoutes = [], pointsAvant = d.scores[id]?.points;
     for (const s of neufs) {
       const deja = dejaDansFil(id, appid, s.apiname, s.unlocktime, s.name || s.apiname);
       if (deja) { // déjà annoncé par l'app de l'ami : Steam le confirme, ses points comptent maintenant (alerte déjà faite)
@@ -194,6 +214,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
       ajoutes.push(evt);
     }
     alerter(ajoutes);
+    depassement(id, pointsAvant);
     // platine : l'ami vient de finir le jeu à 100 % (pas deux fois si son app l'a déjà annoncé)
     if (ajoutes.length && succes.every((s) => s.achieved)) platine(id, appid, jeu || nomJeu, succes.length);
     d.fil = d.fil.sort((x, y) => y.quand - x.quand).slice(0, 40);
