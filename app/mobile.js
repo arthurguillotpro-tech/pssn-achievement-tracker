@@ -250,6 +250,7 @@ function annonceDe(canal, n) {
   if (canal === "rang") return { quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", couleur: "#ffcc33", rang: n.niveau, son: "rang", fort: true };
   if (canal === "ensemble") return { quoi: "Terminé à 100 %", titre: n.nom, sous: n.jeu, couleur: "var(--bleu)", ic: "ruban", son: "rang", fort: true };
   if (canal === "depasse") return { quoi: "Classement", titre: n.sens === "moi" ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: `${nombre(n.moi)} points pour toi, ${nombre(n.points)} pour ${n.nom}`, couleur: "var(--bleu)", image: n.avatar, son: "ami" };
+  if (canal === "bravo") return { quoi: "Bravo !", titre: phraseBravo(n), sous: `Pour « ${n.succes} »${n.jeu ? `, ${n.jeu}` : ""}`, couleur: "#ffcc33", image: n.avatar, son: "ami" };
   if (canal === "erreur") return { titre: "Souci sur ton PC", sous: String(n), couleur: "#ff9b9b", ic: "alerte" };
   return null;
 }

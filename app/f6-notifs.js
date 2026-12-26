@@ -2,7 +2,7 @@
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- centre de notifications ----------
 $("vers-reglages").innerHTML = icone("reglages", 16);
-const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse"].includes(n.canal)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
+const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse", "bravo"].includes(n.canal)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
 function jourCentre(t) {
   const minuit = new Date().setHours(0, 0, 0, 0);
   return t >= minuit ? "Aujourd'hui" : t >= minuit - 864e5 ? "Hier" : new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -11,11 +11,11 @@ function ligneCentre(n) {
   const d = decrireNotif(n.canal, n, etat.reglages.seuil); if (!d) return "";
   const visuel = d.rang != null ? badgeRang(d.rang, 40) : d.image ? `<img class="${d.rond ? "rond" : ""}" src="${esc(d.image)}" alt="" loading="lazy" data-secours="retirer">` : `<span class="rond">${icone(d.ic || "cloche", 18)}</span>`;
   const heure = new Date(n.recu).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), aMoi = ["debloque", "ensemble"].includes(n.canal) && n.appid;
-  const texte = `<em>${esc(d.quoi)}</em><b>${esc(d.titre)}</b><small>${esc([n.canal === "debloque" ? n.jeu : d.sous, heure].filter(Boolean).join(", "))}</small>${n.canal === "debloque" && n.desc || d.detail ? `<span class="fait-quoi">${esc(d.detail || n.desc)}</span>` : ""}`;
+  const texte = `<em>${esc(d.quoi)}</em><b>${esc(d.titre)}</b><small>${esc([n.canal === "debloque" ? (n.fini ? n.nom : n.jeu) : d.sous, heure].filter(Boolean).join(", "))}</small>${n.canal === "debloque" && n.desc || d.detail ? `<span class="fait-quoi">${esc(d.detail || n.desc)}</span>` : ""}`;
   return `<div class="ligne-centre ${n.manquee ? "manquee" : ""}" style="--p:${d.couleur}"><span class="visuel">${visuel}</span>
     ${aMoi ? `<button class="texte" data-centre-jeu="${n.appid}" title="Voir ${esc(n.jeu || "ce jeu")}">${texte}</button>` : `<span class="texte">${texte}</span>`}
     ${n.vignette ? `<button class="photo" data-centre-photo="${n.num}" title="Voir la photo dans son dossier" aria-label="Voir la photo dans son dossier"><img src="${esc(n.vignette)}" alt=""></button>` : ""}
-    <button class="ctrl" data-centre-revoir="${n.num}" title="Revoir cette notification à l'écran" aria-label="Revoir cette notification à l'écran">${icone("rejouer", 14)}</button></div>`;
+    ${n.canal === "ami-rare" && !n.platine && !n.groupe ? boutonBravo({ ...n, steamid: n.steamid }) : ""}<button class="ctrl" data-centre-revoir="${n.num}" title="Revoir cette notification à l'écran" aria-label="Revoir cette notification à l'écran">${icone("rejouer", 14)}</button></div>`;
 }
 function rendreCentre() {
   const l = etat.centre || [], manquees = l.filter((n) => n.manquee).length, c = $("cloche");
@@ -132,7 +132,7 @@ function lignesNotifs(r, ligne, bascule, choix, choixListe) {
     forme === "capsule" ? "" : ligne("Arrondi", differe("arrondi", "Zéro pour des coins bien droits."), curseur("arrondi", val("arrondi"))),
     fondEffectif === "theme" ? ligne("Opacité", differe("opacite", "Plus c'est bas, plus tu vois ton jeu à travers."), curseur("opacite", val("opacite"))) : "",
     `<h3 class="sous-titre">Texte</h3>`,
-    cat === "amis" || forme === "mini" || forme === "ruban" ? "" : ligne("Ligne du bas", differe("bas", "Les deux : la rareté d'abord, puis la description du succès. Pour tes trophées seulement."), options("bas", BAS_NOTIF)),
+    cat === "amis" || cat === "cent" || forme === "mini" || forme === "ruban" ? "" : ligne("Ligne du bas", differe("bas", "Les deux : la rareté d'abord, puis la description du succès. Pour tes trophées seulement."), options("bas", BAS_NOTIF)),
     forme === "mini" ? ligne("Ta phrase", "La forme Mini n'affiche que le nom du succès.", "") : ligne("Ta phrase", `${differe("phrase", `Remplace « ${{ toutes: "Trophée d'or", ordinaire: "Trophée d'argent", rare: "Trophée de saphir", cent: "Jeu terminé à 100 %", amis: "Yssmhy a eu un trophée" }[cat]} ».`)}${cat === "amis" ? "" : " Tu peux y glisser {jeu}, {points}, {rarete} ou {trophee}."}`, `<input class="champ-court" id="phrase-notif" maxlength="40" placeholder="Automatique" value="${esc(c.phrase || "")}" spellcheck="false" autocomplete="off" aria-label="Ta phrase">`),
     `<h3 class="sous-titre">Son et durée</h3>`,
     ligne("Son", r.son === false ? "Le son est coupé : rallume-le juste en dessous." : differe("son", c.son === "fichier" ? "Si tu as choisi plusieurs fichiers, l'app en joue un au hasard à chaque fois." : cat === "amis" ? "La mélodie dépend de l'alerte." : "La mélodie s'allonge avec la rareté du trophée."),

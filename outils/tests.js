@@ -164,6 +164,24 @@ const testSansSucces = (async () => {
     assert.deepStrictEqual([serieDe(["2026-10-23T12:00", "2026-10-24T12:00", "2026-10-25T12:00"], "2026-10-25T23:30"), serieDe(["2026-10-23T12:00", "2026-10-24T12:00"], "2026-10-25T23:30"), serieDe(["2027-03-27T12:00", "2027-03-28T12:00"], "2027-03-29T00:30")], [3, 2, 2]);
     if (fuseau === undefined) delete process.env.TZ; else process.env.TZ = fuseau;
     ok++; console.log("✅ Discord réessaie, séries justes au changement d'heure");
+
+    // Bravos : le canal est public, donc seul un vrai bravo, d'un ami, pour un succès que j'ai, s'affiche
+    const recusB = [], partis = [], maintenant = Math.floor(Date.now() / 1000); let reseau = true, steam = true, controles = 0;
+    const creer = () => require(path.join(app, "bravo.js"))({ dossier: dos, moi: () => moi, membres: () => [ami, "76561198000000003"], possede: (a) => a < 10, regroupement: 5, delais: [40], publier: async (x) => (partis.push(x), reseau), notifier: (b) => recusB.push([b.id, b.de.length]),
+      succesMoi: async (a, i) => { controles++; if (!steam) throw new Error("panne"); return /^S\d$/.test(i) ? { nom: "Un", quand: maintenant - 60, jeu: "Jeu" } : i === "VIEUX" ? { nom: "Vieux", quand: maintenant - 20 * 86400 } : null; } });
+    let bravos = creer(); const msg = (x, id = "m") => bravos.recevoir({ event: "message", id, message: JSON.stringify(x) }), attendre = (ms = 20) => new Promise((r2) => setTimeout(r2, ms));
+    for (let k = 0; k < 40; k++) await msg({ s: ami, d: moi, a: 100 + k, i: "S1" }); assert.strictEqual(controles, 0); // jeux que je n'ai pas : Steam n'est pas dérangé
+    for (let k = 0; k < 12; k++) await msg({ s: ami, d: moi, a: 7, i: `FAUX${k}` }); // des faux n'usent pas le droit de cet ami
+    await Promise.all([msg({ s: ami, d: moi, a: 7, i: "S1" }), msg({ s: ami, d: moi, a: 7, i: "S1" }), msg({ s: "76561198000000003", d: moi, a: 7, i: "S1" }), msg({ s: "76561198000000009", d: moi, a: 7, i: "S1" }), msg({ s: ami, d: ami, a: 7, i: "S1" }), msg({ s: ami, d: moi, a: 7, i: "VIEUX" }), msg(null), msg({ s: ami, d: moi, a: "7", i: {} })]);
+    await attendre(); assert.deepStrictEqual(recusB, [["S1", 2]]); await attendre(60); // deux amis : une notification
+    steam = false; await msg({ s: ami, d: moi, a: 7, i: "S2" }, "pendant"); assert.notStrictEqual(creer().depuis(), "pendant"); // app fermée à ce moment : il serait relu
+    steam = true; await attendre(80); assert.deepStrictEqual(recusB.at(-1), ["S2", 1]); assert.strictEqual(creer().depuis(), "pendant"); // Steam en panne : redemandé tout seul
+    reseau = false; assert.ok((await bravos.envoyer({ de: ami, appid: 7, id: "S1" })).erreur); reseau = true;
+    assert.deepStrictEqual([await bravos.envoyer({ de: ami, appid: 7, id: "S1" }), await bravos.envoyer({ de: ami, appid: 7, id: "S1" })], [{ ok: true }, { ok: true }]); assert.strictEqual(partis.length, 2); // raté, puis parti une seule fois
+    for (let k = 0; k < 25; k++) await bravos.envoyer({ de: ami, appid: 7, id: `B${k}` }); assert.strictEqual(partis.length, 21); // 20 par jour
+    assert.ok((await bravos.envoyer({ de: "76561198000000009", appid: 7, id: "S1" })).erreur);
+    bravos.vuSurApp(ami, "1.6.2"); assert.deepStrictEqual(bravos.etat().app, []); bravos.vuSurApp(ami, "1.10.0"); assert.deepStrictEqual(bravos.etat().app, [ami]);
+    ok++; console.log("✅ bravos : vérifiés, regroupés, limités");
   } finally { global.fetch = vraiFetch; fs.rmSync(dossier, { recursive: true, force: true }); }
 })();
 

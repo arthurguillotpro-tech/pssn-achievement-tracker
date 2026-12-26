@@ -45,6 +45,13 @@ const avatarAmi = (id, t = 40, src = etat.amis?.profils?.[id]?.avatar) => { cons
   return `<span class="avatar-ami" style="--t:${t}px"><img src="${esc(src || "")}" alt="">${p?.jeu ? `<i class="pastille jeu"></i>` : p?.statut > 0 ? `<i class="pastille connecte"></i>` : ""}</span>`; };
 // petit logo de l'app à côté du nom : cet ami a l'app ouverte en ce moment
 const marqueApp = (id) => { const x = etat.amis?.surApp?.[id]; return x ? `<img class="sur-app" src="icone.png" alt="" title="Sur l'app en ce moment${x.version ? ` (version ${esc(x.version)})` : ""}">` : ""; };
+// Bouton « Bravo » d'un succès d'ami. Seulement pour ceux dont l'app sait le recevoir (1.7 et plus) : sinon il partirait dans le vide.
+const cleBravo = (e) => `${e.steamid}:${e.appid}:${e.id}`;
+function boutonBravo(e) {
+  const b = etat.bravos; if (!b || !e.id || !e.steamid) return "";
+  if (b.envoyes.includes(cleBravo(e))) return `<span class="bravo fait">${icone("ok", 13)} Bravo envoyé</span>`;
+  return b.app.includes(e.steamid) && Date.now() / 1000 - e.quand < 14 * 86400 ? `<button class="bravo" data-bravo="${esc(e.id)}" data-appid="${e.appid}" data-de="${e.steamid}" title="Féliciter ${esc(e.nom)}">${icone("etoile", 13)} Bravo</button>` : "";
+}
 const nomJoueur = (j) => `${esc(j.nom)}${j.moi ? " (toi)" : ""}`;
 const placeTxt = (n) => `${n}<sup>${n === 1 ? "er" : "e"}</sup>`;
 const METAUX = ["or", "argent", "bronze"];
@@ -139,7 +146,7 @@ function filActivite() {
       <span class="texte-evenement"><span class="ligne1"><b class="lien-profil" data-profil="${e.steamid}" title="Voir le profil de ${esc(e.nom)}">${esc(e.nom)}</b><time>${new Date(e.quand * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></span>
         <b class="succes-evenement">${esc(e.succes || `Un trophée ${p.article}`)}</b>
         ${e.cache || e.desc ? `<span class="fait-quoi">${e.cache ? "Succès caché : clique pour le voir" : esc(e.desc)}</span>` : ""}
-        <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small></span></div>`; }).join("");
+        <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small>${boutonBravo(e) ? `<span class="ligne-bravo">${boutonBravo(e)}</span>` : ""}</span></div>`; }).join("");
   return `<div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} Activité</h3>
       <div class="onglets-tri"><button class="filtre ${filtre === "tout" ? "actif" : ""}" data-filtre-activite="tout">Tout</button><button class="filtre ${filtre === "rares" ? "actif" : ""}" data-filtre-activite="rares">Rares</button></div></div>
     <div class="fil-activite">${fil || `<p class="desc">${!etat.activite ? "Chargement de l'activité…" : filtre === "rares" ? "Aucun trophée rare chez tes amis ces 14 derniers jours." : "Aucun succès chez tes amis ces 14 derniers jours."} Les nouveaux succès sont vérifiés toutes les 5 minutes, et chaque minute pour ceux qui jouent.</p>`}</div>`;

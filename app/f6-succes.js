@@ -61,6 +61,29 @@ function bandeCoop(j) {
       <span class="n chiffres">${x.faits}/${x.total}</span></button>`).join(""), { panneau: "panneau-m", titre: "Qui a ce jeu parmi tes amis" });
 }
 
+// Entraide : redemandée au plus toutes les 10 minutes par jeu.
+function demanderEntraide(j) {
+  const e = etat.entraide;
+  if (j.de || !(j.coop || []).length || (e?.appid === j.appid && Date.now() - e.t < 600000)) return;
+  etat.entraide = { appid: j.appid, t: Date.now(), d: e?.appid === j.appid ? e.d : null };
+  ipcRenderer.invoke("entraide", j.appid).then((d) => { if (etat.entraide?.appid !== j.appid) return;
+    if (!Object.keys(d?.succes || {}).length) { etat.entraide.t = Date.now() - 540000; return; } // Steam muet : on garde ce qu'on savait, nouvel essai dans une minute
+    etat.entraide.d = d; if (etat.page === "succes") rendre(); }, () => {});
+}
+function blocEntraide(s) {
+  const x = entraideDe(s), qui = etat.entraide?.d?.amis || {}, j = jeuAffiche(); if (!x) return "";
+  const tri = (l) => l.filter((id) => qui[id]).sort((a, b) => qui[b].enJeu - qui[a].enJeu), ont = tri(x.ont), cherchent = tri(x.cherchent);
+  const noms = (l) => { const n = l.slice(0, l.length > 3 ? 2 : 3).map((id) => `<b>${esc(qui[id].nom)}</b>`); return l.length > 3 ? `${n.join(", ")} et ${l.length - 2} autres` : n.length > 1 ? `${n.slice(0, -1).join(", ")} et ${n.at(-1)}` : n[0]; };
+  const rangee = (l, texte) => (l.length ? `<div class="rangee"><span class="pile-amis">${l.slice(0, 4).map((id) => `<button data-profil="${id}" title="Voir le profil de ${esc(qui[id].nom)}">${avatarAmi(id, 28, qui[id].avatar)}</button>`).join("")}</span><p>${texte}</p></div>` : "");
+  const p = (l, un, plusieurs) => (l.length > 1 ? plusieurs : un);
+  const lignes = s.fait ? rangee(cherchent, `${noms(cherchent)} ${p(cherchent, "le cherche encore : tu peux l'aider.", "le cherchent encore : tu peux les aider.")}`)
+    : rangee(ont, `${noms(ont)} ${p(ont, "l'a déjà et peut t'aider.", "l'ont déjà et peuvent t'aider.")}`) + rangee(cherchent, `${noms(cherchent)} ${p(cherchent, "le cherche aussi.", "le cherchent aussi.")}`);
+  if (!lignes) return "";
+  const v = s.cache ? "||" : ""; // succès caché : masqué sur Discord aussi
+  const message = `Je cherche le succès « ${v}${s.nom}${v} » sur ${j.nom}${s.desc ? ` (${v}${s.desc}${v})` : ""}. ${ont.length ? `${ont.slice(0, 3).map((id) => qui[id].nom).join(", ")}, tu peux m'aider ?` : "On le fait ensemble ?"}`;
+  return `<div class="bloc entraide"><h3>Entre amis</h3>${lignes}${s.fait ? "" : `<button class="bouton second petit" data-demander="${esc(message)}" title="Copie un message tout prêt, à coller sur Discord">${icone("copier", 13)} Copier un message pour eux</button>`}</div>`;
+}
+
 function detailSucces(s) {
   if (estFlou(s)) return `
     <div class="trophee-cache">${gemme("cache", "grand", true)}</div>
@@ -87,6 +110,7 @@ function detailSucces(s) {
     ${pr && !s.fait ? `<div class="bloc"><p>Compteur : <b class="chiffres">${nombre(pr.actuel)} / ${nombre(pr.max)}</b>, encore ${nombre(pr.max - pr.actuel)}${pr.session ? ` · <span class="session">+${nombre(pr.session)} pendant cette session</span>` : ""}</p>
       <div class="jauge progres"><i style="width:${(pr.actuel / pr.max) * 100}%"></i></div></div>` : ""}
     <div class="bloc" style="--p:${p.couleur}"><p>${esc(phraseRarete(s, seuil()))}.</p><div class="jauge palier"><i style="width:${s.pct ?? 0}%"></i></div></div>
+    ${blocEntraide(s)}
     ${s.aide ? `<div class="bloc astuce"><h3>Astuce</h3><p>${touchesDansTexte(esc(s.aide), etat.reglages.manette)}</p></div>` : ""}
     <div class="actions">
       <button class="bouton" data-lien="video">${icone("lecture", 15)} Regarder la soluce sur YouTube</button>
@@ -123,6 +147,7 @@ function pageSucces() {
   const tous = j.succes;
   if (!tous.length) return `<div class="vide"><strong>${esc(j.nom)} n'a pas de succès Steam</strong>Ou Steam ne les donne pas pour l'instant.
     ${j.de ? `<br><button class="bouton second" data-retour-profil="${j.de.steamid}">${icone("retour", 14)} Retour au profil de ${esc(j.de.nom)}</button>` : ""}</div>`;
+  demanderEntraide(j);
   const faits = tous.filter((s) => s.fait).length;
   const liste = listeSucces();
   if (!liste.some((s) => s.id === etat.choix)) etat.choix = (liste.find((s) => !estFlou(s)) || liste[0])?.id ?? null;

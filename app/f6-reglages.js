@@ -55,7 +55,7 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
-  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh), que n'importe qui peut lire : ton SteamID, la version de l'app, le jeu en cours et tes succès, même si ton profil Steam est privé. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
+  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh), que n'importe qui peut lire : ton SteamID, la version de l'app, le jeu en cours, tes succès et les bravos que tu envoies, même si ton profil Steam est privé. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
@@ -93,6 +93,7 @@ function pageReglages() {
       ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
       ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
       ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement")),
+      ligne("Bravos", "Un ami te félicite pour un de tes succès.", bascule("alerteBravo")),
       `<h3 class="sous-titre">Ce que tes amis voient</h3>`,
       ligneVisible] },
     { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon de ton serveur.", lignes: lignesDiscord(r, ligne, bascule) },
@@ -111,7 +112,7 @@ function pageReglages() {
       ligneTouche("silence", "Ne pas déranger", "Coupe ou remet toutes les notifications sans quitter ton jeu."),
       ligneTouche("revoir", "Revoir la dernière notification", "Tu l'as ratée dans le feu de l'action ? Elle repasse à l'écran."),
       `<h3 class="sous-titre">Dans l'app</h3>`,
-      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 7 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
+      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 8 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
         touches(["↑", "↓", "Entrée", "P", "/"]))] },
     { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [
       ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage")), maj] },

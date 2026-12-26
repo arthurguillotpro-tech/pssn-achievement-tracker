@@ -908,6 +908,33 @@ body.peu-anim .contenu:active { transform: none; }
 @media (max-width: 1150px) { .entete-liste, .page-classement .joueur { grid-template-columns: 46px minmax(0, 1fr) 150px 84px; } .page-classement :is(.entete-liste, .joueur) .col-gain { display: none; } .echelon { grid-template-columns: 48px minmax(110px, 1fr) auto; } .echelon-qui { display: none; } }
 @media (max-width: 980px) { :is(.page-classement, .page-rangs, .page-palmares) { grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); } .entete-liste, .page-classement .joueur { grid-template-columns: 44px minmax(0, 1fr) 40px 78px; } .joueur .col-rang > span:last-child, .entete-liste .col-rang { font-size: 0; } .joueur .col-rang > span:last-child { display: none; } .echelon-paliers { grid-template-columns: repeat(3, 58px); } .reglettes .choix button { padding: 6px 9px; font-size: 12.5px; } }
 @media (max-height: 800px) { .marche-avatar .avatar-ami { --t: 46px !important; } .m1 .marche-avatar .avatar-ami { --t: 58px !important; } .m1 .marche-bloc { height: 66px; } .m2 .marche-bloc { height: 52px; } .m3 .marche-bloc { height: 42px; } .m1 .marche-n { font-size: 36px; } .marche-n { font-size: 28px; } .m1 .marche-bloc b { font-size: 19px; } .marche-bloc b { font-size: 16px; } .marche-rang { margin-bottom: 6px; } .marche-nom { margin-top: 8px; } .podium { margin-top: 10px; } .ma-position { overflow-y: auto; } .faits { gap: 6px; margin-top: 9px; padding-top: 9px; } .mon-rang { margin-top: 8px; padding: 9px 12px; } }
+/* ---------- podium en métal : trois marches jointes, un projecteur sur le premier ---------- */
+.podium { gap: 0; position: relative; isolation: isolate; max-width: 640px; padding-bottom: 12px; }
+/* projecteur au-dessus du premier, puis le sol : deux dégradés fixes, rien à animer */
+.podium::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 30px; width: 460px; height: 330px; translate: -50% 0; pointer-events: none;
+  background: conic-gradient(from 152deg at 50% -6%, transparent 0deg, rgba(255, 232, 180, .16) 19deg 37deg, transparent 56deg) no-repeat; -webkit-mask: linear-gradient(#000 30%, transparent); mask: linear-gradient(#000 30%, transparent); }
+.podium::after { content: ""; position: absolute; z-index: -1; left: -4%; right: -4%; bottom: 0; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .85), rgba(0, 0, 0, .45) 60%, transparent); }
+/* chacun sa colonne, même à un ou deux joueurs (aujourd'hui le premier seul se range à gauche) */
+.marche { position: relative; grid-row: 1; } .marche.m1 { grid-column: 2; } .marche.m2 { grid-column: 1; } .marche.m3 { grid-column: 3; } .marche.m1 { z-index: 2; }
+/* la face : métal sombre brossé, arête claire en haut ; le chiffre est gravé dedans */
+.marche-bloc { overflow: visible; border-radius: 0 0 4px 4px; padding: 0 12px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .34), transparent 16% 84%, rgba(0, 0, 0, .34)), linear-gradient(180deg, color-mix(in srgb, var(--m) 62%, #0a0c12), color-mix(in srgb, var(--m) 20%, #0a0c12) 85%);
+  box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--m) 55%, #fff), 0 10px 18px -8px rgba(0, 0, 0, .9); }
+/* le dessus de la marche, vu d'un peu plus haut */
+.marche-bloc::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 42%, #0a0c12), color-mix(in srgb, var(--m) 88%, #fff)); }
+.m2 .marche-bloc::before { clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%); } .m3 .marche-bloc::before { clip-path: polygon(0 0, 91% 0, 100% 100%, 0 100%); }
+.marche-n, .m1 .marche-n, .m3 .marche-n { color: color-mix(in srgb, var(--m) 72%, #fff); text-shadow: 0 -1px 0 rgba(0, 0, 0, .55), 0 2px 3px rgba(0, 0, 0, .45); }
+.marche-bloc b { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); } .marche-bloc small { color: rgba(255, 255, 255, .86); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+/* le nom passe au-dessus, le joueur se tient sur la marche avec sa coupe */
+.marche-nom { order: -2; display: block; margin-top: 0; padding: 0 8px; } /* block : « … » ne marche pas sur du inline-flex, le nom long était coupé net */ .marche-rang { order: -1; margin: 1px 0 9px; } .marche-avatar { z-index: 1; margin-bottom: 11px; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .55)); }
+.marche .marche-coupe, .m1 .marche-coupe { left: auto; right: -34px; top: auto; bottom: -5px; } .marche .marche-coupe .gemme img { width: 46px; height: 46px; } .m1 .marche-coupe { right: -46px; } .m1 .marche-coupe .gemme img { width: 64px; height: 64px; }
+.m1 .marche-bloc { height: 96px; } .m2 .marche-bloc { height: 68px; } .m3 .marche-bloc { height: 48px; }
+/* arrivée : les marches montent, 3 puis 2 puis 1, les joueurs suivent */
+.page.entre .marche-bloc { animation: marche-monte 520ms var(--ease-out) both; } .page.entre :is(.marche-avatar, .marche-nom, .marche-rang) { animation: marche-pose 380ms var(--ease-out) both; }
+.page.entre .m2 > * { animation-delay: 90ms !important; } .page.entre .m1 > * { animation-delay: 200ms !important; }
+@keyframes marche-monte { from { transform: translateY(70%); opacity: 0; } } @keyframes marche-pose { from { transform: translateY(26px); opacity: 0; } }
+@media (max-height: 800px) { .podium { margin-top: 0; padding-bottom: 6px; } .m1 .marche-bloc { height: 74px; } .m2 .marche-bloc { height: 52px; } .m3 .marche-bloc { height: 40px; } .marche-avatar { margin-bottom: 9px; } .marche .marche-coupe .gemme img { width: 38px; height: 38px; } .marche .marche-coupe { right: -28px; } .m1 .marche-coupe { right: -38px; } .m1 .marche-coupe .gemme img { width: 52px; height: 52px; } .marche-bloc::before { height: 15px; } .marche-nom { margin-top: 0; } .marche-rang { margin-bottom: 5px; } }
 .echelon-qui .avatar-ami { display: block; }
 @media (max-height: 720px) { .page-classement { overflow-y: auto; grid-template-rows: max-content max-content; } .page-classement :is(.bloc-liste, .liste-classement, .ma-position) { overflow: visible; } .page-classement .bloc-activite { max-height: 640px; } } /* petite fenêtre : toute la page défile, au lieu d'une liste d'une ligne */
 
@@ -923,3 +950,9 @@ body.peu-anim .contenu:active { transform: none; }
 .vide .ligne-jauge.premiere { max-width: 360px; margin: 18px auto 0; }
 @media (max-height: 800px) { .carte-accueil:has(.pas:nth-child(n+2).actif) .tete-accueil { display: none; } } /* étapes 2 et 3 : le bouton reste visible sans défiler */
 @media (max-height: 680px) { .carte-accueil .tete-accueil { display: none; } .carte-accueil .actions-accueil { position: sticky; bottom: 0; z-index: 1; margin-top: 12px; padding: 12px 0; background: rgb(var(--fond-rgb)); box-shadow: 0 60px 0 rgb(var(--fond-rgb)), 0 -14px 14px -4px rgb(var(--fond-rgb)); } }
+
+/* 1.7 : bravo et entraide */
+.bravo { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 0; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 600; color: var(--texte-doux); background: rgba(255, 255, 255, .07); cursor: pointer; transition: transform var(--t-court) ease, background var(--t-court) ease; }
+.bravo:hover { color: #ffcc33; background: rgba(255, 204, 51, .14); } .bravo:active { transform: scale(.95); } .bravo.fait { color: #ffcc33; background: none; cursor: default; }
+.evenement .ligne-bravo { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .ami-ligne { cursor: pointer; } .ligne-centre .bravo { height: 30px; }
+.entraide h3 { margin-top: 0; } .entraide .avatar-ami { display: block; } .entraide .rangee { display: flex; align-items: center; gap: 10px; } .entraide .rangee + .rangee { margin-top: 10px; } .entraide .rangee p { flex: 1; min-width: 0; margin: 0; } .entraide .pile-amis { flex: none; display: flex; } .entraide .pile-amis button { padding: 0; border: 0; background: none; cursor: pointer; } .entraide .pile-amis img { width: 28px; height: 28px; margin: 0; } .entraide .pile-amis button + button { margin-left: -8px; } .entraide .bouton { margin-top: 12px; }

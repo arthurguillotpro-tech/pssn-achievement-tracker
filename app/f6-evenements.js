@@ -8,6 +8,13 @@ document.addEventListener("click", async (e) => {
   let el;
   if (t(".menu-choix, .menu-panneau .lien")) t("[popover]").hidePopover(); // un choix fait ferme son menu, puis agit comme n'importe quel bouton
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
+  if (t(".bravo.fait")) return; // double clic sur « Bravo » : on n'ouvre pas le jeu derrière
+  if ((el = t("[data-bravo]"))) {
+    el.disabled = true;
+    const r = await ipcRenderer.invoke("bravo", { de: el.dataset.de, appid: Number(el.dataset.appid), id: el.dataset.bravo });
+    bulle(r.erreur || "Bravo envoyé", r.erreur ? "alerte" : "ok"); return rendre(), rendreCentre();
+  }
+  if ((el = t("[data-demander]"))) { ipcRenderer.send("copier", el.dataset.demander); return bulle("Message copié : colle-le sur Discord", "copier"); }
   if (actionNotifs(t)) return;
   if (t("[data-maj]")) return ipcRenderer.send("maj-installer");
   if (t("[data-maj-verifier]")) return ipcRenderer.send("maj-verifier");
@@ -235,7 +242,7 @@ document.addEventListener("keydown", (e) => {
     if (etat.page === "biblio" && etat.choixJeu) { e.preventDefault(); return voirJeu(etat.choixJeu); }
   }
   if (enSaisie) return;
-  if (/^[1-7]$/.test(e.key)) {
+  if (/^[1-8]$/.test(e.key)) {
     const cles = Object.keys(etat.page === "succes" ? FILTRES_SUCCES : FILTRES_BIBLIO), k = cles[Number(e.key) - 1];
     if (!k) return;
     etat.page === "succes" ? (etat.filtreSucces = k) : (etat.filtreBiblio = k);
@@ -291,6 +298,7 @@ ipcRenderer.on("reglages", (_, r) => {
 });
 ipcRenderer.on("reveler", () => { etat.revele = !etat.revele; rendre(); });
 ipcRenderer.on("page", (_, p) => { if (p === "profil") etat.profilId = null; etat.page = p; rendre(); });
+ipcRenderer.on("bravos", (_, b) => { etat.bravos = b; if (["amis", "tableau"].includes(etat.page)) rendre(); rendreCentre(); });
 ipcRenderer.on("activite", (_, l) => { etat.activite = l; if (["amis", "tableau"].includes(etat.page)) rendre(); });
 ipcRenderer.on("profil", (_, d) => {
   recevoirProfil(d);
@@ -337,7 +345,7 @@ $("agrandir").innerHTML = icone("agrandir", 14);
 appliquerZoom();
 $("marque").innerHTML = `${LOGO}<span class="large">PSSN <span>Achievement Tracker</span></span>`;
 rendre();
-ipcRenderer.send("details-pret");
+ipcRenderer.send("bravos-lire"); ipcRenderer.send("details-pret");
 
 // Bandes qui défilent de côté (amis du Profil) : la molette les fait défiler, sans avoir besoin de Maj ou d'un pavé tactile.
 document.addEventListener("wheel", (e) => {

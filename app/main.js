@@ -13,6 +13,7 @@ const { fusion, nouveaux } = require("./fusion");
 const { lireSchema, lireJoueur } = require("./steamstats");
 const { resumeJeu, analyseTriche, pointsDe, totaux } = require("./trophees");
 const creerAmis = require("./amis");
+const creerBravos = require("./bravo");
 const { scanner } = require("./classement");
 const { palette, flouter } = require("./couleurs");
 const { imagesJeu } = require("./images");
@@ -59,7 +60,7 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const { poserAmbiance, lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
+const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "alerteBravo", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordRecap", "animations", "intro", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 // Réglages de départ, et ceux du bouton « Réglages conseillés ». Ce qui touche à ton matériel, ta vie privée, Discord, OBS et le téléphone n'y est pas : le bouton n'y touche jamais.
 const CONSEILLES = {
@@ -67,7 +68,7 @@ const CONSEILLES = {
   seuil: 5, palette: "auto", animations: "normal", intro: true,
   son: true, notifs: "jeu", nePasDeranger: false, notifPosition: "overlay", notifTaille: 100, notifVolume: 100,
   // amis : seulement ce qui compte ; chaque petit trophée de chaque ami, ça finit par faire du bruit
-  alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true,
+  alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true, alerteBravo: true,
 };
 const R = {
   opacite: cfg.opacite ?? CONSEILLES.opacite, position: cfg.position ?? CONSEILLES.position, seuil: cfg.seuil ?? CONSEILLES.seuil,
@@ -85,7 +86,7 @@ const R = {
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
-  alerteTous: cfg.alerteTous ?? CONSEILLES.alerteTous, alerteRares: cfg.alerteRares ?? CONSEILLES.alerteRares, alerteEnsemble: cfg.alerteEnsemble ?? CONSEILLES.alerteEnsemble, alertePlatine: cfg.alertePlatine ?? CONSEILLES.alertePlatine, alerteClassement: cfg.alerteClassement ?? CONSEILLES.alerteClassement,
+  alerteTous: cfg.alerteTous ?? CONSEILLES.alerteTous, alerteRares: cfg.alerteRares ?? CONSEILLES.alerteRares, alerteEnsemble: cfg.alerteEnsemble ?? CONSEILLES.alerteEnsemble, alertePlatine: cfg.alertePlatine ?? CONSEILLES.alertePlatine, alerteClassement: cfg.alerteClassement ?? CONSEILLES.alerteClassement, alerteBravo: cfg.alerteBravo ?? CONSEILLES.alerteBravo,
   // ce que l'app publie sur le salon Discord (si un webhook est collé dans les réglages)
   discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true,
   discordRecap: cfg.discordRecap ?? false, // récap de fin de saison : une seule personne du serveur doit l'activer
@@ -296,7 +297,7 @@ async function traduireManquants(j, apres) {
 
 // Ne pas déranger : les notifications n'arrivent plus dans l'overlay (sauf « Tester les notifications ») ;
 // F6, l'écran compagnon et la fenêtre OBS les reçoivent toujours.
-const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "ensemble"]);
+const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "ensemble", "bravo"]);
 const silence = () => R.nePasDeranger && Date.now() >= testJusqua;
 function envoyer(canal, donnee) {
   if (NOTIFICATIONS.has(canal)) { notifierEcran(canal, donnee); return diffuserCompagnon(canal, { ...donnee, rendu: styleActuel()[categorieNotif(canal, donnee)] }); }
@@ -833,7 +834,7 @@ function surveillerFichiers() {
   try {
     fs.watch(DONNEES, async (_, nom) => { if (["aides.json", "ratables-perso.json"].includes(nom) && jeu) { jeu.aides = await resoudreAides(jeu.id, lireAides(jeu.id)); recalculer(); } });
   } catch {}
-  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports|compagnon)\.js$|^premier-plan\.ps1$/;
+  const MOTEUR = /^(main|fusion|steamstats|classement|couleurs|images|trophees|amis|ecrire|fiche|passione|discord|rapports|compagnon|bravo)\.js$|^premier-plan\.ps1$/;
   const VUES = /\.(html|css)$|^(ui|overlay|pont|notifs?|f6-[\w-]+)\.js$/; // fenêtre F6 : details.html, details.css et les f6-*.js
   let attente;
   fs.watch(__dirname, (_, nom) => {
@@ -1378,7 +1379,7 @@ function demarrerSuivi() {
   setTimeout(majAuto, Number(process.env.PSSN_MAJ_AUTO_MS) || 3 * 60000); // première mise à jour 3 min après le lancement
   setInterval(majAuto, 30 * 60000);
   // présence sur l'app : un signal tout de suite puis toutes les 15 min (ou au changement de jeu), écoute en continu
-  signalerPresence(); ecouterPresence();
+  signalerPresence(); ecoutePresence.lancer(); ecouteBravo.lancer();
   setInterval(() => { signalerPresence(); majSurApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
   // classements : recalculés quand les bibliothèques changent, et toutes les 2 min (changement de jour, de semaine)
   majPassione();
@@ -1533,37 +1534,54 @@ function traiterMessagePresence(m) {
   if (!/^\d{17}$/.test(x?.s) || x.s === cfg.steamId || !amis.etat().membres.includes(x.s)) return; // seulement tes amis suivis
   const t = (m.time || 0) * 1000;
   if (!vusApp[x.s] || t >= vusApp[x.s].t) vusApp[x.s] = { t, ferme: !!x.f, version: String(x.v || "").slice(0, 12), jeu: x.j ? String(x.j).slice(0, 80) : null, annonce: !!x.an || Array.isArray(x.u) };
+  bravos.vuSurApp(x.s, x.v);
   if (Array.isArray(x.u)) amis.relayer(x.s, x.j ? String(x.j).slice(0, 80) : null, x.u.slice(0, 20).filter((u) => Number.isInteger(u?.a) && typeof u.i === "string")
     .map((u) => ({ appid: u.a, id: u.i.slice(0, 120), succes: String(u.n || u.i).slice(0, 120), pct: Number.isFinite(u.p) ? Math.max(0, Math.min(100, u.p)) : null, // jamais dans le futur
       quand: Math.min(Number(u.q) > 0 ? Math.floor(Number(u.q)) : Infinity, Math.floor(t / 1000)) })),
     Number.isInteger(x.f100) && x.f100 > 0 && x.f100 < 20000 ? x.f100 : 0);
   majSurApp();
 }
-let ecouteActive = false, dernierMessage = null;
-async function ecouterPresence() {
-  if (ecouteActive || !pret()) return;
-  ecouteActive = true;
-  // le relais envoie un signe de vie toutes les 45 s : 2 min de silence = connexion morte (PC sorti de veille…), on la refait
-  const arret = new AbortController();
-  let silence = setTimeout(() => arret.abort(), 120000);
-  try {
-    const r = await fetch(`${CANAL_PRESENCE}/json?since=${dernierMessage || "35m"}`, { signal: arret.signal });
-    const lecteur = r.body.getReader(), decodeur = new TextDecoder();
-    let tampon = "";
-    for (;;) {
-      const { value, done } = await lecteur.read();
-      clearTimeout(silence); silence = setTimeout(() => arret.abort(), 120000);
-      if (done) break;
-      tampon += decodeur.decode(value, { stream: true });
-      let i;
-      if (tampon.length > 1e6) break; // le relais n'envoie que de petits messages : on se reconnecte
-      while ((i = tampon.indexOf("\n")) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { traiterMessagePresence(JSON.parse(l)); } catch {} }
-    }
-  } catch {} // coupure réseau : on se reconnecte
-  clearTimeout(silence);
-  ecouteActive = false;
-  setTimeout(ecouterPresence, 20000);
+let dernierMessage = null, bravos = null;
+// Une connexion qui reste ouverte sur un canal du relais. depuis() : à partir de quel message reprendre.
+function ecouterCanal(canal, depuis, traiter) {
+  const e = { active: false, lancer: async () => {
+    if (e.active || !pret()) return;
+    e.active = true;
+    // le relais envoie un signe de vie toutes les 45 s : 2 min de silence = connexion morte (PC sorti de veille…), on la refait
+    const arret = new AbortController();
+    let silence = setTimeout(() => arret.abort(), 120000);
+    try {
+      const r = await fetch(`${canal}/json?since=${depuis()}`, { signal: arret.signal });
+      const lecteur = r.body.getReader(), decodeur = new TextDecoder();
+      let tampon = "";
+      for (;;) {
+        const { value, done } = await lecteur.read();
+        clearTimeout(silence); silence = setTimeout(() => arret.abort(), 120000);
+        if (done) break;
+        tampon += decodeur.decode(value, { stream: true });
+        let i;
+        if (tampon.length > 1e6) break; // le relais n'envoie que de petits messages : on se reconnecte
+        while ((i = tampon.indexOf("\n")) >= 0) { const l = tampon.slice(0, i); tampon = tampon.slice(i + 1); try { traiter(JSON.parse(l)); } catch {} }
+      }
+    } catch {} // coupure réseau : on se reconnecte
+    clearTimeout(silence);
+    e.active = false;
+    setTimeout(e.lancer, 20000);
+  } };
+  return e;
 }
+const ecoutePresence = ecouterCanal(CANAL_PRESENCE, () => dernierMessage || "35m", (m) => traiterMessagePresence(m));
+// Bravos : un canal à part, pour que les anciennes versions ne les prennent pas pour des signaux de présence (voir bravo.js).
+const CANAL_BRAVO = process.env.PSSN_BRAVO || "https://ntfy.sh/pssn-bravo-5c1e8b7d20";
+const ecouteBravo = ecouterCanal(CANAL_BRAVO, () => bravos.depuis(), (m) => bravos.recevoir(m));
+ipcMain.handle("bravo", (_, x) => (R.visibleApp ? bravos.envoyer(x || {}) : { erreur: "Active « Visible sur l'app » dans Réglages, Amis : un bravo passe par le même relais." }));
+ipcMain.on("bravos-lire", () => envoyer("bravos", bravos.etat()));
+// Entraide : pour chaque succès d'un jeu, quels amis l'ont déjà et lesquels le cherchent encore (réponses de Steam gardées 10 min).
+ipcMain.handle("entraide", async (_, appid) => {
+  const l = (amis?.quiAJeu(Number(appid)) || []).filter((a) => !a.suspect).slice(0, 20), succes = {};
+  await Promise.all(l.map(async (a) => { for (const x of await succesJoueur(a.steamid, Number(appid))) (succes[x.apiname] ||= { ont: [], cherchent: [] })[x.achieved ? "ont" : "cherchent"].push(a.steamid); }));
+  return { amis: Object.fromEntries(l.map((a) => [a.steamid, { nom: a.nom, avatar: a.avatar, enJeu: a.enJeu }])), succes };
+});
 
 // Trophée d'un ami : ce qu'il fallait faire, pris dans la liste de succès du jeu. Steam trop lent ou muet : l'alerte part sans.
 let steamMuet = 0; // après une attente pour rien, les alertes suivantes n'attendent plus pendant une minute
@@ -1578,6 +1596,7 @@ async function decrireAmi(e) {
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
 function alerteVoulue(canal, e) {
   if (canal === "depasse") return R.alerteClassement;
+  if (canal === "bravo") return R.alerteBravo;
   if (canal !== "ami-rare") return true;
   if (e.platine) return R.alertePlatine;
   const rare = e.pct != null && e.pct < R.seuil && !e.groupe;
@@ -1626,7 +1645,7 @@ function diagnostic() {
     `Jeu : ${jeu ? `${jeu.nom} (${jeu.id}), ${jeu.succes.filter((x) => x.fait).length}/${jeu.succes.length}` : appid ? `appid ${appid} sans succès` : "aucun"} · surveillance ${powershell && powershell.exitCode === null ? "active" : "par reg query"}${relancesPs ? ` (${relancesPs} relance(s))` : ""}`,
     `Overlay : ${masqueFini ? "fermé (jeu déjà à 100 %)" : masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
     `Discord : ${discord.valide(cfg.discord) ? "salon relié" : "pas relié"} · Classements : ${dernierPassione ? "calculé" : "pas encore calculé"}`,
-    `Relais : écoute ${ecouteActive ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
+    `Relais : écoute ${ecoutePresence.active ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
     `Mise à jour : ${majPrete ? `${majPrete} prête` : majEtat ? `${majEtat.quoi} ${ilYa(majEtat.date)}` : "pas vérifiée"}`,
     `Réglages : ${JSON.stringify(R)}`,
     `Autres clés de config : ${Object.keys(autres).join(", ")}`,
@@ -1715,6 +1734,18 @@ app.whenReady().then(async () => {
     suite = suite.then(() => decrireAmi(donnee)).then((e) => envoyer(canal, e)).catch((e) => noter(`Alerte d'ami perdue : ${e.message}`)); // une à la fois : l'ordre reste le bon
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
+  bravos = creerBravos({ dossier: DONNEES, moi: () => cfg.steamId, membres: () => amis.etat().membres, change: () => envoyer("bravos", bravos.etat()),
+    publier: (x) => fetch(CANAL_BRAVO, { method: "POST", signal: AbortSignal.timeout(10000), headers: { "Content-Type": "text/plain" }, body: JSON.stringify(x) }).then((r) => r.ok, () => false),
+    possede: (appid) => jeu?.id === appid || (biblio || []).some((g) => g.appid === appid),
+    succesMoi: async (appid, id) => {
+      const local = jeu?.id === appid && !jeu.de && jeu.succes.find((x) => x.id === id && x.fait); // partie en cours : lu sur ce PC, sans attendre Steam
+      if (local) return { nom: local.nom, quand: local.quand || Date.now() / 1000, jeu: jeu.nom };
+      const chercher = async () => (await succesJoueur(cfg.steamId, appid)).find((x) => x.apiname === id && x.achieved);
+      let s = await chercher();
+      if (!s) { cacheSuccesJoueur.delete(`${cfg.steamId}:${appid}`); s = await chercher(); } // la réponse gardée datait peut-être d'avant ce succès
+      return s ? { nom: s.name || id, quand: s.unlocktime, jeu: (biblio || []).find((g) => g.appid === appid)?.nom || "" } : null;
+    },
+    notifier: (b) => { const p = amis.etat().profils; envoyerAmis("bravo", { ...b, noms: b.de.map((id) => p[id]?.nom || "Un ami"), avatar: p[b.de[0]]?.avatar }); } });
   if (pret()) demarrerSuivi();
 
   surveillerPremierPlan();

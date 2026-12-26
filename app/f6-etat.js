@@ -35,6 +35,8 @@ const dateFr = (ts) => new Date(ts * 1000).toLocaleString("fr-FR", { day: "numer
 
 // ordre du plan de chasse (fiche 100 % calculée par le moteur) ; sans fiche, les succès à faire
 const ordrePlan = (t) => { const f = jeuAffiche()?.fiche; if (!f) return t.filter((s) => !s.fait); const m = new Map(t.map((s) => [s.id, s])); return f.plan.flatMap((e) => e.ids).map((id) => m.get(id)).filter(Boolean); };
+// Qui a ce succès et qui le cherche, parmi tes amis (demandé à Steam quand un jeu s'affiche, voir demanderEntraide).
+const entraideDe = (s) => (etat.entraide?.appid === jeuAffiche()?.appid && !jeuAffiche()?.de ? etat.entraide.d?.succes[s.id] : null);
 const FILTRES_SUCCES = {
   afaire: ["À faire", (t) => t.filter((s) => !s.fait).sort((a, b) => b.ratable - a.ratable || (b.pct ?? 0) - (a.pct ?? 0))],
   plan: ["Plan de chasse", ordrePlan],
@@ -43,6 +45,7 @@ const FILTRES_SUCCES = {
   caches: ["Cachés", (t) => t.filter((s) => s.cache && !s.fait)],
   faits: ["Débloqués", (t) => t.filter((s) => s.fait).sort((a, b) => b.quand - a.quand)],
   tous: ["Tous", (t) => [...t].sort((a, b) => a.fait - b.fait || (b.pct ?? 0) - (a.pct ?? 0))],
+  amis: ["À faire entre amis", (t) => t.filter((s) => !s.fait && jeuAffiche()?.fiche?.etiquettes?.[s.id]?.includes("ligne") && entraideDe(s)?.cherchent.length)],
 };
 const FILTRES_BIBLIO = {
   presque: ["Presque finis", (j) => j.filter((g) => g.restants > 0 && g.faits > 0).sort((a, b) => b.pct - a.pct || a.restants - b.restants)],

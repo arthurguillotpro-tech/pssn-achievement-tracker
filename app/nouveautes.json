@@ -1,4 +1,12 @@
 {
+  "1.7.0": [
+    "Bravo : félicite un ami pour son succès en un clic, depuis l'accueil, la page Amis ou la cloche. Il reçoit une notification. Il lui faut aussi la 1.7.",
+    "Entraide : sur chaque succès, vois quels amis l'ont déjà et lesquels le cherchent aussi, avec un message tout prêt à leur envoyer.",
+    "Nouveau filtre « À faire entre amis » : les succès en ligne qu'un ami cherche aussi.",
+    "Un vrai podium en métal, et l'app aux couleurs du logo quand aucun jeu n'est lancé.",
+    "Jeu fini à 100 % et nouveau rang : une notification plus grande, avec le trophée ou le badge en vedette.",
+    "Animation de lancement refaite, plus simple et plus nette."
+  ],
   "1.6.2": [
     "Logo plus simple, sans le contour coloré.",
     "Accueil : la fin du mois est annoncée avec ta place, puis le résultat du mois passé, et en janvier ton bilan de l'année.",

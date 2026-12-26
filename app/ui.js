@@ -73,6 +73,8 @@ const badgeRang = (niveau, taille = 32) => {
   const n = Math.max(0, Math.min(NOMS_RANGS.length - 1, niveau | 0)), e = EFFETS_RANGS[n], src = `rangs/rang-${n}-${taille > 40 ? 224 : 64}.webp`, grand = taille >= 44;
   return `<span class="badge-rang ${e.reflet && taille >= 28 ? `reflet ${e.reflet}` : ""} ${e.halo && grand ? `halo ${e.halo}` : ""}" style="--t:${taille}px;--img:url(${src})"><img src="${src}" width="${taille}" height="${taille}" alt="${NOMS_RANGS[n]}">${e.etoiles && grand ? etoiles(e.etoiles) : ""}</span>`;
 };
+// Un bravo reçu, d'un ou de plusieurs amis.
+const phraseBravo = (n) => { const l = n.noms || []; return l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)} te félicitent` : `${l[0] || "Un ami"} te félicite`; };
 const palierDuPct = (pct) => (pct == null ? "bronze" : pct < 1 ? "diamant" : pct < 5 ? "saphir" : pct < 15 ? "or" : pct < 40 ? "argent" : "bronze");
 const nombre = (n) => Math.round(n).toLocaleString("fr-FR");
 
@@ -120,7 +122,7 @@ function jouerSon(type, { volume = 1, timbre = "carillon" } = {}) {
 // Thèmes : [id, nom, couleur principale, couleur secondaire, fond]. Toutes les autres nuances sont calculées (paletteTheme).
 // « auto » suit les couleurs du logo du jeu en cours ; sans jeu, il prend sa propre teinte neutre.
 const THEMES = [
-  ["auto", "Auto", "#8ab4ff", "#c792ff", "#0c0d12"],
+  ["auto", "Auto", "#27e2ff", "#4d8dff", "#060c1c"], // les couleurs du logo
   ["neon", "Néon", "#ff2bd6", "#00e5ff", "#0b0712"],
   ["volt", "Volt", "#f5ff00", "#ffb800", "#0c0c0a"],
   ["sang", "Sang", "#ff2442", "#ff7a00", "#0e0506"],
