@@ -3,7 +3,7 @@
 // ---------- rendu ----------
 const PAGES = { tableau: "Accueil", succes: "Succès", biblio: "Bibliothèque", amis: "Amis", profil: "Profil", bilan: "Bilan", reglages: "Réglages" }; // Réglages : bouton à droite, près de la cloche
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .grille, .choix-jeu, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
+const DEFILABLES = ".liste, .page-classement, .liste-classement, .fil-activite, .echelle-rangs, .mois-passes, .grille, .choix-jeu, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
 let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)
@@ -118,9 +118,10 @@ function rendre() {
   $("rang").dataset.profil = moiId() || "";
   memoriser();
   const moi = etat.amis?.moi;
-  $("rang").title = moi?.rang?.suivant ? `Voir mon profil · ${moi.rang.nomSuivant} à ${nombre(moi.rang.suivant)} points` : "Voir mon profil";
-  poser($("rang"), moi && aDesPoints() ? `${badgeRang(moi.rang.niveau, 30)}<span><b>${esc(moi.rang.nom)}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
-    ${moi.rang.suivant ? `<span class="jauge progres"><i style="width:${((moi.points - moi.rang.min) / (moi.rang.suivant - moi.rang.min)) * 100}%"></i></span>` : ""}` : "");
+  const rg = moi && rangPrecis(moi.points);
+  $("rang").title = rg?.prochain ? `Voir mon profil · ${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points` : "Voir mon profil";
+  poser($("rang"), moi && aDesPoints() ? `${badgeRang(rg.niveau, 30)}<span><b>${rg.complet}</b><small class="chiffres">${nombre(moi.points)} points</small></span>
+    ${rg.prochain ? `<span class="jauge progres"><i style="width:${rg.pct}%"></i></span>` : ""}` : "");
   if (focus && $(focus.id) && $(focus.id) !== document.activeElement) { $(focus.id).focus(); if (focus.pos != null) try { $(focus.id).setSelectionRange(focus.pos, focus.pos); } catch {} }
   const c = etat.courant;
   poser($("etat"), (c ? `<span class="point"></span><span class="texte-etat">Suivi en direct : ${esc(c.nom)}, ${c.succes.filter((s) => s.fait).length} succès sur ${c.succes.length}</span>`

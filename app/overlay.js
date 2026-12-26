@@ -116,7 +116,7 @@ ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.e
 ipcRenderer.on("erreur", (_, m) => {
   document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages (F6).</div>`;
 });
-for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse", "bingo"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
+for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
 ipcRenderer.on("notif", (_, n) => notifs.ajouter(n)); // overlay : le moteur ne l'envoie que si elle doit s'afficher
 ipcRenderer.on("notifs-vider", () => notifs.arreter());
 // petit mot après une touche : sans son, deux secondes ; le dernier remplace le précédent

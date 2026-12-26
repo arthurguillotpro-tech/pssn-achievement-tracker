@@ -54,6 +54,15 @@ const gemme = (palier, taille = "mini", anime = false) => {
 // Les effets montent avec le rang (styles dans theme.css) et ne se posent que là où ils se voient : reflet dès 28 px, étincelles et halo dès 44 px.
 const NOMS_RANGS = ["Recrue", "Initié", "Apprenti", "Pisteur", "Chasseur", "Éclaireur", "Vétéran", "Champion", "Expert", "Maître", "Grand Maître", "Légende"];
 const RANGS_POINTS = [0, 500, 1000, 2500, 5000, 9000, 15000, 24000, 35000, 70000, 95000, 120000]; // mêmes valeurs que RANGS (trophees.js), vérifié par npm test
+// Rang précis : chaque rang est coupé en trois paliers égaux, III (l'entrée) puis II et I ; le dernier rang n'en a pas.
+const PALIERS_RANG = ["III", "II", "I"];
+function rangPrecis(points) {
+  const p = Math.max(0, points || 0), n = RANGS_POINTS.findLastIndex((m) => p >= m), min = RANGS_POINTS[n], suivant = RANGS_POINTS[n + 1] ?? null, nom = NOMS_RANGS[n];
+  if (suivant == null) return { niveau: n, nom, palier: "", complet: nom, min, suivant, pct: 100, prochain: null };
+  const seuils = PALIERS_RANG.map((_, k) => Math.ceil(min + ((suivant - min) * k) / 3)), k = seuils.findLastIndex((s) => p >= s);
+  const prochain = k < 2 ? { nom: `${nom} ${PALIERS_RANG[k + 1]}`, points: seuils[k + 1] } : { nom: NOMS_RANGS[n + 1] + (n + 2 < NOMS_RANGS.length ? " III" : ""), points: suivant };
+  return { niveau: n, nom, palier: PALIERS_RANG[k], complet: `${nom} ${PALIERS_RANG[k]}`, min, suivant, seuils, pct: ((p - min) / (suivant - min)) * 100, prochain: { ...prochain, reste: prochain.points - p } };
+}
 // reflet : "survol" (au passage de la souris), "discret" (toutes les 8 s), "lent" ou "vif" (toutes les 4 s)
 const EFFETS_RANGS = [{}, {}, {}, { reflet: "survol" }, { reflet: "survol" }, { reflet: "discret" }, { reflet: "lent" }, { reflet: "vif", etoiles: 1 }, { reflet: "vif", etoiles: 3 },
   { reflet: "vif", etoiles: 5, halo: "violet" }, { reflet: "vif", etoiles: 6, halo: "bleu" }, { reflet: "vif", etoiles: 7, halo: "prisme" }];

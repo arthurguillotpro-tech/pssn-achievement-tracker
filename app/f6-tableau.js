@@ -1,4 +1,4 @@
-// Accueil : le jeu du moment en grand, puis quoi reprendre, quoi finir vite, où tu en es dans Passione, ce que font tes amis.
+// Accueil : le jeu du moment en grand, puis quoi reprendre, quoi finir vite, ton rang et tes places, ce que font tes amis.
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // Grande carte du jeu en cours (en direct, avec les prochains succès), sinon du dernier jeu joué.
 function vedette(g, c) {
@@ -39,12 +39,12 @@ function pageTableau() {
     <span class="qui"><b>${esc(g.nom)}</b><small>${g.raresRestants ? `dont ${g.raresRestants} rare${g.raresRestants > 1 ? "s" : ""}` : "aucun rare"}</small></span>
     <span class="reste chiffres">${g.restants}<small>${g.restants > 1 ? "restants" : "restant"}</small></span></button>`;
 
-  const serie = P?.series?.[moi], classe = P?.saison?.classement || [], place = classe.findIndex((r) => r.id === moi) + 1, b = P?.bingo?.joueurs.find((j) => j.id === moi);
+  const serie = P?.series?.[moi], classe = P?.saison?.classement || [], place = classe.findIndex((r) => r.id === moi) + 1, rg = rangPrecis(a?.moi?.points);
   const tuile = (vers, ic, valeur, libelle, extra = "") => `<button class="tuile" data-aller="${vers}"><span class="tuile-ic">${icone(ic, 16)}</span><span><b class="chiffres">${valeur}</b><small>${libelle}</small></span>${extra}</button>`;
   const tuiles = P ? `<div class="tuiles">
     ${tuile("profil", "flamme", serie?.actuelle || 0, serie?.actuelle ? (serie.aujourdhui ? `${serie.actuelle > 1 ? "jours" : "jour"} d'affilée` : "à prolonger aujourd'hui") : "série à lancer")}
-    ${tuile("amis:saison", "trophee", place ? `${place}<sup>${place === 1 ? "er" : "e"}</sup>` : "–", place ? `de la saison, sur ${classe.length}` : "pas encore classé")}
-    ${b ? tuile("amis:bingo", "grille", `${b.nb}<small>/9</small>`, b.lignes ? nb(b.lignes, "ligne") + " au Bingo" : "cases du Bingo", `<span class="mini-grille">${b.coches.map((c) => `<i class="${c ? "on" : ""}"></i>`).join("")}</span>`) : ""}</div>` : "";
+    ${tuile("amis:mois", "trophee", place ? `${place}<sup>${place === 1 ? "er" : "e"}</sup>` : "–", place ? `ce mois-ci, sur ${classe.length}` : "pas encore classé ce mois-ci")}
+    ${tuile("amis:rangs", "ruban", rg.complet, rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} pts` : "le rang le plus haut", badgeRang(rg.niveau, 34))}</div>` : "";
   // tes derniers trophées, avec leur nom et leur icône : préparés par le moteur, comme sur ton profil
   const miens = (etat.profils[moi]?.derniers || []).slice(0, 6);
   const trophee = (x) => { const p = palierDuPct(x.pct), titre = x.nom || `Trophée ${PALIERS[p].article}`; return `<button class="presque" data-voir-succes="${esc(x.id || "")}" data-appid="${x.appid}" data-de="${moi}" data-nom="${esc(x.nom || "")}" title="${esc(titre)} · ${esc(x.jeu)}">

@@ -55,7 +55,7 @@ function pageReglages() {
     return ligne(`Version ${esc(r.version || "")}`, txt, r.majPrete ? `<button class="bouton petit" data-maj>${icone("actualiser", 13)} Redémarrer</button>`
       : `<button class="bouton second petit" data-maj-verifier ${occupe || !r.majPossible ? "disabled" : ""}>${icone("actualiser", 13)} Rechercher</button>`);
   })();
-  const ligneVisible = ligne("Visible sur l'app", "Tes amis Passione voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app, le jeu en cours et les succès débloqués sont envoyés, déjà visibles sur ton profil Steam. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
+  const ligneVisible = ligne("Visible sur l'app", "Tes amis voient que tu as l'app ouverte et à quel jeu tu joues, et ton app les prévient en quelques secondes quand tu débloques un succès. Passe par un relais public gratuit (ntfy.sh) : seuls ton SteamID, la version de l'app, le jeu en cours et les succès débloqués sont envoyés, déjà visibles sur ton profil Steam. Désactivé, tes amis voient tes succès avec quelques minutes de retard.", bascule("visibleApp"));
   const SECTIONS = [
     { id: "apparence", nom: "Apparence", ic: "palette", intro: "Les couleurs et la taille de tout ce que tu vois.", lignes: [theme,
       ligne("Taille de l'interface", "Agrandit ou réduit tout le contenu de cette fenêtre. Aussi avec Ctrl+molette, et Ctrl+0 pour revenir à 100 %.",
@@ -63,7 +63,9 @@ function pageReglages() {
       ligne("S'adapter à la fenêtre", "Quand tu agrandis la fenêtre (plein écran par exemple), tout grandit avec elle au lieu de laisser du vide.",
         `<button class="interrupteur ${etat.zoomAuto ? "on" : ""}" data-zoom-auto role="switch" aria-checked="${etat.zoomAuto}"></button>`),
       ligne("Animations", "Normales : les boutons, les pages et les notifications bougent un peu pour te montrer ce qui change. Réduites : de simples fondus, sans mouvement.",
-        choix("animations", [["normal", "Normales"], ["reduit", "Réduites"]]))] },
+        choix("animations", [["normal", "Normales"], ["reduit", "Réduites"]])),
+      ligne("Animation de lancement", "Un petit film 3D à l'ouverture de l'app. Un clic la passe. Elle ne se joue jamais pendant un jeu.",
+        `<button class="bouton second petit" data-intro-voir>${icone("lecture", 13)} Voir</button>${bascule("intro")}`)] },
     { id: "overlay", nom: "Overlay en jeu", ic: "ecran", intro: "La petite fenêtre qui s'affiche par-dessus ton jeu.", lignes: [
       ligne("Opacité du fond", "Plus c'est bas, plus tu vois ton jeu à travers. Le texte garde une ombre pour rester lisible.",
         `<input type="range" id="opacite" min="15" max="100" value="${v}" style="--v:${((v - 15) / 85) * 100}%"><span class="chiffres" style="width:40px;text-align:right">${v} %</span>`),
@@ -84,17 +86,16 @@ function pageReglages() {
         `${r.adresseObs ? `<button class="bouton second petit" data-copier-texte="${esc(r.adresseObs)}">${icone("copier", 13)} Copier l'adresse</button>` : ""}${bascule("obs")}`)] },
     { id: "telephone", nom: "Téléphone", ic: "telephone", intro: "Tes succès sur ton téléphone ou ta tablette, posé à côté du clavier. Rien à installer, et ça marche avec tous les jeux, même en plein écran.", lignes: lignesTelephone(r, ligne, bascule) },
     { id: "notifs", nom: "Notifications", ic: "cloche", intro: "Quand et comment l'app te prévient. Chaque type de moment a son propre style.", lignes: lignesNotifs(r, ligne, bascule, choix, choixListe) },
-    { id: "passione", nom: "Amis Passione", ic: "amis", intro: "Ce que tes amis voient de toi, et ce que tu reçois d'eux.", lignes: [
+    { id: "passione", nom: "Amis", ic: "amis", intro: "Ce que tes amis voient de toi, et ce que tu reçois d'eux.", lignes: [
       `<h3 class="sous-titre">Alertes de tes amis</h3>`,
       ligne("Tous leurs trophées", "Chaque trophée d'un ami. Plusieurs d'un coup sur le même jeu donnent une seule notification. Les cas ci-dessous ont leur propre réglage.", bascule("alerteTous")),
       ligne("Trophées rares", `Un ami obtient un trophée que moins de ${r.seuil} % des joueurs ont (même si « Tous leurs trophées » est coupé).`, bascule("alerteRares")),
       ligne("Quand vous jouez au même jeu", "Chaque trophée de l'ami s'affiche pendant que tu joues au même jeu que lui.", bascule("alerteEnsemble")),
       ligne("Jeux finis à 100 %", "Un ami termine un jeu à 100 %.", bascule("alertePlatine")),
       ligne("Classement", "Un ami te dépasse, ou tu passes devant lui.", bascule("alerteClassement")),
-      ligne("Bingo", "Un ami fait une ligne ou un carton plein au Bingo de la semaine.", bascule("alerteBingo")),
       `<h3 class="sous-titre">Ce que tes amis voient</h3>`,
       ligneVisible] },
-    { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon du serveur Passione.", lignes: lignesDiscord(r, ligne, bascule) },
+    { id: "discord", nom: "Discord", ic: "message", intro: "L'app peut publier tes grands moments sur un salon de ton serveur.", lignes: lignesDiscord(r, ligne, bascule) },
     { id: "guides", nom: "Succès et guides", ic: "globe", intro: "La rareté, les astuces des guides et la langue des succès.", lignes: [
       ligne("Seuil des succès rares", "Un succès obtenu par moins de joueurs que ce seuil est marqué d'un liseré doré et a sa propre section.", choix("seuil", [[1, "1 %"], [2, "2 %"], [5, "5 %"], [10, "10 %"]])),
       ligne("Touches dans les astuces", `Les astuces des guides montrent les touches de ta manette : ${touchesDansTexte("[A] [B] [X] [Y] [LB+RB]", r.manette || "xbox")}`, choix("manette", [["xbox", "Xbox"], ["playstation", "PlayStation"]])),
@@ -122,9 +123,11 @@ function pageReglages() {
           <button class="bouton petit" data-cle-changer ${etat.cleEnCours ? "disabled" : ""}>${etat.cleEnCours ? "Vérification…" : "Vérifier et enregistrer"}</button>
           <button class="bouton second petit" data-ouvrir="https://steamcommunity.com/dev/apikey">${icone("lien", 13)} Page des clés</button></div>
         ${etat.erreurCle ? `<small class="ko">${esc(etat.erreurCle)}</small>` : ""}</div>`,
+      ligne("Réglages conseillés", etat.remettre ? "L'overlay, les notifications, les alertes d'amis, les couleurs et les animations reviennent à nos réglages. Ton style de notifications reste gardé sous&nbsp;«&nbsp;Personnalisé&nbsp;»." : "Tu t'es perdu dans les réglages, ou tu veux les nouveaux réglages de départ ? Ton compte, tes raccourcis, Discord, OBS, le téléphone et ce que voient tes amis ne changent pas.",
+        etat.remettre ? `<button class="bouton second petit" data-remettre="">Annuler</button><button class="bouton petit" data-remettre="oui">Tout remettre</button>` : `<button class="bouton second petit" data-remettre="demande">${icone("actualiser", 13)} Remettre</button>`),
       ligne("Mes données", "Scores, amis, épingles, traductions… tout est rangé dans ce dossier.", `<button class="bouton second petit" data-dossier-donnees>${icone("dossier", 13)} Ouvrir le dossier</button>`),
       ligne("Lecture en direct", "Steam écrit dans ce dossier à la seconde où tu débloques un succès.", `<span class="chemin">${esc(r.dossierStats || "")}</span>`)] },
-    { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}, fait pour le serveur Passione.`, lignes: [
+    { id: "apropos", nom: "À propos", ic: "info", intro: `PSSN Achievement Tracker ${esc(r.version || "")}.`, lignes: [
       r.nouveautes?.length ? `<div class="reglage colonne"><div class="lib"><b>Nouveautés de la version ${esc(r.version || "")}</b></div><ul class="nouveautes">${r.nouveautes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>` : "",
       `<div class="reglage colonne"><div class="lib"><b>Signaler un souci</b><small>Décris ce qui ne va pas en une phrase. L'app y joint sa version, ses réglages et les dernières lignes de son journal (jeux analysés, erreurs). Ta clé, ton pseudo, ton SteamID et ton adresse sont retirés avant l'envoi.</small></div>
         <div class="ligne-saisie"><input id="texte-souci" maxlength="500" placeholder="Exemple : l'analyse reste bloquée à 32/33" autocomplete="off" aria-label="Description du souci" value="${esc(etat.texteSouci || "")}">
@@ -180,7 +183,6 @@ function lignesDiscord(r, ligne, bascule) { // helpers de pageReglages (ligne, i
     ligne("Jeux finis à 100 %", "Une carte avec l'image du jeu, ton temps de jeu et la durée de ta chasse. Aussi quand tu finis le jeu de base ou un DLC.", bascule("discordCent")),
     ligne("Trophées diamant", "Les succès que moins de 1 % des joueurs ont.", bascule("discordDiamant")),
     ligne("Nouveau rang", "Quand tu passes au rang suivant.", bascule("discordRang")),
-    ligne("Bingo", "Tes lignes et ton carton plein au Bingo de la semaine.", bascule("discordBingo")),
-    ligne("Récap de fin de saison", "Le podium du mois, publié le 1er. Une seule personne du serveur doit l'activer, sinon il sera publié plusieurs fois.", bascule("discordRecap")),
+    ligne("Podium du mois", "Les trois premiers du mois, publiés le 1er. Une seule personne du serveur doit l'activer, sinon il sera publié plusieurs fois.", bascule("discordRecap")),
   ];
 }

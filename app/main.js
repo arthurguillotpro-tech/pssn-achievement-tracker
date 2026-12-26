@@ -60,34 +60,42 @@ const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à com
 // Réglages modifiables dans l'app (enregistrés dans config.json).
 const { poserAmbiance, lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
 const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "ecran", "ecranSecours", "compagnon",
-  "discordCent", "discordDiamant", "discordRang", "discordBingo", "discordRecap", "alerteBingo", "animations", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
+  "discordCent", "discordDiamant", "discordRang", "discordRecap", "animations", "intro", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
+// Réglages de départ, et ceux du bouton « Réglages conseillés ». Ce qui touche à ton matériel, ta vie privée, Discord, OBS et le téléphone n'y est pas : le bouton n'y touche jamais.
+const CONSEILLES = {
+  opacite: 0.7, position: "haut-droite", taille: "normal", overlayRares: false, overlayReduit: false, // lisible même sur un jeu clair
+  seuil: 5, palette: "auto", animations: "normal", intro: true,
+  son: true, notifs: "jeu", nePasDeranger: false, notifPosition: "overlay", notifTaille: 100, notifVolume: 100,
+  // amis : seulement ce qui compte ; chaque petit trophée de chaque ami, ça finit par faire du bruit
+  alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true,
+};
 const R = {
-  opacite: cfg.opacite ?? 0.6, position: cfg.position ?? "haut-droite", seuil: cfg.seuil ?? 5,
-  palette: cfg.palette ?? "auto", // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
-  son: cfg.son ?? true, taille: cfg.taille ?? "normal",
+  opacite: cfg.opacite ?? CONSEILLES.opacite, position: cfg.position ?? CONSEILLES.position, seuil: cfg.seuil ?? CONSEILLES.seuil,
+  palette: cfg.palette ?? CONSEILLES.palette, // Auto = couleurs du logo du jeu ; sinon l'id d'un thème (voir THEMES dans ui.js)
+  son: cfg.son ?? CONSEILLES.son, taille: cfg.taille ?? CONSEILLES.taille,
   manette: cfg.manette ?? "xbox", // icônes des touches dans les astuces des guides
-  notifs: cfg.notifs ?? "jeu", // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
+  notifs: cfg.notifs ?? CONSEILLES.notifs, // overlay : seulement overlay affiché · jeu : en jeu même masqué (F9) · partout : aussi hors jeu
   ecran: cfg.ecran ?? "principal", ecranSecours: cfg.ecranSecours ?? true, compagnon: cfg.compagnon ?? false,
   // chaque type de moment a son style, son son et sa durée (l'ancien réglage « Durée » donne les durées de départ)
-  notifCats: propreNotif(cfg.notifCats, { court: 0.6, long: 1.6 }[cfg.dureeNotifs] || 1), notifPosition: Object.hasOwn(POSITIONS_NOTIF, cfg.notifPosition) ? cfg.notifPosition : "overlay",
-  notifTaille: entreBornes(cfg.notifTaille, 70, 160, 100), notifVolume: entreBornes(cfg.notifVolume, 0, 100, 100), notifSons: cfg.notifSons || {}, notifXY: propreXY(cfg.notifXY),
+  notifCats: propreNotif(cfg.notifCats, { court: 0.6, long: 1.6 }[cfg.dureeNotifs] || 1), notifPosition: Object.hasOwn(POSITIONS_NOTIF, cfg.notifPosition) ? cfg.notifPosition : CONSEILLES.notifPosition,
+  notifTaille: entreBornes(cfg.notifTaille, 70, 160, CONSEILLES.notifTaille), notifVolume: entreBornes(cfg.notifVolume, 0, 100, CONSEILLES.notifVolume), notifSons: cfg.notifSons || {}, notifXY: propreXY(cfg.notifXY),
+  intro: cfg.intro ?? CONSEILLES.intro, // animation de lancement
   notifPerso: cfg.notifPerso ? propreNotif(cfg.notifPerso) : null, notifStyles: propreStyles(cfg.notifStyles), notifJeux: cfg.notifJeux && typeof cfg.notifJeux === "object" ? cfg.notifJeux : {}, notifDebut: cfg.notifDebut === true, // styles enregistrés, style par jeu, « suivi en direct » au lancement
   capture: ["rares", "toutes"].includes(cfg.capture) ? cfg.capture : "non",
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
   visibleApp: cfg.visibleApp ?? true, // tes amis voient que tu as l'app ouverte (présence sur l'app)
   // alertes des amis, une par type
-  alerteTous: cfg.alerteTous ?? true, alerteRares: cfg.alerteRares ?? true, alerteEnsemble: cfg.alerteEnsemble ?? true, alertePlatine: cfg.alertePlatine ?? true, alerteClassement: cfg.alerteClassement ?? true,
-  alerteBingo: cfg.alerteBingo ?? true, // un ami fait une ligne au Bingo
+  alerteTous: cfg.alerteTous ?? CONSEILLES.alerteTous, alerteRares: cfg.alerteRares ?? CONSEILLES.alerteRares, alerteEnsemble: cfg.alerteEnsemble ?? CONSEILLES.alerteEnsemble, alertePlatine: cfg.alertePlatine ?? CONSEILLES.alertePlatine, alerteClassement: cfg.alerteClassement ?? CONSEILLES.alerteClassement,
   // ce que l'app publie sur le salon Discord (si un webhook est collé dans les réglages)
-  discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true, discordBingo: cfg.discordBingo ?? true,
+  discordCent: cfg.discordCent ?? true, discordDiamant: cfg.discordDiamant ?? true, discordRang: cfg.discordRang ?? true,
   discordRecap: cfg.discordRecap ?? false, // récap de fin de saison : une seule personne du serveur doit l'activer
-  animations: cfg.animations ?? "normal", // normal · reduit (moins de mouvements)
+  animations: cfg.animations ?? CONSEILLES.animations, // normal · reduit (moins de mouvements)
   discordNom: cfg.discordNom ?? true, // les messages Discord portent ton pseudo et ton avatar Steam
   obs: cfg.obs ?? false, // fenêtre pour le stream : http://localhost:7777/obs dans une source navigateur d'OBS
-  overlayRares: cfg.overlayRares ?? false, // section « Rares » de l'overlay : cachée de base, elle prend de la place
-  overlayReduit: cfg.overlayReduit ?? false, // overlay réduit : la progression et un seul objectif
+  overlayRares: cfg.overlayRares ?? CONSEILLES.overlayRares, // section « Rares » de l'overlay : cachée de base, elle prend de la place
+  overlayReduit: cfg.overlayReduit ?? CONSEILLES.overlayReduit, // overlay réduit : la progression et un seul objectif
   rapports: cfg.rapports ?? null, // rapports d'erreur à Sentry : null = pas encore demandé (rien ne part), true, false
-  nePasDeranger: cfg.nePasDeranger ?? false, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
+  nePasDeranger: cfg.nePasDeranger ?? CONSEILLES.nePasDeranger, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
 };
 // Numéro au hasard, créé quand on accepte les rapports : il permet de retrouver les siens (« mon numéro est ABCD2345 »), rien d'autre.
 function numeroRapport() {
@@ -288,7 +296,7 @@ async function traduireManquants(j, apres) {
 
 // Ne pas déranger : les notifications n'arrivent plus dans l'overlay (sauf « Tester les notifications ») ;
 // F6, l'écran compagnon et la fenêtre OBS les reçoivent toujours.
-const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "bingo", "ensemble"]);
+const NOTIFICATIONS = new Set(["debloque", "ami-rare", "rang", "depasse", "ensemble"]);
 const silence = () => R.nePasDeranger && Date.now() >= testJusqua;
 function envoyer(canal, donnee) {
   if (NOTIFICATIONS.has(canal)) { notifierEcran(canal, donnee); return diffuserCompagnon(canal, { ...donnee, rendu: styleActuel()[categorieNotif(canal, donnee)] }); }
@@ -302,7 +310,7 @@ const paquet = (j) => j && {
   ratables: j.aides?._ratables || null, // { aucun, source, note } : résultat de la vérification dans les guides
   fiche: j.fiche || null, // fiche 100 % : parties, étiquettes, difficulté, plan de chasse
   ensembles: j.ensembles || null, // jeu de base et DLC (ensembles Steam), quand il y en a au moins deux
-  coop: amis?.quiAJeu(j.id).filter((x) => x.steamid !== j.de) || [], // qui, dans Passione, a ce jeu
+  coop: amis?.quiAJeu(j.id).filter((x) => x.steamid !== j.de) || [], // qui, parmi tes amis, a ce jeu
   de: j.de ? { steamid: j.de, nom: amis?.etat().profils[j.de]?.nom || "Ton ami" } : null, // succès d'un ami (aperçu)
 };
 
@@ -410,7 +418,7 @@ ipcMain.on("changer-touche", (_, { action, touche }) => {
 // ---------- Notifications à l'écran et centre de notifications ----------
 // Chaque notification est gardée dans l'historique (100 dernières). Celle que tu n'as pas pu voir (bureau, Ne pas déranger, overlay masqué) y est marquée « manquée ».
 const FICHIER_NOTIFS = path.join(DONNEES, "notifications.json"), DOSSIER_SONS = path.join(DONNEES, "sons");
-let historique = lireJson(FICHIER_NOTIFS, []); if (!Array.isArray(historique)) historique = [];
+let historique = lireJson(FICHIER_NOTIFS, []); historique = (Array.isArray(historique) ? historique : []).filter((n) => n && n.canal !== "bingo"); // Bingo : retiré en 1.6
 let winNotifs = null, numeroNotif = Date.now();
 const teinteNotifs = () => ({ palette: R.palette || "auto", couleurs: jeu?.couleurs || null });
 const dansOverlay = () => R.notifPosition === "overlay" || R.notifPosition === R.position; // même coin : l'une au-dessus de l'autre, jamais superposées
@@ -552,7 +560,7 @@ function chargerBiblio() {
 }
 
 let attenteBiblio;
-let versionBiblio = 0; // change à chaque modification de ta bibliothèque (saisons et Bingo à recalculer)
+let versionBiblio = 0; // change à chaque modification de ta bibliothèque (classements à recalculer)
 function sauverBiblio() {
   versionBiblio++;
   clearTimeout(attenteBiblio);
@@ -596,10 +604,10 @@ function majBiblioJeu(j) {
   }
 }
 
-// ---------- Passione : saisons, séries, Bingo ----------
+// ---------- classements du mois et de la semaine, séries ----------
 // Calculé à partir de ta bibliothèque et de celles de tes amis (aucun serveur) ; renvoyé à F6 quand ça change.
 const FICHIER_PASSIONE = path.join(DONNEES, "passione.json");
-const memoPassione = lireJson(FICHIER_PASSIONE, { bingo: {}, saisonPostee: null });
+const memoPassione = lireJson(FICHIER_PASSIONE, { saisonPostee: null });
 let dernierPassione = "", attentePassione = null;
 let clePassione = "";
 function etatPassione() {
@@ -607,40 +615,29 @@ function etatPassione() {
   const e = amis.etat(), p = e.profils[cfg.steamId] || {};
   const autres = amis.bibliotheques();
   // rien n'a changé (bibliothèques, membres, noms, jour) : pas de nouveau calcul
-  const cle = JSON.stringify([versionBiblio, biblioDate, biblio.length, autres.map((m) => [m.id, m.nom, m.avatar, m.version]), p.nom, p.avatar, new Date().toDateString(), new Date().getHours() < 12]);
+  const cle = JSON.stringify([versionBiblio, biblioDate, biblio.length, autres.map((m) => [m.id, m.nom, m.avatar, m.version]), p.nom, p.avatar, new Date().toDateString(), new Date().getHours()]); // les 7 derniers jours avancent d'heure en heure
   if (cle === clePassione && dernierPassione) return JSON.parse(dernierPassione);
   clePassione = cle;
   const membres = [{ id: cfg.steamId, nom: p.nom || "Toi", avatar: p.avatar, jeux: biblio }, ...autres.map((m) => ({ ...m }))];
   const saison = passione.saisons(membres);
   const series = Object.fromEntries(membres.map((m) => [m.id, passione.serie(m)]));
-  const bingo = passione.bingo(membres);
-  return { saison, series, bingo, moi: cfg.steamId };
+  return { saison, series, semaine: passione.semaine(membres), jeuMois: passione.jeuDuMois(membres, saison.cle), moi: cfg.steamId };
 }
 // throttle : au plus une fois toutes les 5 s (plusieurs succès d'affilée, plusieurs amis analysés)
 function majPassione() {
   clearTimeout(attentePassione);
   attentePassione = setTimeout(() => {
     let v;
-    try { v = etatPassione(); } catch (e) { noter(`Passione : calcul impossible (${e.message})`); rapports.signaler(e, { ou: "passione" }); return; }
+    try { v = etatPassione(); } catch (e) { noter(`Classements : calcul impossible (${e.message})`); rapports.signaler(e, { ou: "passione" }); return; }
     if (!v) return;
     evenementsPassione(v);
     const t = JSON.stringify(v);
     if (t !== dernierPassione) { dernierPassione = t; envoyer("passione", v); }
   }, 5000);
 }
-// Nouvelles lignes au Bingo (toi : Discord ; tes amis : petite alerte) et récap de fin de saison sur Discord.
+// Podium du mois sur Discord.
 function evenementsPassione(v) {
-  const b = v.bingo, cle = b.semaine.cle;
-  if (memoPassione.bingo.semaine !== cle) memoPassione.bingo = { semaine: cle, lignes: Object.fromEntries(b.joueurs.map((j) => [j.id, j.lignes])) }; // nouvelle semaine : on part de l'état actuel
   let change = false;
-  for (const j of b.joueurs) {
-    const avant = memoPassione.bingo.lignes[j.id] ?? j.lignes;
-    if (j.lignes > avant) {
-      if (j.id === cfg.steamId) { if (R.discordBingo) discord.bingo(moiPourDiscord(), j.lignes, j.plein, b.semaine); envoyer("bingo", { moi: true, nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein }); }
-      else if (R.alerteBingo) envoyerAmis("bingo", { nom: j.nom, avatar: j.avatar, lignes: j.lignes, plein: j.plein });
-    }
-    if (memoPassione.bingo.lignes[j.id] !== j.lignes) { memoPassione.bingo.lignes[j.id] = j.lignes; change = true; }
-  }
   // récap de la saison passée : le 1er du mois à partir de midi (les bibliothèques de chacun ont eu le temps d'être relues)
   const passee = v.saison.passees[0], hier = passione.cleMois(new Date(Date.now() - 86400000 * new Date().getDate()));
   if (R.discordRecap && passee?.cle === hier && memoPassione.saisonPostee !== hier && (new Date().getDate() > 1 || new Date().getHours() >= 12)) {
@@ -867,9 +864,8 @@ function moiTelephone() {
   const t = totauxMoi(), v = dernierPassione ? JSON.parse(dernierPassione) : null, moi = cfg.steamId, dernier = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0]));
   const resume = (g) => ({ appid: g.appid, nom: g.nom, pct: g.pct, restants: g.restants, quand: dernier(g) }), l = (biblio || []).filter((g) => !g.suspect && g.faits && g.restants);
   const reprendre = [...l].sort((a, b) => dernier(b) - dernier(a)).slice(0, 6), pris = new Set(reprendre.map((g) => g.appid));
-  const classe = v?.saison?.classement || [], b = v?.bingo, carte = b?.joueurs.find((x) => x.id === moi);
+  const classe = v?.saison?.classement || [];
   return { points: t.points, rang: t.rang, finis: t.finis, succes: t.succes, paliers: t.paliers, serie: v?.series?.[moi] || null, saison: v?.saison ? { nom: v.saison.nom || null, place: classe.findIndex((x) => x.id === moi) + 1, sur: classe.length, jours: v.saison.joursRestants } : null,
-    bingo: b ? { cases: b.cases.map((c) => c.texte), coches: carte?.coches || [], nb: carte?.nb || 0, lignes: carte?.lignes || 0, jours: b.semaine.joursRestants, jeuMois: b.jeuMois?.nom || null } : null,
     reprendre: reprendre.map(resume), presque: l.filter((g) => !pris.has(g.appid)).sort((a, b2) => a.restants + (a.raresRestants || 0) * 4 - b2.restants - (b2.raresRestants || 0) * 4).slice(0, 6).map(resume) };
 }
 // autre jeu ouvert depuis le téléphone (pour préparer une session) : gardé 5 minutes, un seul chargement à la fois par jeu
@@ -1052,6 +1048,7 @@ function basculerDetails() {
   creerDetails(true);
 }
 
+let introVue = false;
 function creerDetails(montrer) {
   if (details) return;
   const b = boundsValides(cfg.fenetre) || {};
@@ -1067,7 +1064,8 @@ function creerDetails(montrer) {
   details.on("app-command", (_, cmd) => { if (cmd === "browser-backward" || cmd === "browser-forward") details.webContents.send("naviguer", cmd === "browser-backward" ? -1 : 1); });
   for (const ev of ["maximize", "unmaximize"]) details.on(ev, () => { memoriserFenetre(); details.webContents.send("agrandie", details.isMaximized()); });
   details.on("close", (e) => { if (!quitte) { e.preventDefault(); details.hide(); } }); // la croix range l'app près de l'horloge
-  details.loadFile(path.join(__dirname, "details.html"));
+  // animation de lancement : à la première ouverture seulement, et pas pendant l'assistant de premier lancement
+  details.loadFile(path.join(__dirname, "details.html"), R.intro && R.animations !== "reduit" && !introVue && pret() ? { query: { intro: "1" } } : {}); introVue = true;
   details.webContents.once("did-finish-load", () => {
     modeFenetre();
     if (!montrer) return;
@@ -1090,7 +1088,7 @@ function menuTray() {
     { label: "Succès du jeu en cours", click: () => ouvrirPage("succes") },
     { label: "Bibliothèque", click: () => ouvrirPage("biblio") },
     { label: "Mon profil", click: () => ouvrirPage("profil") },
-    { label: "Amis Passione", click: () => ouvrirPage("amis") },
+    { label: "Amis", click: () => ouvrirPage("amis") },
     { label: "Bilan de l'année", click: () => ouvrirPage("bilan") },
     { type: "separator" },
     { label: `${overlayMasque() ? "Afficher" : "Masquer"} l'overlay${entre(touches.overlay)}`, click: basculerOverlay },
@@ -1165,7 +1163,7 @@ ipcMain.on("compter-quand-meme", (_, appid) => {
   envoyer("biblio", lireBiblio());
   amis.publier();
 });
-// Amis Passione
+// Amis
 ipcMain.on("amis-liste", async () => {
   try { details?.webContents.send("amis-liste", await amis.liste()); }
   catch (e) { details?.webContents.send("amis-liste", { erreur: e.message }); }
@@ -1333,6 +1331,10 @@ ipcMain.on("analyser-biblio", async () => {
 });
 // Réglages modifiés dans l'app : appliqués tout de suite et gardés dans config.json.
 let recu = 0; // numéro du dernier changement reçu de la fenêtre : elle ignore les réponses en retard sur ses propres clics
+ipcMain.on("reglages-conseilles", (_, n) => { recu = n;
+  const base = propreNotif(null), sien = propreNotif(R.notifCats), change = JSON.stringify(sien) !== JSON.stringify(base);
+  changerReglages({ ...CONSEILLES, notifCats: {}, ...(change ? { notifPerso: sien } : {}) }); // ton style de notifications reste sous « Personnalisé »
+});
 ipcMain.on("reglages", (_, modif, n) => { if (n) recu = n; changerReglages(modif); });
 function changerReglages(modif) {
   for (const k of CLES_REGLAGES) if (k in modif) R[k] = modif[k];
@@ -1371,7 +1373,7 @@ function demarrerSuivi() {
   // présence sur l'app : un signal tout de suite puis toutes les 15 min (ou au changement de jeu), écoute en continu
   signalerPresence(); ecouterPresence();
   setInterval(() => { signalerPresence(); majSurApp(); }, Number(process.env.PSSN_PRESENCE_MS) || 60000);
-  // saisons et Bingo : recalculés quand les bibliothèques changent, et toutes les 2 min (changement de jour, de semaine)
+  // classements : recalculés quand les bibliothèques changent, et toutes les 2 min (changement de jour, de semaine)
   majPassione();
   setInterval(majPassione, Number(process.env.PSSN_PASSIONE_MS) || 120000);
 }
@@ -1554,7 +1556,6 @@ async function ecouterPresence() {
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
 function alerteVoulue(canal, e) {
   if (canal === "depasse") return R.alerteClassement;
-  if (canal === "bingo") return R.alerteBingo;
   if (canal !== "ami-rare") return true;
   if (e.platine) return R.alertePlatine;
   const rare = e.pct != null && e.pct < R.seuil && !e.groupe;
@@ -1602,7 +1603,7 @@ function diagnostic() {
     `Compte : ${steamId || "aucun"} · clé API ${cfg.apiKey ? "présente" : "absente"} · dossier Steam ${dossierStats && fs.existsSync(dossierStats) ? "trouvé" : "introuvable"}`,
     `Jeu : ${jeu ? `${jeu.nom} (${jeu.id}), ${jeu.succes.filter((x) => x.fait).length}/${jeu.succes.length}` : appid ? `appid ${appid} sans succès` : "aucun"} · surveillance ${powershell && powershell.exitCode === null ? "active" : "par reg query"}${relancesPs ? ` (${relancesPs} relance(s))` : ""}`,
     `Overlay : ${masqueFini ? "fermé (jeu déjà à 100 %)" : masque ? "masqué (F9)" : "affiché"} · notifs ${R.notifs} · alertes amis : tous ${R.alerteTous ? "oui" : "non"}, rares ${R.alerteRares ? "oui" : "non"}, même jeu ${R.alerteEnsemble ? "oui" : "non"}, 100 % ${R.alertePlatine ? "oui" : "non"}, classement ${R.alerteClassement ? "oui" : "non"}`,
-    `Discord : ${discord.valide(cfg.discord) ? "salon relié" : "pas relié"} · Passione : ${dernierPassione ? "calculé" : "pas encore calculé"}`,
+    `Discord : ${discord.valide(cfg.discord) ? "salon relié" : "pas relié"} · Classements : ${dernierPassione ? "calculé" : "pas encore calculé"}`,
     `Relais : écoute ${ecouteActive ? "active" : "coupée"} · visible sur l'app ${R.visibleApp ? "oui" : "non"} · dernier signal envoyé ${ilYa(dernierSignal.t)}`,
     `Mise à jour : ${majPrete ? `${majPrete} prête` : majEtat ? `${majEtat.quoi} ${ilYa(majEtat.date)}` : "pas vérifiée"}`,
     `Réglages : ${JSON.stringify(R)}`,

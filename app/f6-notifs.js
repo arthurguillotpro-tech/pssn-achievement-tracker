@@ -2,7 +2,7 @@
 // Fenêtre F6 : les fichiers f6-*.js partagent la même portée, chargés dans l'ordre de details.html.
 // ---------- centre de notifications ----------
 $("vers-reglages").innerHTML = icone("reglages", 16);
-const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse"].includes(n.canal) && !(n.canal === "bingo" && !n.moi)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
+const FILTRES_CENTRE = { toutes: ["Toutes", () => true], toi: ["Toi", (n) => !["ami-rare", "depasse"].includes(n.canal)], amis: ["Amis", (n) => !FILTRES_CENTRE.toi[1](n)], photos: ["Photos", (n) => n.capture] };
 function jourCentre(t) {
   const minuit = new Date().setHours(0, 0, 0, 0);
   return t >= minuit ? "Aujourd'hui" : t >= minuit - 864e5 ? "Hier" : new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });

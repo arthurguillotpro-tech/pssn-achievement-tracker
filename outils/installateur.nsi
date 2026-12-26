@@ -15,7 +15,7 @@ RequestExecutionLevel user
 Name "${NOM}"
 OutFile "${SORTIE}"
 InstallDir "$LOCALAPPDATA\Programs\${NOM}"
-BrandingText "Passione"
+BrandingText "PSSN Achievement Tracker"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1036 "ProductName" "${NOM}"
 VIAddVersionKey /LANG=1036 "FileDescription" "Installation de ${NOM}"
@@ -27,7 +27,7 @@ VIAddVersionKey /LANG=1036 "LegalCopyright" "Passione"
 !define MUI_UNICON "${ICONE}"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Installer ${NOM}"
-!define MUI_WELCOMEPAGE_TEXT "Tes succès Steam en direct pendant que tu joues, tes trophées, tes points et le classement de Passione.$\r$\n$\r$\nL'installation prend quelques secondes et ne demande pas de droits administrateur."
+!define MUI_WELCOMEPAGE_TEXT "Tes succès Steam en direct pendant que tu joues, tes trophées, tes points et le classement entre amis.$\r$\n$\r$\nL'installation prend quelques secondes et ne demande pas de droits administrateur."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Lancer ${NOM}"
 !insertmacro MUI_PAGE_WELCOME

@@ -44,10 +44,10 @@ function listeMembres(id) {
   const ligne = (m, moi) => { const p = pres[m], jeu = moi ? etat.courant?.nom : p?.jeu, enLigne = moi || p?.statut > 0 || app[m];
     return `<button class="membre ${m === id ? "actif" : ""} ${jeu || enLigne ? "" : "absent"}" data-profil="${m}" ${m === id ? 'aria-current="true"' : ""} title="${esc(nom(m))}${jeu ? ` joue à ${esc(jeu)}` : enLigne ? " est en ligne" : " est hors ligne"}">
       <span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[m]?.avatar || "")}" alt="">${jeu ? '<i class="pastille jeu"></i>' : enLigne ? '<i class="pastille connecte"></i>' : ""}</span>
-      <span class="qui"><b>${esc(nom(m))}${moi ? " (toi)" : ""}${!moi && app[m] ? '<img class="sur-app" src="icone.png" alt="" title="Sur l\'app en ce moment">' : ""}</b>${jeu ? `<small>${esc(jeu)}</small>` : ""}</span></button>`; };
+      <span class="qui"><b>${esc(nom(m))}${moi ? " (toi)" : ""}${!moi && app[m] ? '<img class="sur-app" src="icone-mini.png" alt="" title="Sur l\'app en ce moment">' : ""}</b>${jeu ? `<small>${esc(jeu)}</small>` : ""}</span></button>`; };
   const tri = [...a.membres].sort((x, y) => nom(x).localeCompare(nom(y)));
   const enJeu = tri.filter((m) => pres[m]?.jeu), enLigne = tri.filter((m) => !pres[m]?.jeu && (pres[m]?.statut > 0 || app[m])), hors = tri.filter((m) => !enJeu.includes(m) && !enLigne.includes(m));
-  return `<aside class="membres" aria-label="Membres de Passione">${ligne(moiId(), true)}
+  return `<aside class="membres" aria-label="Tes amis">${ligne(moiId(), true)}
     ${[["En jeu", enJeu], ["En ligne", enLigne], ["Hors ligne", hors]].map(([titre, l]) => l.length ? `<h3><span>${titre}</span> <span class="chiffres">${l.length}</span></h3>${l.map((m) => ligne(m)).join("")}` : "").join("")}</aside>`;
 }
 
@@ -90,10 +90,9 @@ function contenuProfil() {
       </div>
       ${t ? `<div class="rang-profil">
         <span class="trophee-geant">${badgeRang(t.rang.niveau, 92)}</span>
-        <b class="large">${esc(t.rang.nom)}</b>
+        <b class="large">${rangPrecis(t.points).complet}</b>
         <span class="points chiffres">${nombre(t.points)} points</span>
-        ${t.rang.suivant ? `<span class="jauge progres"><i style="width:${((t.points - t.rang.min) / (t.rang.suivant - t.rang.min)) * 100}%"></i></span>
-          <small>${esc(t.rang.nomSuivant)} à ${nombre(t.rang.suivant)}</small>` : "<small>Rang maximum</small>"}
+        ${(() => { const rg = rangPrecis(t.points); return `${jaugeRang(rg)}<small>${rg.prochain ? `${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points` : "Rang maximum"}</small>`; })()}
         ${ecart !== null ? `<small class="${ecart > 0 ? "ko" : "ok"}">${ecart > 0 ? `${nombre(ecart)} points d'avance sur toi` : ecart < 0 ? `${nombre(-ecart)} points de retard sur toi` : "À égalité avec toi"}</small>` : ""}
       </div>` : ""}
     </section>
@@ -172,7 +171,7 @@ function brancherVideos() {
   }
 }
 
-// ---------- Passione sur le profil : série, saisons gagnées, calendrier de l'année, et toi contre lui ----------
+// ---------- sur le profil : série, classements du mois, calendrier de l'année, et toi contre lui ----------
 function blocPassione(id, moi, jeux) {
   const P = etat.passione;
   const sr = P?.series?.[id], badges = P?.saison?.badges?.[id] || [];
@@ -191,9 +190,9 @@ function blocPassione(id, moi, jeux) {
 // Les 12 derniers mois, une case de même taille chacun : la grille est toujours pleine (12 se divise par 6, 4 et 3).
 function saisonsProfil(id, mois) {
   const rang = (n) => (n === 1 ? "1re" : `${n}e`);
-  return `<div class="carte-profil carte-badges"><h3>${icone("ruban", 15)} Saisons Passione<small>12 derniers mois</small></h3><div class="badges-saison">${mois.map((m) => {
+  return `<div class="carte-profil carte-badges"><h3>${icone("ruban", 15)} Classements du mois<small>12 derniers mois</small></h3><div class="badges-saison">${mois.map((m) => {
     const p = m.places[id], podium = p <= 3, court = new Date(`${m.cle}-15T12:00`).toLocaleDateString("fr-FR", { month: "short", year: "numeric" });
-    return `<span class="badge-saison ${podium ? `p${p}` : "hors"}" title="${p ? `${rang(p)} place en ${esc(m.nom)}` : `Aucun succès en ${esc(m.nom)}`}">${gemme(podium ? PLACES[p - 1] : "cache", "mini")}<b>${p ? rang(p) : "–"}</b><small>${esc(court)}</small></span>`;
+    return `<span class="badge-saison ${podium ? `p${p}` : "hors"}" title="${p ? `${rang(p)} place en ${esc(m.nom)}` : `Aucun succès en ${esc(m.nom)}`}">${gemme(podium ? METAUX[p - 1] : "cache", "mini")}<b>${p ? rang(p) : "–"}</b><small>${esc(court)}</small></span>`;
   }).join("")}</div></div>`;
 }
 

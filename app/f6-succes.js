@@ -43,7 +43,7 @@ function ficheJeu(j) {
     <div class="fiche-cases">${cas(`${p.sur ? "" : "≈ "}${p.min}`, p.min > 1 ? "parties" : "partie", "Nombre de parties qu'il faut probablement", p.min > 1 ? "attention" : "")}
       ${diff ? cas(`${diff}<small>/10</small>`, "difficulté", "Estimée d'après la rareté des succès : le plus rare compte le plus") : ""}
       ${rarest < 100 ? cas(esc(pctTxt(rarest)), "des joueurs au plus", "Part des joueurs qui ont le succès le plus rare : au plus autant ont fini le jeu à 100 %") : ""}
-      ${mediane != null ? cas(`${mediane} h`, "chez Passione", "Temps de jeu médian des membres de Passione qui l'ont fini à 100 %") : ""}</div>
+      ${mediane != null ? cas(`${mediane} h`, "tes amis", "Temps de jeu médian de tes amis qui l'ont fini à 100 %") : ""}</div>
     <div class="fiche-detail">
       ${p.raisons.length ? p.raisons.map((r) => `<p>${esc(r.texte)}<span class="fiche-ids">${r.ids.slice(0, 4).map((id) => { const s = j.succes.find((x) => x.id === id); return s ? `<button class="lien" data-aller-succes="${esc(id)}">${esc(estFlou(s) ? "Succès caché" : s.nom)}</button>` : ""; }).join(", ")}</span></p>`).join("")
         : `<p>Rien dans les succès n'indique qu'il faille refaire le jeu.</p>`}
@@ -51,14 +51,14 @@ function ficheJeu(j) {
     { panneau: "panneau-l", titre: "Ce qu'il faut pour le 100 %" });
 }
 
-// Qui, dans Passione, a ce jeu : pour s'entraider sur les succès en coop, ou comparer.
+// Qui, parmi tes amis, a ce jeu : pour s'entraider sur les succès en coop, ou comparer.
 function bandeCoop(j) {
   const l = (j.coop || []).filter((x) => !x.suspect);
   if (!l.length) return "";
   return menu("coop", `<span class="pile">${l.slice(0, 3).map((x) => `<img src="${esc(x.avatar || "")}" alt="">`).join("")}</span><span class="lib">${nb(l.length, "ami")}</span>`,
     `<h3>Ils ont ce jeu</h3>` + l.map((x) => `<button class="menu-choix" data-profil="${x.steamid}" title="Voir le profil de ${esc(x.nom)}"><img class="menu-avatar" src="${esc(x.avatar || "")}" alt="">
       <span class="menu-nom">${esc(x.nom)}<small>${x.enJeu ? "joue en ce moment" : x.dernier ? `dernier succès ${ilYa(x.dernier)}` : "pas encore de succès"}</small><span class="jauge progres"><i style="width:${x.total ? (x.faits / x.total) * 100 : 0}%"></i></span></span>
-      <span class="n chiffres">${x.faits}/${x.total}</span></button>`).join(""), { panneau: "panneau-m", titre: "Qui a ce jeu dans Passione" });
+      <span class="n chiffres">${x.faits}/${x.total}</span></button>`).join(""), { panneau: "panneau-m", titre: "Qui a ce jeu parmi tes amis" });
 }
 
 function detailSucces(s) {

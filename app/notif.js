@@ -5,7 +5,7 @@ const CATS_NOTIF = {
   ordinaire: { nom: "Trophées", aide: "Tes trophées de bronze et d'argent" },
   rare: { nom: "Trophées rares", aide: "Tes trophées d'or, de saphir et de diamant" },
   cent: { nom: "Grands moments", aide: "Un jeu ou un DLC à 100 %, un nouveau rang" },
-  amis: { nom: "Amis", aide: "Leurs trophées, le classement et le Bingo" },
+  amis: { nom: "Amis", aide: "Leurs trophées et le classement" },
 };
 const STYLES_NOTIF = { medaillon: "Médaillon", carte: "Carte", ruban: "Ruban", capsule: "Capsule", affiche: "Affiche", mini: "Mini" };
 const SONS_NOTIF = { carillon: "Carillon", cristal: "Cristal", arcade: "Arcade", velours: "Velours", fichier: "Mes sons", aucun: "Aucun son" };
@@ -13,12 +13,13 @@ const POSITIONS_NOTIF = { overlay: "Avec l'overlay", "haut-gauche": "En haut à 
 const FONDS_NOTIF = { auto: "Automatique", theme: "Sombre", degrade: "Dégradé", jeu: "Image du jeu" };
 const LUEURS_NOTIF = { sans: "Aucune", douce: "Douce", forte: "Forte", vivante: "Vivante" };
 const BAS_NOTIF = { rarete: "Rareté", desc: "Description", alterne: "Les deux", jeu: "Nom du jeu" };
-const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 8, fond: "auto", couleur: "", arrondi: 16, opacite: 100, lueur: "douce", bas: "alterne", phrase: "", ...x });
-const BASE_NOTIF = { ordinaire: modele(), rare: modele({ duree: 9 }), cent: modele({ style: "affiche", duree: 9, lueur: "vivante" }), amis: modele() };
+const modele = (x) => ({ style: "medaillon", son: "carillon", duree: 7, fond: "auto", couleur: "", arrondi: 16, opacite: 100, lueur: "douce", bas: "alterne", phrase: "", ...x });
+// De base : plus le moment est rare, plus il prend de place et de temps. Tes amis ont une autre forme et un son plus doux : tu sais sans lire si c'est toi ou eux.
+const BASE_NOTIF = { ordinaire: modele(), rare: modele({ duree: 8, lueur: "forte" }), cent: modele({ style: "affiche", duree: 10, lueur: "vivante" }), amis: modele({ style: "capsule", son: "velours", duree: 6 }) };
 // Ambiances toutes prêtes : couleurs, fond, lueur, coins, sons et durée. Jamais la forme : elle se choisit à part et reste celle que tu as prise.
 const ambiance = (commun, cent = {}) => Object.fromEntries(Object.entries(BASE_NOTIF).map(([k, b]) => [k, { ...b, ...commun, ...(k === "cent" ? cent : {}) }]));
 const AMBIANCES_NOTIF = {
-  Passione: BASE_NOTIF,
+  Classique: BASE_NOTIF,
   Salon: ambiance({ son: "velours", fond: "theme", couleur: "#f2f5fa", arrondi: 30, lueur: "douce" }),
   Néon: ambiance({ son: "cristal", fond: "theme", arrondi: 6, lueur: "forte" }, { lueur: "vivante" }),
   Éclat: ambiance({ son: "cristal", fond: "degrade", arrondi: 20, lueur: "forte" }, { lueur: "vivante" }),
@@ -42,14 +43,15 @@ const propreXY = (p) => ({ x: entreBornes(p?.x, 0, 100, 50), y: entreBornes(p?.y
 // Styles enregistrés par la personne : 20 au plus, noms courts, contenu nettoyé.
 const propreStyles = (l) => (Array.isArray(l) ? l : []).filter((s) => s && typeof s.nom === "string" && s.nom.trim()).slice(0, 20).map((s) => ({ nom: s.nom.trim().slice(0, 24), cats: propreNotif(s.cats) }));
 // Style d'un jeu : « a:Néon » (ambiance) ou « m:nom » (style enregistré). Effacé ou inconnu : celui de tous les jours.
-const trouverStyle = (cle, styles) => (typeof cle !== "string" ? null : cle.startsWith("a:") ? (Object.hasOwn(AMBIANCES_NOTIF, cle.slice(2)) ? AMBIANCES_NOTIF[cle.slice(2)] : null) : propreStyles(styles).find((s) => "m:" + s.nom === cle)?.cats || null);
+const trouverStyle = (cle, styles) => (typeof cle !== "string" ? null : cle === "a:Passione" ? BASE_NOTIF : // ancien nom de « Classique »
+  cle.startsWith("a:") ? (Object.hasOwn(AMBIANCES_NOTIF, cle.slice(2)) ? AMBIANCES_NOTIF[cle.slice(2)] : null) : propreStyles(styles).find((s) => "m:" + s.nom === cle)?.cats || null);
 // Bord de l'écran le plus proche, pour savoir d'où elle arrive.
 function bordNotif(r) {
   const p = r.notifPosition || "overlay"; if (p === "overlay") return r.position || "haut-droite"; if (p !== "libre") return p;
   const { x, y } = propreXY(r.notifXY), c = x < 34 ? "-gauche" : x > 66 ? "-droite" : ""; return (y < 50 ? "haut" : "bas") + c;
 }
 const entreBornes = (v, min, max, base) => (Number.isFinite(Number(v)) && v !== null && v !== "" ? Math.max(min, Math.min(max, Math.round(Number(v)))) : base);
-const categorieNotif = (canal, n) => (canal === "debut" ? "ordinaire" : canal === "debloque" ? (n.fini ? "cent" : ["or", "saphir", "diamant"].includes(n.palier) ? "rare" : "ordinaire") : canal === "rang" || canal === "ensemble" || (canal === "bingo" && n.moi) ? "cent" : "amis");
+const categorieNotif = (canal, n) => (canal === "debut" ? "ordinaire" : canal === "debloque" ? (n.fini ? "cent" : ["or", "saphir", "diamant"].includes(n.palier) ? "rare" : "ordinaire") : canal === "rang" || canal === "ensemble" ? "cent" : "amis");
 
 // Style à partager : un petit texte à coller sur Discord. Aucun fichier, aucun code : seulement les choix ci-dessus.
 const enBase = (t) => btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/=+$/, ""), deBase = (t) => new TextDecoder().decode(Uint8Array.from(atob(t), (c) => c.charCodeAt(0))); // accents compris
@@ -69,8 +71,7 @@ function decrireNotif(canal, n, seuil = 5) {
   if (canal === "ami-rare") return n.platine
     ? { ...d, couleur: "var(--bleu)", quoi: `${n.nom} a fini un jeu à 100 %`, titre: n.jeu, sous: `${n.total} succès sur ${n.total}`, image: n.avatar, rond: true, ic: "amis", palier: "diamant", son: "diamant", fort: true, eclats: true }
     : { ...d, couleur: p.couleur, quoi: n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.groupe ? n.jeu : n.succes, sous: n.groupe ? `Dont « ${n.succes} »` : n.ensemble ? "Sur ta partie en ce moment" : `${n.jeu}${n.pct != null ? `, ${pctTxt(n.pct)} des joueurs` : ""}`, image: n.avatar, rond: true, ic: "amis", palier: n.palier, son: "ami" };
-  if (canal === "depasse") { const moi = n.sens === "moi"; return { ...d, couleur: moi ? "var(--bleu)" : "#ff8a5c", quoi: "Classement Passione", titre: moi ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`, image: n.avatar, rond: true, ic: "trophee", son: moi ? "rang" : "ami" }; }
-  if (canal === "bingo") { const lignes = n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"; return { ...d, couleur: "var(--or)", quoi: "Bingo Passione", titre: n.moi ? (n.plein ? "Carton plein !" : `Tu as ${lignes}`) : `${n.nom} ${n.plein ? "a fait carton plein" : `a ${lignes}`}`, sous: n.moi ? "Ta carte est dans F6, Amis, Bingo" : "Et toi, où en est ta carte ?", image: n.avatar, rond: true, ic: "grille", son: n.plein ? "diamant" : "rang", fort: true }; }
+  if (canal === "depasse") { const moi = n.sens === "moi"; return { ...d, couleur: moi ? "var(--bleu)" : "#ff8a5c", quoi: "Classement", titre: moi ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: moi ? `${nombre(n.moi)} points contre ${nombre(n.points)}` : `${nombre(n.points)} points contre ${nombre(n.moi)} pour toi`, image: n.avatar, rond: true, ic: "trophee", son: moi ? "rang" : "ami" }; }
   if (canal === "ensemble") return { ...d, couleur: "var(--bleu)", quoi: "Terminé à 100 %", titre: n.nom, sous: `${n.total} succès sur ${n.total}${n.chrono ? `, ${n.chrono}` : ""} · ${n.jeu}`, ic: "ruban", son: "rang", fort: true, eclats: true };
   if (canal === "debut") return { ...d, couleur: "var(--bleu)", quoi: "Suivi en direct", titre: n.nom, sous: n.faits ? `${n.faits} succès sur ${n.total}, encore ${n.total - n.faits}` : `${n.total} succès à débloquer`, ic: "lecture", image: n.image, rond: true, son: "aucun", faits: n.faits, total: n.total, pose: true };
   if (canal === "rang") return { ...d, couleur: "#ffcc33", quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", rang: n.niveau, son: "rang", fort: true };
@@ -178,10 +179,10 @@ if (typeof window === "undefined" && typeof require !== "undefined" && require.m
   { const miens = propre({ rare: { style: "ruban", son: "aucun", phrase: "GG" } }), x = poserAmbiance(miens, AMBIANCES_NOTIF.Éclat).rare; assert.deepStrictEqual([x.style, x.son, x.phrase, x.fond], ["ruban", "aucun", "GG", "degrade"]); }
   assert.strictEqual(trouverStyle("a:constructor", []), null); assert.strictEqual(trouverStyle("m:Le mien", [{ nom: "Le mien", cats: AMBIANCES_NOTIF.Néon }]).rare.lueur, "forte");
   assert.strictEqual(bordNotif({ notifPosition: "libre", notifXY: { x: 90, y: 80 } }), "bas-droite");
-  assert.strictEqual(propre(null, 0.6).ordinaire.duree, 5); // ancien réglage « Durée courte »
+  assert.strictEqual(propre(null, 0.6).ordinaire.duree, 4); // ancien réglage « Durée courte »
   const mien = { notifCats: propre({ cent: { style: "affiche", son: "cristal", duree: 12, phrase: "Terminé, bébé ! 🏆" } }), notifPosition: "libre", notifTaille: 130, notifXY: { x: 12, y: 88 } };
   assert.deepStrictEqual(lireStyle("Voici le mien : " + codeStyle(mien) + " 🙂"), mien);
   assert.strictEqual(lireStyle("n'importe quoi"), null); assert.strictEqual(lireStyle("PSSN1.AAAAAAAAAAAAAAAAAAAAAAAAAAAA"), null);
-  assert.deepStrictEqual([["debloque", { palier: "bronze" }], ["debloque", { palier: "or" }], ["debloque", { palier: "bronze", fini: true }], ["bingo", { moi: true }], ["bingo", {}], ["depasse", {}]].map(([c, n]) => categorieNotif(c, n)), ["ordinaire", "rare", "cent", "cent", "amis", "amis"]);
+  assert.deepStrictEqual([["debloque", { palier: "bronze" }], ["debloque", { palier: "or" }], ["debloque", { palier: "bronze", fini: true }], ["depasse", {}]].map(([c, n]) => categorieNotif(c, n)), ["ordinaire", "rare", "cent", "amis"]);
   console.log("✅ Tests OK");
 }

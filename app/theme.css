@@ -120,7 +120,7 @@ body.eclat .etoile-eclat { animation: etincelle-rang 950ms ease-in-out both; }
 }
 @keyframes reflet-trophee { from { background-position: 130% 0; } to { background-position: -30% 0; } }
 /* trophées or, saphir et diamant mis en valeur (compteurs, fiche, podium) : la même lumière que les badges de rang */
-body.eclat :is(.stats, .mini-paliers, .socle-trophee, .podium-gemme, .gros, .corps) .gemme:is(.g-or, .g-saphir, .g-diamant):not(:hover)::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
+body.eclat :is(.stats, .mini-paliers, .socle-trophee, .marche-coupe, .gros, .corps) .gemme:is(.g-or, .g-saphir, .g-diamant):not(:hover)::after { opacity: 1; animation: reflet-trophee 1200ms var(--ease-in-out) both; }
 /* trophée seul en avant : au battement il se présente à gauche puis à droite, sa lueur monte ; au repos il est de face */
 .gemme.anime::before { opacity: .35; }
 body.eclat .gemme.anime { animation: flotte-trophee 2500ms var(--ease-in-out); }

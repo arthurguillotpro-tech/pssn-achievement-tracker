@@ -44,14 +44,14 @@ function pageAccueil() {
     <ul class="recap">
       <li><span class="touche">F6</span> ouvre cette fenêtre, <span class="touche">F9</span> affiche ou masque l'overlay, <span class="touche">F10</span> révèle les succès cachés. Tu peux les changer dans Réglages.</li>
       <li>L'app reste près de l'horloge : clic droit sur son icône pour le menu.</li>
-      <li>Dans Amis, choisis les membres de Passione pour le classement.</li>
+      <li>Dans Amis, choisis tes amis Steam pour le classement.</li>
     </ul>
     <div class="reglage"><div class="lib"><b>Lancer avec Windows</b><small>L'app démarre discrètement et attend ton prochain jeu.</small></div>
       <div class="val"><button class="interrupteur ${a.auDemarrage ? "on" : ""}" data-acc-demarrage role="switch" aria-checked="${a.auDemarrage}"></button></div></div>
     <div class="actions-accueil"><button class="bouton second" data-acc-retour>${icone("retour", 14)} Retour</button>
       <button class="bouton" data-acc-terminer>${icone("trophee", 15)} C'est parti</button></div>`;
   return `<div class="accueil"><div class="carte-accueil">
-    <div class="tete-accueil">${LOGO}<div><h1 class="large">Bienvenue dans PSSN Achievement Tracker</h1><p>Tes succès Steam en direct, tes trophées et le classement de Passione.</p></div></div>
+    <div class="tete-accueil">${LOGO}<div><h1 class="large">Bienvenue dans PSSN Achievement Tracker</h1><p>Tes succès Steam en direct, tes trophées et le classement entre amis.</p></div></div>
     <div class="pas-accueil">${pas(1, "Compte Steam")}${pas(2, "Clé API")}${pas(3, "C'est parti")}</div>
     ${corps}</div></div>`;
 }

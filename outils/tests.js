@@ -27,13 +27,24 @@ etape("ensembles de succès du schéma local", () => {
 });
 
 // touches dans les astuces : on charge ui.js comme le fait la fenêtre
-const ui = new Function(`${fs.readFileSync(path.join(app, "ui.js"), "utf8")}; return { touchesDansTexte, MANETTE, CLAVIER, PALIERS, NOMS_RANGS, RANGS_POINTS };`)();
+const ui = new Function(`${fs.readFileSync(path.join(app, "ui.js"), "utf8")}; return { touchesDansTexte, MANETTE, CLAVIER, PALIERS, NOMS_RANGS, RANGS_POINTS, rangPrecis };`)();
 const rendu = (t, m) => ui.touchesDansTexte(t, m).replace(/<img[^>]*src="touches\/([^"]+)\.png"[^>]*>/g, "{$1}").replace(/<span class="plus">\+<\/span>/g, "+").replace(/<\/?span[^>]*>/g, "");
 etape("touches des astuces", () => {
   assert.strictEqual(rendu("[LB+RB] puis [A]", "xbox"), "{xbox/LB}+{xbox/RB} puis {xbox/A}");
   assert.strictEqual(rendu("[L1+R1] puis [Croix]", "playstation"), "{playstation/LB}+{playstation/RB} puis {playstation/A}");
   assert.strictEqual(rendu("[Touche E] [Maj+Clic droit]", "xbox"), "{clavier/E} {clavier/MAJ}+{clavier/CLICD}");
   assert.strictEqual(rendu("[une note]", "xbox"), "[une note]");
+});
+
+etape("rangs précis", () => {
+  const r = (p) => { const x = ui.rangPrecis(p); return [x.complet, x.prochain?.nom ?? null, x.prochain?.reste ?? null]; };
+  assert.deepStrictEqual(r(0), ["Recrue III", "Recrue II", 167]);
+  assert.deepStrictEqual(r(39510), ["Expert III", "Expert II", 7157]);
+  assert.deepStrictEqual(r(46667), ["Expert II", "Expert I", 11667]);
+  assert.deepStrictEqual(r(69999), ["Expert I", "Maître III", 1]);
+  assert.deepStrictEqual(r(119999), ["Grand Maître I", "Légende", 1]);
+  assert.deepStrictEqual(r(500000), ["Légende", null, null]);
+  assert.strictEqual(ui.rangPrecis(undefined).complet, "Recrue III");
 });
 
 // toutes les images dont l'app a besoin sont là

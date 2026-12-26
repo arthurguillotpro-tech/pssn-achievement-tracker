@@ -1,4 +1,4 @@
-// Amis Passione : classement, profils, alertes quand un ami débloque un succès rare.
+// Amis : classement, profils, alertes quand un ami débloque un succès rare.
 // Tout passe par l'API Web de Steam avec ta clé : pas de serveur. Il faut que les amis aient leurs « Détails des jeux » en public.
 // Données gardées dans donnees/amis.json (et donnees/amis/<steamid>.json pour la bibliothèque analysée de chacun).
 const fs = require("fs");
@@ -46,7 +46,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     }
   }
 
-  // Liste de tes amis Steam, pour choisir ceux de Passione.
+  // Liste de tes amis Steam, pour choisir qui suivre.
   async function liste() {
     const r = await get(`${API}/ISteamUser/GetFriendList/v1/?key=${cfg.apiKey}&steamid=${cfg.steamId}&relationship=friend`);
     const ids = (r.friendslist?.friends || []).map((f) => f.steamid);
@@ -61,7 +61,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     publier();
   }
 
-  // Bibliothèques analysées de tes amis, relues seulement si le fichier a changé (saisons, Bingo, activité, qui a ce jeu).
+  // Bibliothèques analysées de tes amis, relues seulement si le fichier a changé (classements, activité, qui a ce jeu).
   const cacheBiblios = new Map();
   function bibliotheque(id) {
     try {
@@ -71,7 +71,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     } catch { return null; }
   }
   const bibliotheques = () => d.membres.map((id) => ({ id, nom: nomDe(id), avatar: d.profils[id]?.avatar, jeux: bibliotheque(id), version: `${cacheBiblios.get(id)?.m}:${(d.triche[id] || []).length}` })).filter((m) => m.jeux);
-  // Qui, dans Passione, a ce jeu et où il en est (chasse à plusieurs, temps pour le 100 %).
+  // Qui, parmi tes amis, a ce jeu et où il en est (chasse à plusieurs, temps pour le 100 %).
   function quiAJeu(appid) {
     const l = [];
     for (const m of bibliotheques()) {

@@ -1,4 +1,15 @@
 {
+  "1.6.0": [
+    "Animation de lancement en 3D : l'anneau se remplit du bronze au diamant et le logo se construit. Un clic la passe, et elle se coupe dans Réglages, Apparence.",
+    "Nouveau logo, entouré des cinq couleurs de trophées.",
+    "Meilleurs réglages de départ : tes amis ont leur propre forme et un son plus doux, les moments rares durent plus longtemps, et les petits trophées de chaque ami ne s'affichent plus tous. Pour les prendre : Réglages, Compte et données, Réglages conseillés.",
+    "Nouveau classement entre amis : depuis toujours, ce mois-ci ou sur 7 jours, avec un vrai podium, l'écart entre chacun et les places gagnées ou perdues.",
+    "Rangs plus précis : chaque rang a trois paliers, III, II et I. Tu vois combien de points il te manque pour le suivant.",
+    "Onglet Rangs : l'échelle complète, de Recrue à Légende, avec tes amis placés dessus et le barème des points.",
+    "Onglet Palmarès : le podium de chaque mois passé, les joueurs les plus titrés et les séries en cours.",
+    "Le Bingo est retiré.",
+    "Des noms plus simples partout : « Amis », « Classement », « Podium du mois »."
+  ],
   "1.5.2": [
     "Réglages des notifications : une ambiance ne change plus la forme que tu as choisie (Médaillon, Capsule…).",
     "La lueur des notifications n'est plus coupée en rectangle quand elles s'affichent avec l'overlay.",

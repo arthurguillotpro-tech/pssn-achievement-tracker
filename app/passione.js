@@ -1,4 +1,4 @@
-// Saisons, séries et Bingo Passione. Fonctions pures, testées : `node app/passione.js`.
+// Classements du mois et de la semaine, séries. Fonctions pures, testées : `node app/passione.js`.
 // Tout se calcule à partir des dates de déblocage Steam de chacun (bibliothèques déjà analysées) : pas de serveur,
 // et chaque app arrive au même résultat pour tout le monde. Les jeux suspects (triche) ne comptent jamais.
 const { pointsDe } = require("./trophees");
@@ -14,7 +14,7 @@ const cleJour = (t) => { const d = new Date(t * 1000); return `${d.getFullYear()
 // Tous les déblocages d'un joueur : [{ quand, pct, appid, nom }], jeux suspects exclus.
 function deblocages(jeux) {
   const l = [];
-  // le jour (heure du PC) est calculé une seule fois : séries, saisons et Bingo s'en servent
+  // le jour (heure du PC) est calculé une seule fois : séries et classements s'en servent
   for (const g of jeux || []) if (!g.suspect) for (const [quand, pct, nom] of g.deblocages || []) if (quand > 0) l.push({ quand, pct, appid: g.appid, jeu: g.nom, nom, jour: cleJour(quand) });
   return l.sort((a, b) => a.quand - b.quand);
 }
@@ -98,81 +98,17 @@ function jeuDuMois(membres, cle) {
   return [...jeux.values()].sort((a, b) => b.joueurs - a.joueurs || b.succes - a.succes || a.appid - b.appid)[0] || null;
 }
 
-// ---------- Bingo de la semaine ----------
-// Semaine du lundi 0 h au dimanche 24 h (heure du PC). Carte de 9 défis tirés au sort à partir du numéro de semaine :
-// la même pour tout Passione, sans serveur.
-function semaineDe(maintenant = Date.now()) {
-  const d = new Date(maintenant); d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lundi
-  const debut = d.getTime() / 1000, fin = debut + 7 * 86400;
-  // numéro ISO : le jeudi de la semaine donne l'année
-  const jeudi = new Date(d); jeudi.setDate(d.getDate() + 3);
-  const an = jeudi.getFullYear(), premier = new Date(an, 0, 4);
-  const num = 1 + Math.round(((jeudi - premier) / 86400000 - 3 + ((premier.getDay() + 6) % 7)) / 7);
-  return { cle: `${an}-S${String(num).padStart(2, "0")}`, num, debut, fin };
+// ---------- 7 derniers jours : ce que chacun a gagné ----------
+// Sert au classement de la semaine et aux places gagnées ou perdues au classement général.
+function semaine(membres, maintenant = Date.now()) {
+  const debut = maintenant / 1000 - 7 * 86400;
+  return membres.map((m) => {
+    const l = listeDe(m).filter((x) => x.quand >= debut);
+    return { id: m.id, nom: m.nom, avatar: m.avatar, points: l.reduce((n, x) => n + pointsDe(x.pct), 0), succes: l.length, rares: l.filter((x) => x.pct != null && x.pct < 5).length, finis: finisDe(m).filter((f) => f.quand >= debut).length };
+  }).sort((a, b) => b.points - a.points || b.succes - a.succes);
 }
 
-// ctx : { l: déblocages de la semaine, tous: tous ses déblocages, finis, jeuMois, autres: appids joués par les autres membres cette semaine }
-const DEFIS = [
-  { id: "n5", niveau: 1, texte: "Débloque 5 succès", ok: (c) => c.l.length >= 5 },
-  { id: "argent", niveau: 1, texte: "Un succès argent ou mieux", ok: (c) => c.l.some((x) => x.pct != null && x.pct < 40) },
-  { id: "jeux2", niveau: 1, texte: "Des succès dans 2 jeux", ok: (c) => new Set(c.l.map((x) => x.appid)).size >= 2 },
-  { id: "weekend", niveau: 1, texte: "Un succès le week-end", ok: (c) => c.l.some((x) => [0, 6].includes(new Date(x.quand * 1000).getDay())) },
-  { id: "jour3", niveau: 1, texte: "3 succès le même jour", ok: (c) => Math.max(0, ...Object.values(compter(c.l, (x) => x.jour))) >= 3 },
-  { id: "n20", niveau: 2, texte: "Débloque 20 succès", ok: (c) => c.l.length >= 20 },
-  { id: "or", niveau: 2, texte: "Un succès or ou mieux", ok: (c) => c.l.some((x) => x.pct != null && x.pct < 15) },
-  { id: "jeux4", niveau: 2, texte: "Des succès dans 4 jeux", ok: (c) => new Set(c.l.map((x) => x.appid)).size >= 4 },
-  { id: "p300", niveau: 2, texte: "300 points dans la semaine", ok: (c) => c.l.reduce((n, x) => n + pointsDe(x.pct), 0) >= 300 },
-  { id: "nouveau", niveau: 2, texte: "Commence un nouveau jeu", aide: "Un premier succès dans un jeu où tu n'en avais aucun", ok: (c) => c.l.some((x) => !c.tous.some((y) => y.appid === x.appid && y.quand < c.debut)) },
-  { id: "oublie", niveau: 2, texte: "Ressors un jeu oublié", aide: "Un succès dans un jeu où tu n'avais rien débloqué depuis 6 mois", ok: (c) => c.l.some((x) => { const avant = c.tous.filter((y) => y.appid === x.appid && y.quand < c.debut); return avant.length && Math.max(...avant.map((y) => y.quand)) < c.debut - 182 * 86400; }) },
-  { id: "ensemble", niveau: 2, texte: "Même jeu qu'un autre membre", aide: "Un succès dans un jeu où un autre membre de Passione en a aussi débloqué cette semaine", ok: (c) => c.l.some((x) => c.autres.has(x.appid)) },
-  { id: "nuit", niveau: 2, texte: "Un succès entre minuit et 5 h", ok: (c) => c.l.some((x) => new Date(x.quand * 1000).getHours() < 5) },
-  { id: "saphir", niveau: 3, texte: "Un succès saphir ou mieux", ok: (c) => c.l.some((x) => x.pct != null && x.pct < 5) },
-  { id: "cent", niveau: 3, texte: "Finis un jeu à 100 %", ok: (c) => c.finis.some((f) => f.quand >= c.debut && f.quand < c.fin) },
-  { id: "n50", niveau: 3, texte: "Débloque 50 succès", ok: (c) => c.l.length >= 50 },
-  { id: "p1000", niveau: 3, texte: "1 000 points dans la semaine", ok: (c) => c.l.reduce((n, x) => n + pointsDe(x.pct), 0) >= 1000 },
-  { id: "or5", niveau: 3, texte: "5 succès or ou mieux", ok: (c) => c.l.filter((x) => x.pct != null && x.pct < 15).length >= 5 },
-];
-const JEU_DU_MOIS = { id: "jeumois", niveau: 2, texte: "Un succès sur le jeu du mois", ok: (c) => c.jeuMois && c.l.some((x) => x.appid === c.jeuMois.appid) };
-const compter = (l, cle) => l.reduce((o, x) => ((o[cle(x)] = (o[cle(x)] || 0) + 1), o), {});
-const LIGNES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-
-// petit tirage au sort reproductible (même graine = même carte partout)
-function hasard(graine) {
-  let h = 2166136261;
-  for (const c of graine) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-}
-function melanger(l, r) { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-
-function carte(semaine, jeuMois) {
-  const r = hasard(`passione-${semaine.cle}`);
-  const par = (n) => melanger(DEFIS.filter((d) => d.niveau === n), r);
-  const cases = [...par(1).slice(0, 4), ...par(2).slice(0, jeuMois ? 2 : 3), ...par(3).slice(0, 2)];
-  const melange = melanger(cases, r);
-  if (jeuMois) melange.splice(4, 0, JEU_DU_MOIS); // le jeu du mois au centre
-  return melange.slice(0, 9);
-}
-
-// membres : [{ id, nom, avatar, jeux }]. Renvoie la carte et, pour chacun, les cases cochées et les lignes faites.
-function bingo(membres, maintenant = Date.now()) {
-  const semaine = semaineDe(maintenant);
-  const mois = cleMois(new Date(maintenant));
-  const jeuMois = jeuDuMois(membres, mois);
-  const cases = carte(semaine, jeuMois);
-  const parMembre = membres.map((m) => ({ m, tous: listeDe(m) }));
-  const joues = new Map(parMembre.map(({ m, tous }) => [m.id, new Set(tous.filter((x) => x.quand >= semaine.debut && x.quand < semaine.fin).map((x) => x.appid))]));
-  const joueurs = parMembre.map(({ m, tous }) => {
-    const autres = new Set(); for (const [id, s] of joues) if (id !== m.id) s.forEach((a) => autres.add(a));
-    const ctx = { l: tous.filter((x) => x.quand >= semaine.debut && x.quand < semaine.fin), tous, finis: finisDe(m), jeuMois, autres, debut: semaine.debut, fin: semaine.fin };
-    const coches = cases.map((d) => !!d.ok(ctx));
-    const lignes = LIGNES.filter((l) => l.every((i) => coches[i])).length;
-    return { id: m.id, nom: m.nom, avatar: m.avatar, coches, lignes, plein: coches.every(Boolean), nb: coches.filter(Boolean).length };
-  }).sort((a, b) => b.lignes - a.lignes || b.nb - a.nb);
-  return { semaine: { ...semaine, joursRestants: Math.ceil((semaine.fin * 1000 - maintenant) / 86400000) }, jeuMois, cases: cases.map(({ id, texte, aide, niveau }) => ({ id, texte, aide, niveau })), joueurs };
-}
-
-module.exports = { saisons, serie, bingo, jeuDuMois, semaineDe, deblocages, finis, nomMois, cleMois, LIGNES };
+module.exports = { saisons, serie, semaine, jeuDuMois, deblocages, finis, nomMois, cleMois };
 
 if (require.main === module) {
   const assert = require("assert");
@@ -196,27 +132,12 @@ if (require.main === module) {
   assert.strictEqual(serie([jeu(3, [[t("2026-12-23T20:00"), 50]])], maintenant).actuelle, 1);
   assert.strictEqual(serie([jeu(3, [[t("2026-12-21T20:00"), 50]])], maintenant).actuelle, 0);
 
-  // semaine ISO : le jeudi 24 décembre 2026 est en semaine 52, du lundi 21
-  const sem = semaineDe(maintenant);
-  assert.strictEqual(sem.cle, "2026-S52");
-  assert.strictEqual(new Date(sem.debut * 1000).getDate(), 21);
-  assert.strictEqual(semaineDe(new Date("2027-01-01T12:00:00").getTime()).cle, "2026-S53");
-
   // jeu du mois de décembre : celui où le plus de membres ont avancé en novembre
   const c = { id: "C", nom: "C", jeux: [jeu(2, [[t("2026-11-20T10:00"), 60]])] };
   assert.strictEqual(jeuDuMois([a, b, c], "2026-12").appid, 2);
 
-  // Bingo : même carte pour tout le monde, 9 cases, jeu du mois au centre ; cases cochées d'après la semaine
-  const semaineB = { id: "D", nom: "D", jeux: [jeu(2, [[t("2026-12-21T01:00"), 0.5], [t("2026-12-22T10:00"), 30], [t("2026-12-22T11:00"), 30], [t("2026-12-22T12:00"), 30], [t("2026-12-29T12:00"), 10]], 5)] };
-  const bg = bingo([a, b, c, semaineB], maintenant);
-  assert.strictEqual(bg.cases.length, 9);
-  assert.strictEqual(bg.cases[4].id, "jeumois");
-  assert.deepStrictEqual(bingo([a, b, c, semaineB], maintenant).cases.map((x) => x.id), bg.cases.map((x) => x.id));
-  const d = bg.joueurs.find((j) => j.id === "D");
-  const coche = (id) => d.coches[bg.cases.findIndex((x) => x.id === id)];
-  if (bg.cases.some((x) => x.id === "n5")) assert.strictEqual(coche("n5"), false); // 4 succès cette semaine (le 26 est après)
-  assert.strictEqual(coche("jeumois"), true);
-  assert.ok(d.nb >= 2);
-  assert.ok(bg.joueurs.find((j) => j.id === "A").nb === 0);
+  // 7 derniers jours : le succès du 5 décembre n'y est plus, le jeu suspect ne compte pas
+  const d = { id: "D", nom: "D", jeux: [jeu(2, [[t("2026-12-20T10:00"), 0.5], [t("2026-12-05T10:00"), 30]], 2)] };
+  assert.deepStrictEqual(semaine([a, b, d], maintenant).map((r) => [r.id, r.points, r.succes, r.rares, r.finis]), [["D", 250, 1, 1, 1], ["A", 0, 0, 0, 0], ["B", 0, 0, 0, 0]]);
   console.log("passione.js : tests OK");
 }

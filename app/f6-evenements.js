@@ -56,12 +56,13 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-profil-maj]"))) { delete etat.profils[el.dataset.profilMaj]; bulle("Profil rechargé depuis Steam", "actualiser"); return rendre(); }
   if ((el = t("[data-ouvrir]"))) return ipcRenderer.send("ouvrir", el.dataset.ouvrir);
   if ((el = t("[data-voir-courant]"))) { Object.assign(etat, { vu: null, page: "succes", recherche: "" }, el.dataset.voirCourant ? { filtreSucces: "afaire", choix: el.dataset.voirCourant } : {}); return rendre(); }
+  if (t("[data-intro-voir]")) return lancerIntro();
   if ((el = t("[data-lancer]"))) { ipcRenderer.send("lancer-jeu", Number(el.dataset.lancer)); bulle("Steam lance le jeu", "lecture", 3000); return; }
   if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
   if ((el = t("[data-aller]"))) { // raccourcis de l'accueil : page, puis l'onglet ou le filtre voulu
     const [page, sous] = el.dataset.aller.split(":");
     if (page === "profil") return ouvrirProfil(moiId());
-    Object.assign(etat, { page, recherche: "" }, page === "amis" ? { vueAmis: sous } : { filtreBiblio: sous, triBiblio: "auto" });
+    Object.assign(etat, { page, recherche: "" }, page === "amis" ? (sous === "mois" ? { vueAmis: "classement", periodeAmis: "mois" } : { vueAmis: sous }) : { filtreBiblio: sous, triBiblio: "auto" });
     return rendre();
   }
   if ((el = t("[data-tri-biblio]"))) { etat.triBiblio = el.dataset.triBiblio; return rendre(); }
@@ -87,10 +88,16 @@ document.addEventListener("click", async (e) => {
     return rendre();
   }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
+  if ((el = t("[data-periode-amis]"))) { etat.periodeAmis = el.dataset.periodeAmis; return rendre(); }
   if ((el = t("[data-tri-amis]"))) { etat.triAmis = el.dataset.triAmis; return rendre(); }
   if ((el = t("[data-filtre-activite]"))) { etat.filtreActivite = el.dataset.filtreActivite; return rendre(); }
   if ((el = t("[data-section-reglage]"))) { etat.sectionReglage = el.dataset.sectionReglage; etat.chercheReglage = ""; rendre(); return $("page").querySelector(".contenu-reglages")?.scrollTo(0, 0); }
   if ((el = t("[data-aller-reglage]"))) { arreterCapture(); Object.assign(etat, { page: "reglages", sectionReglage: "guides", chercheReglage: "" }); return rendre(); }
+  if ((el = t("[data-remettre]"))) {
+    etat.remettre = el.dataset.remettre === "demande";
+    if (el.dataset.remettre === "oui") { ipcRenderer.send("reglages-conseilles", ++numeroEnvoi); etat.styleChoisi = null; bulle("Réglages conseillés remis", "ok"); }
+    return rendre();
+  }
   if (t("[data-dossier-donnees]")) return ipcRenderer.send("dossier-donnees");
   if ((el = t("[data-ouvrir-reglage]"))) { etat.page = "reglages"; etat.sectionReglage = el.dataset.ouvrirReglage; etat.chercheReglage = ""; return rendre(); }
   if (t("[data-cle-changer]")) {

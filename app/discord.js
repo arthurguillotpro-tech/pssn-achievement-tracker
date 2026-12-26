@@ -1,4 +1,4 @@
-// Passione sur Discord : l'app publie tes grands moments sur un salon du serveur, par un « webhook ».
+// Discord : l'app publie tes grands moments sur un salon du serveur, par un « webhook ».
 // Le webhook se crée dans Discord (Paramètres du salon > Intégrations > Webhooks) ; son adresse se colle dans
 // Réglages > Discord. Elle reste dans config.json sur ton PC, jamais dans le dépôt GitHub.
 // Chaque app ne publie que les moments de son joueur : pas de doublon.
@@ -50,7 +50,7 @@ module.exports = function creerDiscord({ url, noter = () => {}, aMonNom = () => 
   }
   const poster = (corps, image = null) => { if (!valide(url())) return false; file.push({ corps: { username: "PSSN Achievement Tracker", allowed_mentions: { parse: [] }, ...corps }, image, essai: 0 }); vider(); return true; };
 
-  const auteur = (moi) => ({ name: moi.nom || "Un membre de Passione", ...(moi.avatar ? { icon_url: moi.avatar } : {}) });
+  const auteur = (moi) => ({ name: moi.nom || "Un joueur", ...(moi.avatar ? { icon_url: moi.avatar } : {}) });
   // le message est signé de ton pseudo et de ton avatar Steam (réglage « Messages à ton nom »)
   const signe = (moi) => { const n = aMonNom() && nomWebhook(moi?.nom); return n ? { username: n, ...(moi.avatar ? { avatar_url: moi.avatar } : {}) } : {}; };
   return {
@@ -66,11 +66,9 @@ module.exports = function creerDiscord({ url, noter = () => {}, aMonNom = () => 
     ensemble: (moi, jeu, e, chrono) => poster({ ...signe(moi), embeds: [{ author: auteur(moi), color: COULEURS.saphir, title: `✅ ${e.nom} terminé à 100 %`,
       description: `${e.total} succès sur ${e.total} dans **${jeu.nom}**.${chrono ? `\nDu premier au dernier succès : ${chrono}.` : ""}`, thumbnail: { url: `${ICONE_STEAM}/${jeu.id}/header.jpg` }, footer: PIED, timestamp: new Date().toISOString() }] }),
     rang: (moi, rang) => poster({ ...signe(moi), embeds: [{ author: auteur(moi), color: COULEURS.or, title: `⬆️ Nouveau rang : ${rang.nom}`,
-      description: rang.nomSuivant ? `Prochain rang : ${rang.nomSuivant} à ${rang.suivant.toLocaleString("fr-FR")} points.` : "Le plus haut rang de Passione.", footer: PIED, timestamp: new Date().toISOString() }] }),
-    bingo: (moi, lignes, plein, semaine) => poster({ ...signe(moi), embeds: [{ author: auteur(moi), color: COULEURS.passione, title: plein ? "🎉 Carton plein au Bingo Passione !" : `✅ ${lignes > 1 ? `${lignes} lignes` : "Une ligne"} au Bingo Passione`,
-      description: `Semaine ${semaine.num}. Ouvre l'app (F6 > Amis > Bingo) pour voir ta carte.`, footer: PIED, timestamp: new Date().toISOString() }] }),
-    // récap de fin de saison (posté par une seule app : celle qui a coché « Publier le récap de saison »)
-    saison: (s) => poster({ embeds: [{ color: COULEURS.or, title: `🏁 Fin de la saison ${s.nom}`,
+      description: rang.nomSuivant ? `Prochain rang : ${rang.nomSuivant} à ${rang.suivant.toLocaleString("fr-FR")} points.` : "Le rang le plus haut.", footer: PIED, timestamp: new Date().toISOString() }] }),
+    // podium du mois (posté par une seule app : celle qui a coché « Podium du mois »)
+    saison: (s) => poster({ embeds: [{ color: COULEURS.or, title: `🏁 Podium de ${s.nom}`,
       description: s.podium.map((r, i) => `${["🥇", "🥈", "🥉"][i]} **${r.nom}** : ${r.points.toLocaleString("fr-FR")} points, ${r.succes} succès`).join("\n") || "Personne n'a joué ce mois-ci.",
       footer: PIED, timestamp: new Date().toISOString() }] }),
     // image préparée par l'app (carte du bilan)

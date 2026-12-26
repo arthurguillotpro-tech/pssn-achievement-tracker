@@ -124,24 +124,23 @@ function pageSansJeu() {
 
 const avatar = (m, t = 40) => `<span class="avatar" style="--t:${t}px">${m.avatar ? `<img src="${esc(m.avatar)}" alt="" loading="lazy">` : ""}${m.jeu ? '<i class="en-jeu"></i>' : m.enLigne ? "<i></i>" : ""}</span>`;
 function pageAmis() {
-  const a = etat.amis; if (!a) return vide("Pas encore d'amis", "Choisis les membres de Passione à suivre sur ton PC, page Amis.");
+  const a = etat.amis; if (!a) return vide("Pas encore d'amis", "Choisis tes amis Steam à suivre sur ton PC, page Amis.");
   const autres = a.membres.filter((m) => !m.moi), jouent = autres.filter((m) => m.jeu), classe = a.membres.filter((m) => m.points != null).sort((x, y) => y.points - x.points);
-  return `<div class="defile"><header class="titre"><h1 class="large">Amis Passione</h1><p>${jouent.length ? `${nb(jouent.length, "joue", "jouent")} en ce moment` : "Personne ne joue en ce moment"}, ${nb(autres.filter((m) => m.enLigne).length, "en ligne", "en ligne")}.</p></header><div class="cartes">
+  return `<div class="defile"><header class="titre"><h1 class="large">Amis</h1><p>${jouent.length ? `${nb(jouent.length, "joue", "jouent")} en ce moment` : "Personne ne joue en ce moment"}, ${nb(autres.filter((m) => m.enLigne).length, "en ligne", "en ligne")}.</p></header><div class="cartes">
     ${jouent.length ? `<section class="carte"><h2>${icone("lecture", 16)} En ce moment</h2>${jouent.map((m) => `<div class="ligne">${avatar(m)}<span class="texte"><b>${esc(m.nom)}</b><small class="vert">${esc(m.jeu)}</small></span>${m.jeuId ? `<img class="mini-jeu" src="/img/${m.jeuId}/header" alt="" loading="lazy" data-secours="retirer">` : ""}</div>`).join("")}</section>` : ""}
     <section class="carte"><h2>${icone("ruban", 16)} Derniers succès</h2>${a.fil.map((e) => `<div class="ligne"><span class="icone-succes p-${e.palier || palierDuPct(e.pct)}">${e.icone ? `<img src="${esc(e.icone)}" alt="" loading="lazy">` : gemme(e.palier || palierDuPct(e.pct))}</span><span class="texte"><b>${esc(e.succes || "Un trophée")}</b><small>${esc(e.nom)} · ${esc(e.jeu)} · ${ilYa(e.quand)}</small></span></div>`).join("") || `<p class="rien">Rien de neuf ces derniers jours.</p>`}</section>
-    <section class="carte"><h2>${icone("trophee", 16)} Classement</h2>${classe.map((m, i) => `<div class="ligne ${m.moi ? "moi" : ""}"><span class="place chiffres">${i + 1}</span>${avatar(m, 36)}<span class="texte"><b>${esc(m.nom)}</b><small>${m.niveau != null ? badgeRang(m.niveau, 18) : ""} ${esc(m.rang || "")}</small></span><b class="points chiffres">${nombre(m.points)}</b></div>`).join("")}</section></div></div>`;
+    <section class="carte"><h2>${icone("trophee", 16)} Classement</h2>${classe.map((m, i) => `<div class="ligne ${m.moi ? "moi" : ""}"><span class="place chiffres">${i + 1}</span>${avatar(m, 36)}<span class="texte"><b>${esc(m.nom)}</b><small>${m.niveau != null ? `${badgeRang(m.niveau, 18)} ${rangPrecis(m.points).complet}` : ""}</small></span><b class="points chiffres">${nombre(m.points)}</b></div>`).join("")}</section></div></div>`;
 }
 
 const interrupteur = (attr, on, titre, aide) => `<button class="reglage" ${attr} role="switch" aria-checked="${!!on}"><span class="texte"><b>${titre}</b><small>${aide}</small></span><span class="interrupteur ${on ? "on" : ""}"></span></button>`;
 function pageMoi() {
   const m = etat.moi, r = etat.reglages; if (!m) return vide("Connexion à ton PC…", "");
-  const moi = etat.amis?.membres.find((x) => x.moi), g = m.rang, b = m.bingo;
+  const moi = etat.amis?.membres.find((x) => x.moi), g = m.rang, rg = rangPrecis(m.points);
   return `<div class="defile"><div class="cartes">
-    <section class="carte profil">${badgeRang(g.niveau, 84)}<div><h1 class="large">${esc(moi?.nom || g.nom)}</h1><p>${esc(g.nom)} · <b class="chiffres">${nombre(m.points)}</b> points</p>
-      ${g.suivant ? `<span class="jauge progres"><i style="width:${((m.points - g.min) / (g.suivant - g.min)) * 100}%"></i></span><small>${esc(g.nomSuivant)} dans ${nombre(g.suivant - m.points)} points</small>` : "<small>Le rang le plus haut</small>"}</div></section>
+    <section class="carte profil">${badgeRang(g.niveau, 84)}<div><h1 class="large">${esc(moi?.nom || g.nom)}</h1><p>${rg.complet} · <b class="chiffres">${nombre(m.points)}</b> points</p>
+      ${rg.prochain ? `<span class="jauge progres"><i style="width:${rg.pct}%"></i></span><small>${rg.prochain.nom} dans ${nombre(rg.prochain.reste)} points</small>` : "<small>Le rang le plus haut</small>"}</div></section>
     <section class="carte trio"><div><b class="chiffres">${m.serie?.actuelle || 0}</b><small>${m.serie?.actuelle > 1 ? "jours" : "jour"} d'affilée</small></div>
-      <div><b class="chiffres">${m.saison?.place ? `${m.saison.place}<sup>${m.saison.place === 1 ? "er" : "e"}</sup>` : "–"}</b><small>de la saison</small></div><div><b class="chiffres">${m.finis || 0}</b><small>${m.finis > 1 ? "jeux" : "jeu"} à 100 %</small></div></section>
-    ${b ? `<section class="carte"><h2>${icone("grille", 16)} Bingo de la semaine <span class="chiffres">${b.nb}/9</span></h2><div class="bingo">${b.cases.map((t, i) => `<span class="${b.coches[i] ? "on" : ""}">${b.coches[i] ? icone("ok", 14) : ""}${esc(t).replace(/ %/g, "\u00a0%")}</span>`).join("")}</div>${b.jeuMois ? `<p class="rien">Jeu du mois : ${esc(b.jeuMois)}</p>` : ""}</section>` : ""}
+      <div><b class="chiffres">${m.saison?.place ? `${m.saison.place}<sup>${m.saison.place === 1 ? "er" : "e"}</sup>` : "–"}</b><small>ce mois-ci</small></div><div><b class="chiffres">${m.finis || 0}</b><small>${m.finis > 1 ? "jeux" : "jeu"} à 100 %</small></div></section>
     <section class="carte"><h2>${icone("ecran", 16)} Sur ton PC</h2>
       ${interrupteur('data-action="overlay"', r.overlay, "Overlay affiché", "Comme la touche F9")}${interrupteur('data-action="reduit"', r.reduit, "Overlay réduit", "Juste la progression et un objectif")}
       ${interrupteur('data-action="rares"', r.rares, "Succès rares", "Dans l'overlay")}${interrupteur('data-action="silence"', r.silence, "Ne pas déranger", "Plus de notification à l'écran du PC. Ce téléphone les reçoit toujours.")}</section>
@@ -250,8 +249,7 @@ function annonceDe(canal, n) {
   if (canal === "ami-rare") return { quoi: n.platine ? `${n.nom} a fini un jeu à 100 %` : n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.platine || n.groupe ? n.jeu : n.succes, sous: n.platine ? `${n.total} succès sur ${n.total}` : n.jeu, couleur: n.platine ? "var(--bleu)" : p.couleur, image: n.avatar, palier: n.platine ? "diamant" : n.palier, son: "ami" };
   if (canal === "rang") return { quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", couleur: "#ffcc33", rang: n.niveau, son: "rang", fort: true };
   if (canal === "ensemble") return { quoi: "Terminé à 100 %", titre: n.nom, sous: n.jeu, couleur: "var(--bleu)", ic: "ruban", son: "rang", fort: true };
-  if (canal === "depasse") return { quoi: "Classement Passione", titre: n.sens === "moi" ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: `${nombre(n.moi)} points pour toi, ${nombre(n.points)} pour ${n.nom}`, couleur: "var(--bleu)", image: n.avatar, son: "ami" };
-  if (canal === "bingo") return { quoi: "Bingo Passione", titre: n.plein ? (n.moi ? "Carton plein !" : `${n.nom} a fait carton plein`) : `${n.moi ? "Tu as" : `${n.nom} a`} ${n.lignes > 1 ? `${n.lignes} lignes` : "une ligne"}`, sous: "", couleur: "var(--or)", ic: "grille", son: "rang" };
+  if (canal === "depasse") return { quoi: "Classement", titre: n.sens === "moi" ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: `${nombre(n.moi)} points pour toi, ${nombre(n.points)} pour ${n.nom}`, couleur: "var(--bleu)", image: n.avatar, son: "ami" };
   if (canal === "erreur") return { titre: "Souci sur ton PC", sous: String(n), couleur: "#ff9b9b", ic: "alerte" };
   return null;
 }

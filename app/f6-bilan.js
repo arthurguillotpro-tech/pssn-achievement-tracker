@@ -103,6 +103,6 @@ async function dessinerBilan(d) {
   texte(`${nombre(d.nJeuAn)} succès`, 730, 332, 20, 500, v("--texte-doux"));
   if (d.rare) { texte("Succès le plus rare", 730, 392, 20, 600, v("--texte-pale")); texte(d.rare.nom, 730, 428, 26, 700, v("--texte"), 380);
     texte(`${pctTxt(d.rare.pct)} des joueurs · ${d.rare.jeu}`, 730, 460, 19, 500, v("--texte-doux"), 380); }
-  texte("PSSN Achievement Tracker · serveur Passione", 60, 588, 20, 500, v("--texte-pale"));
+  texte("PSSN Achievement Tracker", 60, 588, 20, 500, v("--texte-pale"));
   return c.toDataURL("image/png");
 }
