@@ -44,7 +44,7 @@ const VUES_AMIS = { classement: ["trophee", "Classement"], rangs: ["ruban", "Ran
 const avatarAmi = (id, t = 40, src = etat.amis?.profils?.[id]?.avatar) => { const p = etat.amis?.presence?.[id];
   return `<span class="avatar-ami" style="--t:${t}px"><img src="${esc(src || "")}" alt="">${p?.jeu ? `<i class="pastille jeu"></i>` : p?.statut > 0 ? `<i class="pastille connecte"></i>` : ""}</span>`; };
 // petit logo de l'app à côté du nom : cet ami a l'app ouverte en ce moment
-const marqueApp = (id) => { const x = etat.amis?.surApp?.[id]; return x ? `<img class="sur-app" src="icone-mini.png" alt="" title="Sur l'app en ce moment${x.version ? ` (version ${esc(x.version)})` : ""}">` : ""; };
+const marqueApp = (id) => { const x = etat.amis?.surApp?.[id]; return x ? `<img class="sur-app" src="icone.png" alt="" title="Sur l'app en ce moment${x.version ? ` (version ${esc(x.version)})` : ""}">` : ""; };
 const nomJoueur = (j) => `${esc(j.nom)}${j.moi ? " (toi)" : ""}`;
 const placeTxt = (n) => `${n}<sup>${n === 1 ? "er" : "e"}</sup>`;
 const METAUX = ["or", "argent", "bronze"];

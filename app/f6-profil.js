@@ -44,7 +44,7 @@ function listeMembres(id) {
   const ligne = (m, moi) => { const p = pres[m], jeu = moi ? etat.courant?.nom : p?.jeu, enLigne = moi || p?.statut > 0 || app[m];
     return `<button class="membre ${m === id ? "actif" : ""} ${jeu || enLigne ? "" : "absent"}" data-profil="${m}" ${m === id ? 'aria-current="true"' : ""} title="${esc(nom(m))}${jeu ? ` joue à ${esc(jeu)}` : enLigne ? " est en ligne" : " est hors ligne"}">
       <span class="avatar-ami" style="--t:34px"><img src="${esc(a.profils[m]?.avatar || "")}" alt="">${jeu ? '<i class="pastille jeu"></i>' : enLigne ? '<i class="pastille connecte"></i>' : ""}</span>
-      <span class="qui"><b>${esc(nom(m))}${moi ? " (toi)" : ""}${!moi && app[m] ? '<img class="sur-app" src="icone-mini.png" alt="" title="Sur l\'app en ce moment">' : ""}</b>${jeu ? `<small>${esc(jeu)}</small>` : ""}</span></button>`; };
+      <span class="qui"><b>${esc(nom(m))}${moi ? " (toi)" : ""}${!moi && app[m] ? '<img class="sur-app" src="icone.png" alt="" title="Sur l\'app en ce moment">' : ""}</b>${jeu ? `<small>${esc(jeu)}</small>` : ""}</span></button>`; };
   const tri = [...a.membres].sort((x, y) => nom(x).localeCompare(nom(y)));
   const enJeu = tri.filter((m) => pres[m]?.jeu), enLigne = tri.filter((m) => !pres[m]?.jeu && (pres[m]?.statut > 0 || app[m])), hors = tri.filter((m) => !enJeu.includes(m) && !enLigne.includes(m));
   return `<aside class="membres" aria-label="Tes amis">${ligne(moiId(), true)}
