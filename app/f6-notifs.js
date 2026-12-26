@@ -11,7 +11,7 @@ function ligneCentre(n) {
   const d = decrireNotif(n.canal, n, etat.reglages.seuil); if (!d) return "";
   const visuel = d.rang != null ? badgeRang(d.rang, 40) : d.image ? `<img class="${d.rond ? "rond" : ""}" src="${esc(d.image)}" alt="" loading="lazy" data-secours="retirer">` : `<span class="rond">${icone(d.ic || "cloche", 18)}</span>`;
   const heure = new Date(n.recu).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), aMoi = ["debloque", "ensemble"].includes(n.canal) && n.appid;
-  const texte = `<em>${esc(d.quoi)}</em><b>${esc(d.titre)}</b><small>${esc([n.canal === "debloque" ? n.jeu : d.sous, heure].filter(Boolean).join(", "))}</small>`;
+  const texte = `<em>${esc(d.quoi)}</em><b>${esc(d.titre)}</b><small>${esc([n.canal === "debloque" ? n.jeu : d.sous, heure].filter(Boolean).join(", "))}</small>${n.canal === "debloque" && n.desc || d.detail ? `<span class="fait-quoi">${esc(d.detail || n.desc)}</span>` : ""}`;
   return `<div class="ligne-centre ${n.manquee ? "manquee" : ""}" style="--p:${d.couleur}"><span class="visuel">${visuel}</span>
     ${aMoi ? `<button class="texte" data-centre-jeu="${n.appid}" title="Voir ${esc(n.jeu || "ce jeu")}">${texte}</button>` : `<span class="texte">${texte}</span>`}
     ${n.vignette ? `<button class="photo" data-centre-photo="${n.num}" title="Voir la photo dans son dossier" aria-label="Voir la photo dans son dossier"><img src="${esc(n.vignette)}" alt=""></button>` : ""}

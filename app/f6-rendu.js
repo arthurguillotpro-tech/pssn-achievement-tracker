@@ -3,7 +3,7 @@
 // ---------- rendu ----------
 const PAGES = { tableau: "Accueil", succes: "Succès", biblio: "Bibliothèque", amis: "Amis", profil: "Profil", bilan: "Bilan", reglages: "Réglages" }; // Réglages : bouton à droite, près de la cloche
 // Les mises à jour en direct (déblocage, amis…) redessinent la page : on garde l'endroit où tu as défilé.
-const DEFILABLES = ".liste, .page-classement, .liste-classement, .fil-activite, .echelle-rangs, .mois-passes, .grille, .choix-jeu, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
+const DEFILABLES = ".liste, .page-classement, .liste-classement, .fil-activite, .bloc-activite, .echelle-rangs, .mois-passes, .grille, .choix-jeu, .detail, .contenu-reglages, .menu-reglages, .bilan, .choix-amis, .profil, .membres, .tableau";
 let sensArrivee = 0; // -1 : bouton arrière, 1 : bouton avant (glissement très court au lieu de l'arrivée complète)
 let derniereVue = "", dernierChoix = "", derniereEntree = "";
 // relance une animation CSS d'arrivée sur un élément (classe retirée à la fin pour ne pas la rejouer au prochain rendu)

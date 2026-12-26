@@ -56,7 +56,7 @@ function pageTableau() {
       <span class="qui"><b>${esc(a.profils[id]?.nom || id)}</b><small>${esc(pres[id].jeu)}</small></span>
       ${pres[id].jeuId ? `<img class="vignette" src="${esc(art(pres[id].jeuId, "header.jpg"))}" alt="" loading="lazy" data-secours="retirer">` : ""}</button>`).join("")}</section>` : "";
   const derniers = a?.membres?.length ? `<section class="panneau derniers"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Succès de tes amis</h3><button class="lien" data-aller="amis:classement">Tout voir</button></div>
-    <div class="fil-amis">${fil.map((e) => { const p = e.palier || palierDuPct(e.pct); return `<button class="ami-ligne" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
+    <div class="fil-amis">${fil.map((e) => { const p = e.palier || palierDuPct(e.pct); return `<button class="ami-ligne" title="${e.cache ? "Succès caché : clique pour le voir" : esc(e.desc || "Voir ce succès")}" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
       <span class="icone-succes p-${p}">${e.icone ? `<img src="${esc(e.icone)}" alt="" loading="lazy">` : gemme(p)}</span>
       <span class="qui"><b>${esc(e.succes || `Un trophée ${PALIERS[p].article}`)}</b><small>${esc(e.nom)} · ${esc(e.jeu)} · ${ilYa(e.quand)}</small></span></button>`; }).join("") || `<p class="desc-petite">Rien de neuf chez tes amis ces derniers jours.</p>`}</div></section>` : "";
   return `${entete(c ? "Ta partie est suivie en direct." : "Voici où tu en étais.")}

@@ -246,7 +246,7 @@ function annonceDe(canal, n) {
   if (!n) return null;
   const p = PALIERS[n.palier] || PALIERS.bronze;
   if (canal === "debloque") return { titre: n.nom, sous: n.desc || `Trophée ${p.article}`, quoi: `Trophée ${p.article}, +${n.points ?? p.points} points`, couleur: p.couleur, image: n.icon || n.icone, palier: n.palier, son: n.palier, fort: true };
-  if (canal === "ami-rare") return { quoi: n.platine ? `${n.nom} a fini un jeu à 100 %` : n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.platine || n.groupe ? n.jeu : n.succes, sous: n.platine ? `${n.total} succès sur ${n.total}` : n.jeu, couleur: n.platine ? "var(--bleu)" : p.couleur, image: n.avatar, palier: n.platine ? "diamant" : n.palier, son: "ami" };
+  if (canal === "ami-rare") return { quoi: n.platine ? `${n.nom} a fini un jeu à 100 %` : n.groupe ? `${n.nom} a eu ${n.groupe} trophées` : `${n.nom} a eu un trophée ${p.article}`, titre: n.platine || n.groupe ? n.jeu : n.succes, sous: n.platine ? `${n.total} succès sur ${n.total}` : n.jeu, detail: n.platine || n.groupe ? "" : n.cachee ? "Succès caché, pour ne rien te dévoiler." : n.desc, couleur: n.platine ? "var(--bleu)" : p.couleur, image: n.avatar, palier: n.platine ? "diamant" : n.palier, son: "ami" };
   if (canal === "rang") return { quoi: "Nouveau rang", titre: n.nom, sous: n.nomSuivant ? `Prochain : ${n.nomSuivant} à ${nombre(n.suivant)} points` : "Le rang le plus haut. Respect.", couleur: "#ffcc33", rang: n.niveau, son: "rang", fort: true };
   if (canal === "ensemble") return { quoi: "Terminé à 100 %", titre: n.nom, sous: n.jeu, couleur: "var(--bleu)", ic: "ruban", son: "rang", fort: true };
   if (canal === "depasse") return { quoi: "Classement", titre: n.sens === "moi" ? `Tu passes devant ${n.nom}` : `${n.nom} te dépasse`, sous: `${nombre(n.moi)} points pour toi, ${nombre(n.points)} pour ${n.nom}`, couleur: "var(--bleu)", image: n.avatar, son: "ami" };
@@ -260,7 +260,7 @@ function suivante() {
   enCours = true;
   const e = $("annonce");
   e.innerHTML = `<div class="carton" style="--p:${n.couleur}">${n.rang != null ? badgeRang(n.rang, 56) : n.image ? `<img class="${n.son === "ami" ? "rond" : ""}" src="${esc(n.image)}" alt="">` : `<span class="rond-icone">${icone(n.ic || "cloche", 24)}</span>`}
-    <span class="texte">${n.quoi ? `<em>${esc(n.quoi)}</em>` : ""}<b class="large">${esc(n.titre)}</b>${n.sous ? `<small>${esc(n.sous)}</small>` : ""}</span>${n.palier ? gemme(n.palier, "moyen", true) : ""}${attente.length ? `<i class="chiffres">+${attente.length}</i>` : ""}</div>`;
+    <span class="texte">${n.quoi ? `<em>${esc(n.quoi)}</em>` : ""}<b class="large">${esc(n.titre)}</b>${n.sous ? `<small>${esc(n.sous)}</small>` : ""}${n.detail ? `<small class="fait-quoi">${esc(n.detail)}</small>` : ""}</span>${n.palier ? gemme(n.palier, "moyen", true) : ""}${attente.length ? `<i class="chiffres">+${attente.length}</i>` : ""}</div>`;
   e.classList.add("vue");
   if (!document.hidden) { vibrer(n.fort ? [40, 60, 90] : 30); if (pref.son && n.son) jouerSon(n.son); }
   setTimeout(() => battement(true), 500);

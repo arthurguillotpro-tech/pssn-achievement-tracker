@@ -133,10 +133,11 @@ function filActivite() {
   let dernierJour = "";
   const fil = activite.map((e) => { const palier = e.palier || palierDuPct(e.pct), p = PALIERS[palier], j = jour(e.quand);
     const titre = j !== dernierJour ? `<h4 class="jour">${(dernierJour = j)}</h4>` : "";
-    return `${titre}<div class="evenement cliquable" style="--p:${p.couleur}" title="${esc(e.desc || "Voir ce succès")}" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
+    return `${titre}<div class="evenement cliquable" style="--p:${p.couleur}" title="Voir ce succès" data-voir-succes="${esc(e.id || "")}" data-appid="${e.appid}" data-de="${e.steamid}" data-nom="${esc(e.succes || "")}">
       ${e.icone ? `<span class="icone-succes p-${palier}"><img src="${esc(e.icone)}" loading="lazy"></span>` : `<span class="icone-succes">${gemme(palier)}</span>`}
       <span class="texte-evenement"><span class="ligne1"><b class="lien-profil" data-profil="${e.steamid}" title="Voir le profil de ${esc(e.nom)}">${esc(e.nom)}</b><time>${new Date(e.quand * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</time></span>
         <b class="succes-evenement">${esc(e.succes || `Un trophée ${p.article}`)}</b>
+        ${e.cache || e.desc ? `<span class="fait-quoi">${e.cache ? "Succès caché : clique pour le voir" : esc(e.desc)}</span>` : ""}
         <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small></span></div>`; }).join("");
   return `<div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} Activité</h3>
       <div class="onglets-tri"><button class="filtre ${filtre === "tout" ? "actif" : ""}" data-filtre-activite="tout">Tout</button><button class="filtre ${filtre === "rares" ? "actif" : ""}" data-filtre-activite="rares">Rares</button></div></div>

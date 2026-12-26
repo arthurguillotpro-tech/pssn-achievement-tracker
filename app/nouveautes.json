@@ -1,4 +1,7 @@
 {
+  "1.6.1": [
+    "Quand un ami gagne un trophée, tu vois enfin ce qu'il a dû faire : la description s'affiche dans la notification, dans la cloche, dans l'activité des amis et sur le téléphone. Un succès caché reste caché."
+  ],
   "1.6.0": [
     "Animation de lancement en 3D : l'anneau se remplit du bronze au diamant et le logo se construit. Un clic la passe, et elle se coupe dans Réglages, Apparence.",
     "Nouveau logo, entouré des cinq couleurs de trophées.",

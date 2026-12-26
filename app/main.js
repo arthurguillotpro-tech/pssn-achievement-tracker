@@ -1553,6 +1553,14 @@ async function ecouterPresence() {
   setTimeout(ecouterPresence, 20000);
 }
 
+// Trophée d'un ami : ce qu'il fallait faire, pris dans la liste de succès du jeu. Steam trop lent ou muet : l'alerte part sans.
+async function decrireAmi(canal, e) {
+  if (canal !== "ami-rare" || e.platine || e.groupe) return e;
+  const defs = await Promise.race([defsJeu(e.appid).catch(() => null), new Promise((ok) => setTimeout(ok, 5000))]);
+  const s = defs?.find((x) => x.internal_name === e.id), fait = jeu?.id === e.appid && jeu.succes.some((x) => x.id === e.id && x.fait);
+  if (!s) return e;
+  return s.hidden && !fait ? { ...e, cachee: true } : { ...e, desc: (R.traduire && trads[s.localized_desc]) || s.localized_desc || "" };
+}
 // Réglages > Notifications : chaque type d'alerte d'ami peut être coupé.
 function alerteVoulue(canal, e) {
   if (canal === "depasse") return R.alerteClassement;
@@ -1681,10 +1689,11 @@ app.whenReady().then(async () => {
   tray.on("click", basculerDetails);
   menuTray();
   // les alertes d'amis se montrent quelques secondes même si l'overlay est masqué (comme tes propres déblocages)
+  let suite = Promise.resolve();
   envoyerAmis = (canal, donnee) => {
     if (!alerteVoulue(canal, donnee)) return; // type d'alerte coupé dans Réglages > Notifications
     if (canal === "ami-rare" && absent()) manquees.amis += donnee.groupe || 1;
-    envoyer(canal, donnee);
+    suite = suite.then(() => decrireAmi(canal, donnee)).then((e) => envoyer(canal, e)); // une à la fois : l'ordre reste le bon
   };
   amis = creerAmis({ cfg, dossier: DONNEES, envoyer: envoyerAmis, totauxMoi, seuil: () => R.seuil, jeuEnCours: () => jeu?.id || 0 });
   if (pret()) demarrerSuivi();
