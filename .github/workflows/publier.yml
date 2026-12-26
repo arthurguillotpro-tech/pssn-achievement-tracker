@@ -1,0 +1,47 @@
+# Le code est dans le dépôt privé pssn-source : ce dépôt-ci le lit avec une clé en lecture seule (secret CLE_SOURCE).
+# Publie la version de package.json : onglet Actions > « Publier une version » > Run workflow.
+# GitHub construit l'installateur et crée la release (installateur + latest.yml pour les mises à jour auto).
+name: Publier une version
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  installateur:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0, figée : une version modifiée en douce ne passerait pas
+        with:
+          repository: arthurguillotpro-tech/pssn-source
+          ref: main
+          ssh-key: ${{ secrets.CLE_SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund # exactement les versions de package-lock.json
+      - run: npm test
+      - name: Construire l'installateur
+        shell: pwsh
+        run: |
+          $v = "v" + (node -p "require('./package.json').version")
+          "VERSION=$v" >> $env:GITHUB_ENV
+          node outils/notes.js $v
+          Copy-Item donnees/aides.json app/aides.json
+          if (-not (Test-Path $env:MAKENSIS)) { choco install nsis -y --no-progress }
+          node outils/construire.js
+        env:
+          MAKENSIS: C:\Program Files (x86)\NSIS\makensis.exe
+      - name: Vérifier que l'app démarre sous Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Get-Item "dist/win-unpacked/PSSN Achievement Tracker.exe").FullName -ArgumentList "--verifier" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "L'app ne répond pas : publication annulée" }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:APPDATA/PSSN Achievement Tracker/journal.txt" -ErrorAction SilentlyContinue; throw "L'app ne démarre pas correctement (code $($p.ExitCode)) : publication annulée" }
+          Write-Host "L'app construite démarre bien."
+      - name: Créer la release
+        shell: pwsh
+        run: gh release create $env:VERSION (Get-Item dist/*.exe).FullName dist/latest.yml --target $env:GITHUB_SHA --title "PSSN Achievement Tracker $($env:VERSION.TrimStart('v'))" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # la release va ici, pas dans le dépôt du code
