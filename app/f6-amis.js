@@ -88,13 +88,13 @@ function vueClassement() {
       <span class="marche-rang">${badgeRang(rangPrecis(j.points).niveau, 20)}${rangPrecis(j.points).complet}</span>
       <span class="marche-bloc"><i class="marche-n large">${i + 1}</i><span><b class="chiffres">${fmt(j.val)}</b><small>${relatif ? duMois(j) : i ? `à ${fmt(classes[i - 1].val - j.val)} du ${i === 1 ? "1<sup>er</sup>" : "2<sup>e</sup>"}` : `${unite(j.val)}, en tête`}</small></span></span></button>`;
   const podium = classes.length ? `<div class="podium">${classes.slice(0, 3).map(marche).join("")}</div>`
-    : `<div class="vide petit"><strong>${calcule ? `Personne n'a marqué ${periode === "mois" ? "ce mois-ci" : "ces 7 derniers jours"}` : "Calcul du classement…"}</strong>${calcule ? "Le premier succès prend la tête." : "Il faut que ta bibliothèque et celles de tes amis aient été analysées une fois."}</div>`;
+    : `<div class="vide petit"><strong>${calcule ? relatif ? "Personne n'a encore 100 points ce mois-ci" : `Personne n'a marqué ${periode === "mois" ? "ce mois-ci" : "ces 7 derniers jours"}` : "Calcul du classement…"}</strong>${calcule ? (relatif ? "Il en faut 100 pour entrer dans ce classement." : "Le premier succès prend la tête.") : "Il faut que ta bibliothèque et celles de tes amis aient été analysées une fois."}</div>`;
   return `<div class="page-classement">
     <section class="panneau-amis bloc-podium">
       <div class="reglettes"><div class="choix" role="group" aria-label="Période">${Object.entries(PERIODES).map(([k, lib]) => `<button data-periode-amis="${k}" class="${k === periode ? "actif" : ""}">${lib}</button>`).join("")}</div>
         <div class="choix" role="group" aria-label="Classer par">${criteresDe(periode).map(([k, [lib]]) => `<button data-tri-amis="${k}" class="${k === critere ? "actif" : ""}">${lib}</button>`).join("")}</div></div>
       ${podium}
-      ${critere === "progression" ? `<p class="note-periode">${icone("graphique", 13)} Tes points du mois, comparés à ta moyenne des 3 mois d'avant. 100 % : comme d'habitude. À partir de 100 points.</p>` : periode === "mois" && P ? `<p class="note-periode">${icone("calendrier", 13)} Tout le monde repart de zéro dans <b class="chiffres">${nb(P.saison.joursRestants, "jour")}</b>.${P.jeuMois ? ` Jeu du mois : <button class="lien" data-voir-jeu="${P.jeuMois.appid}">${esc(P.jeuMois.nom || "")}</button>` : ""}</p>` : ""}
+      ${critere === "progression" ? `<p class="note-periode">${icone("graphique", 13)} Tes points du mois, comparés à ta moyenne des 3 mois d'avant (150 au moins). 100 % : comme d'habitude. À partir de 100 points.</p>` : periode === "mois" && P ? `<p class="note-periode">${icone("calendrier", 13)} Tout le monde repart de zéro dans <b class="chiffres">${nb(P.saison.joursRestants, "jour")}</b>.${P.jeuMois ? ` Jeu du mois : <button class="lien" data-voir-jeu="${P.jeuMois.appid}">${esc(P.jeuMois.nom || "")}</button>` : ""}</p>` : ""}
     </section>
     ${maPosition(classes, maPlace, periode, fmt, unite, relatif)}
     <section class="panneau-amis bloc-liste">

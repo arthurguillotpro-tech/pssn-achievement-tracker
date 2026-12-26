@@ -74,7 +74,7 @@ function rendu() {
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
     ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains succès<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2 class="rares">${icone("etoile", 13)} Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
-    ${maSerie?.actuelle > 1 || autres > 0 ? `<div class="pied">${maSerie?.actuelle > 1 ? `<span class="serie" title="Jours d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.actuelle} jours</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`}`;
+    ${maSerie?.semaines > 1 || autres > 0 ? `<div class="pied">${maSerie?.semaines > 1 ? `<span class="serie" title="Semaines d'affilée avec au moins un succès">${icone("flamme", 11)} série de ${maSerie.semaines} semaines</span>` : ""}${autres > 0 ? `<span>${autres} autre${autres > 1 ? "s" : ""} à chasser</span>` : ""}</div>` : ""}`}`;
   vus = new Set((reduit ? [suivant1].filter(Boolean) : [...affRatables, ...cibles, ...prochains, ...rares]).map((s) => s.id));
   // entrée du panneau à l'arrivée d'un jeu ; jauge et compteur qui avancent quand un succès tombe
   if (nouveauJeu) { hud.classList.remove("arrive"); void hud.offsetWidth; hud.classList.add("arrive"); }
@@ -108,7 +108,7 @@ ipcRenderer.on("jeu", (_, j) => {
 ipcRenderer.on("reglages", (_, r) => { reglages = r; document.body.classList.toggle("peu-anim", r.animations === "reduit"); });
 setInterval(() => battement(true), 4000); // l'overlay n'a jamais le focus : le battement ne dépend que de ce qui est affiché
 let maSerie = null;
-ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.actuelle; maSerie = p?.series?.[p.moi] || null; if (maSerie?.actuelle !== avant) rendu(); });
+ipcRenderer.on("passione", (_, p) => { const avant = maSerie?.semaines; maSerie = p?.series?.[p.moi] || null; if (maSerie?.semaines !== avant) rendu(); });
 const OBS = location.pathname === "/obs", OBS_PANNEAU = OBS && new URLSearchParams(location.search).has("panneau");
 if (OBS) document.body.classList.add("obs", ...(OBS_PANNEAU ? [] : ["seul-toast"]));
 ipcRenderer.on("seul-toast", (_, v) => { if (!OBS) document.body.classList.toggle("seul-toast", v); });

@@ -1354,7 +1354,9 @@ ipcMain.on("analyser-biblio", async () => {
 let recu = 0; // numéro du dernier changement reçu de la fenêtre : elle ignore les réponses en retard sur ses propres clics
 ipcMain.on("reglages-conseilles", (_, n, perso) => { recu = n;
   const change = JSON.stringify(propreNotif(R.notifCats)) !== JSON.stringify(propreNotif(null));
-  changerReglages({ ...CONSEILLES, notifCats: {}, ...(perso || (change && !R.notifPerso) ? { notifPerso: propreNotif(R.notifCats) } : {}) }); // tes formes, sons et phrases restent sous « Personnalisé », sans écraser celui que tu y as déjà
+  // ton style (formes, sons, phrases) reste rangé avec tes styles enregistrés, sous « Avant ». Plus de place : sous « Personnalisé »
+  const autres = R.notifStyles.filter((s) => s.nom !== "Avant"), garde = !change ? {} : autres.length < 20 ? { notifStyles: [{ nom: "Avant", cats: propreNotif(R.notifCats) }, ...autres] } : perso || !R.notifPerso ? { notifPerso: propreNotif(R.notifCats) } : {};
+  changerReglages({ ...CONSEILLES, notifCats: {}, ...garde });
 });
 ipcMain.on("reglages", (_, modif, n) => { if (n) recu = n; changerReglages(modif); });
 function changerReglages(modif) {

@@ -27,7 +27,8 @@ function finirIntro(douce = true) {
 }
 function lancerIntro() {
   finirIntro(false);
-  const el = document.getElementById("intro") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "intro" })), r = etat.reglages;
+  document.getElementById("intro")?.remove(); // relancée pendant que le logo se pose : on repart d'une page propre
+  const el = document.body.appendChild(Object.assign(document.createElement("div"), { id: "intro" })), r = etat.reglages;
   el.className = ""; el.innerHTML = `<video src="intro.webm" preload="auto" disablepictureinpicture></video><button class="passer">Passer</button>`;
   const film = el.firstChild, moi = introEnCours = { el, film, touche: (e) => { e.preventDefault(); e.stopPropagation(); finirIntro(); } }, fini = () => introEnCours === moi && finirIntro();
   film.volume = r.son === false ? 0 : Math.min(1, (r.notifVolume ?? 100) / 100) * 0.6; // un accueil, pas un sursaut

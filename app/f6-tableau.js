@@ -19,7 +19,7 @@ const carteReprendre = (g) => `<button class="reprendre" data-voir="${g.appid}" 
       <span class="ligne-jauge"><span class="jauge progres"><i style="width:${g.pct}%"></i></span><span class="chiffres">${Math.floor(g.pct)} %</span></span></span></button>`;
 // Page Succès sans jeu lancé : on choisit lequel regarder.
 function choisirJeu() {
-  const l = (etat.biblio?.jeux || []).filter((g) => !g.suspect && g.faits && g.restants).sort((x, y) => joueLe(y) - joueLe(x)).slice(0, 24);
+  const l = (etat.biblio?.jeux || []).filter((g) => !g.suspect && g.faits && g.restants && !(etat.biblio.laisses || []).includes(g.appid)).sort((x, y) => joueLe(y) - joueLe(x)).slice(0, 24);
   return `<div class="entete-page"><div><h1 class="large">Succès</h1><p>Aucun jeu lancé. Choisis un jeu, ou lance-le : ses succès s'affichent ici tout seuls.</p></div><button class="bouton second" data-page="biblio">${icone("grille", 14)} Toute la bibliothèque</button></div>
     ${l.length ? `<div class="choix-jeu">${l.map(carteReprendre).join("")}</div>` : `<div class="vide"><strong>Pas encore de jeu à montrer</strong>Analyse ta bibliothèque pour retrouver tes jeux ici.<br><button class="bouton" data-page="biblio">Ouvrir la bibliothèque</button></div>`}`;
 }
@@ -32,7 +32,7 @@ function panneauObjectif(o, moi) {
   return `<section class="panneau objectif ${o.atteint ? "atteint" : ""}"><div class="tete-panneau"><h3 class="section">${icone("amis", 15)} Objectif du groupe</h3><small class="chiffres">${nombre(o.total)} / ${nombre(o.cible)} points</small></div>
     <div class="barre-groupe" role="img" aria-label="${nombre(o.total)} points sur ${nombre(o.cible)}">${o.parts.map((p, i) => `<span style="width:${(p.points / large) * 100}%;--k:${i % 4}" title="${esc(p.id === moi ? "Toi" : p.nom)} : ${nombre(p.points)} points${p.brut > p.points ? ` comptés sur ${nombre(p.brut)}` : ""}">${p.points / large > 0.09 ? `<img src="${esc(p.avatar || "")}" alt="" data-secours="retirer">` : ""}</span>`).join("")}</div>
     <p>${o.atteint ? `<b>Atteint !</b> ${o.suite > 1 ? `${o.suite} semaines réussies d'affilée.` : "Rendez-vous lundi pour le prochain."}` : `Encore <b class="chiffres">${nb(reste, "point")}</b> à vous tous avant ${quand}.${o.suite ? ` ${nb(o.suite, "semaine réussie", "semaines réussies")} d'affilée à prolonger.` : ""}`}
-      ${mienne ? `Ta part : <b class="chiffres">${nombre(mienne.points)}</b>${mienne.brut >= o.plafond ? `, le maximum par personne` : ""}.` : "Un succès suffit pour participer."}</p></section>`;
+      ${mienne ? `Ta part : <b class="chiffres">${nombre(mienne.points)}</b>${mienne.brut >= o.plafond ? `, le maximum par personne` : ""}.` : "Un succès suffit pour participer."} Calculé avec les amis que tu suis.</p></section>`;
 }
 // Fin de mois, résultat du mois passé, année terminée : une seule annonce à la fois, qu'on peut fermer.
 function bandeauMois(quand = new Date()) {

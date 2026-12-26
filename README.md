@@ -20,20 +20,21 @@ Les mises à jour se téléchargent toutes seules ; un bouton « Redémarrer » 
 - **F6** : la grande fenêtre (succès, bibliothèque, profil, amis, bilan, réglages). **F9** masque l'overlay, **F10** révèle les succès cachés, **F4** affiche les succès rares dans l'overlay (en jeu). Touches modifiables.
 - **Amis** : classement (depuis toujours, ce mois-ci, 7 jours) avec podium, échelle des 12 rangs et de leurs paliers, palmarès des mois passés, activité du jour, profils, qui joue et qui a l'app ouverte. Quand un ami débloque un succès, son app te prévient en quelques secondes. Anti-triche (rafales de succès à la même seconde, vitesse impossible, signalement manuel).
 - **Fiche 100 % et plan de chasse** : pour chaque jeu, le nombre de parties qu'il faut probablement (estimé d'après les textes des succès), une difficulté sur 10, le temps des membres qui l'ont fini, et l'ordre conseillé pour ce qu'il reste.
-- **Mois et séries** : chaque mois, tout le monde repart de zéro ; un podium, un jeu du mois et tes jours d'affilée. Tout est calculé à partir des dates de déblocage Steam, sans serveur.
+- **Jouer ensemble** : un objectif du groupe à remplir chaque semaine, « Bravo » pour féliciter un ami en un clic, et sur chaque succès, qui l'a déjà et qui le cherche aussi.
+- **Mois et séries** : chaque mois, tout le monde repart de zéro ; un podium, un classement « Progression » où chacun est comparé à lui-même, un jeu du mois et tes semaines d'affilée. Tout est calculé à partir des dates de déblocage Steam, sans serveur.
 - **Discord** : relie un salon (webhook) et l'app y publie, à ton nom, tes 100 %, tes DLC finis, tes trophées diamant et tes rangs.
 - **Jeu de base et DLC** : quand Steam range les succès par contenu, chacun a sa progression et sa notification « terminé à 100 % ». La durée de ta chasse (du premier au dernier succès) s'affiche pour chaque jeu fini.
 - **Téléphone et tablette** : un QR code à scanner (Réglages > Téléphone) et l'app s'ouvre dans le navigateur, sur le même Wi-Fi, sans rien installer. Tous tes succès, vidéos et guides, tes amis, ton rang et chaque trophée en direct. L'accès est protégé par un code secret.
 - **Stream et tranquillité** : une fenêtre pour OBS (source Navigateur, fond transparent, seulement sur ton PC) et un mode Ne pas déranger dans le menu de l'icône près de l'horloge.
 - **Rapports d'erreur** (si tu acceptes) : les bugs de l'app arrivent sur Sentry, hébergé en Europe. La clé, le pseudo, le SteamID, le lien Discord, le nom de session Windows et l'adresse IP sont retirés avant l'envoi (voir `app/rapports.js`). Réglages > À propos pour changer d'avis.
-- **Bilan de l'année** (partageable en image), vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
+- **Bilan de l'année**, le tien et celui du groupe avec un titre par ami (partageables en image), vitrine des jeux à 100 %, succès ratables vérifiés dans des guides de trophées.
 
 ## Tes données
 
 Ta clé API et tes données restent sur ton PC, dans `%APPDATA%\PSSN Achievement Tracker`. Ne partage jamais `config.json`.
 Désinstaller l'app garde ce dossier : une réinstallation retrouve tout.
 
-Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours et les succès débloqués. Ce relais est public : n'importe qui peut le lire. Ça se coupe dans l'assistant de départ ou dans **Réglages > Amis > Visible sur l'app**.
+Présence sur l'app : pour que tes amis voient que tu as l'app ouverte et reçoivent tes succès à la seconde, l'app passe par un relais public gratuit (ntfy.sh). Elle n'y envoie que ton SteamID, sa version, le jeu en cours, les succès débloqués et tes bravos (à qui, pour quel succès). Ce relais est public : n'importe qui peut le lire. Ça se coupe dans l'assistant de départ ou dans **Réglages > Amis > Visible sur l'app**.
 
 Discord : le lien du webhook reste dans `config.json` sur ton PC. Ne le poste pas dans un salon public : n'importe qui pourrait publier avec.
 

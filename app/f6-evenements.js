@@ -6,6 +6,9 @@ document.addEventListener("error", (e) => { const i = e.target; if (i.tagName !=
 document.addEventListener("click", async (e) => {
   const t = (sel) => e.target.closest(sel);
   let el;
+  // double clic : le 2e clic tombe sur le bouton qui vient de remplacer le premier (« Tout remettre », « C'est parti »…)
+  if (e.detail > 1 && t("[data-remettre], [data-bandeau-fermer], [data-acc-terminer], [data-laisser]")) return;
+  if (etat.capture && !t("[data-capturer]")) { arreterCapture(); rendre(); } // cliquer ailleurs abandonne le raccourci en attente
   if (t(".menu-choix, .menu-panneau .lien")) t("[popover]").hidePopover(); // un choix fait ferme son menu, puis agit comme n'importe quel bouton
   if (etat.page === "accueil" && (await actionAccueil(t))) return;
   if (t(".bravo.fait")) return; // double clic sur « Bravo » : on n'ouvre pas le jeu derrière
@@ -140,7 +143,7 @@ document.addEventListener("click", async (e) => {
     bulle(s.ratablePerso ? "Marque ratable retirée" : "Marqué ratable : il remonte en tête de liste", "alerte");
     return ipcRenderer.send("marquer-ratable", { appid: j.appid, succes: s.id });
   }
-  if ((el = t("[data-laisser]"))) return ipcRenderer.send("laisser-jeu", Number(el.dataset.laisser));
+  if ((el = t("[data-laisser]"))) { const id = Number(el.dataset.laisser); bulle((etat.biblio?.laisses || []).includes(id) ? "Ce jeu te sera proposé à nouveau" : "Ce jeu ne te sera plus proposé"); return ipcRenderer.send("laisser-jeu", id); }
   if ((el = t("[data-compter]"))) { bulle("Choix enregistré, les points sont recalculés"); delete etat.profils[moiId()]; return ipcRenderer.send("compter-quand-meme", Number(el.dataset.compter)); }
   if (t("[data-amis-choisir]")) { etat.page = "amis"; etat.amisListe = "chargement"; etat.amisChoix = new Set(etat.amis?.membres || []); rendre(); return ipcRenderer.send("amis-liste"); }
   if (t("[data-amis-fermer]")) { etat.amisListe = null; return rendre(); }
@@ -184,6 +187,11 @@ function clavierMenu(e, ouvert) {
 }
 let minuteurRecherche;
 document.addEventListener("input", (e) => {
+  if (["acc-cle", "acc-steam"].includes(e.target.id)) { // clé ou compte modifié : à vérifier de nouveau
+    accueil[e.target.id === "acc-cle" ? "apiKey" : "steamId"] = e.target.value.trim();
+    if (accueil.verif) { accueil.verif = null; const id = e.target.id, pos = e.target.selectionStart; rendre(); const c = $(id); if (c) { c.focus(); c.setSelectionRange(pos, pos); } }
+    return;
+  }
   if (e.target.id === "texte-souci") { etat.texteSouci = e.target.value; return; }
   if (e.target.id === "nouvelle-cle") { etat.saisieCle = e.target.value; return; } // gardée si la page se redessine pendant la saisie
   if (e.target.id === "cherche-reglage" || e.target.id === "cherche-ami") { // garde le curseur dans le champ pendant le nouveau rendu
@@ -228,7 +236,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && /^[1-7]$/.test(e.key)) { e.preventDefault(); etat.page = Object.keys(PAGES)[Number(e.key) - 1]; etat.recherche = ""; return rendre(); }
   if (e.ctrlKey && ["+", "=", "-", "0"].includes(e.key)) { e.preventDefault(); return zoomer(e.key === "0" ? 1 : etat.zoom + (e.key === "-" ? -0.1 : 0.1)); }
   if (e.key === "Escape") {
-    if (recherche && etat.recherche) { etat.recherche = ""; return rendre(); }
+    if (recherche && etat.recherche) { etat.recherche = e.target.value = ""; return rendre(); }
     if (etat.amisListe) { etat.amisListe = null; return rendre(); }
     if (etat.modeJeu) return ipcRenderer.send("fermer-details"); // hors jeu, Échap ne ferme pas la fenêtre par surprise
     return;
@@ -267,16 +275,19 @@ ipcRenderer.on("epingles", (_, e) => {
   for (const j of [etat.courant, etat.vu]) if (j && j.appid === e.appid) j.epingles = e.liste;
   if (etat.page === "succes") rendre();
 });
-ipcRenderer.on("jeu-vu-echec", () => { etat.chargement = null; rendre(); bulle("Impossible d'ouvrir ce jeu : Steam ne répond pas. Réessaie dans un instant.", "alerte", 4000); });
+ipcRenderer.on("jeu-vu-echec", (_, id) => { if (etat.chargement !== id) return; etat.chargement = null; rendre(); bulle("Impossible d'ouvrir ce jeu : Steam ne répond pas. Réessaie dans un instant.", "alerte", 4000); });
 ipcRenderer.on("jeu-vu", (_, j) => {
-  etat.chargement = null;
   const memeJeu = j && etat.vu?.appid === j.appid; // rafraîchissement (marque ratable…) : on garde filtre et sélection
+  const attendu = etat.chargement != null && etat.chargement === ((j || etat.courant)?.appid ?? etat.chargement);
+  if (!memeJeu && !attendu) return; // réponse en retard : tu es déjà parti ailleurs, ou tu as choisi un autre jeu
+  if (attendu) etat.chargement = null;
   if (!memeJeu) etat.ensemble = null;
   etat.vu = j && (j.de || !etat.courant || j.appid !== etat.courant.appid) ? j : null;
   // jeu d'un ami ou jeu fini : on ouvre sur les succès débloqués (avec leurs dates) plutôt que sur une liste « À faire » vide
   const filtre = j && (j.de || j.succes.every((s) => s.fait)) ? "faits" : "afaire";
   if (!memeJeu) Object.assign(etat, { page: "succes", filtreSucces: filtre, choix: null, recherche: "" });
   const v = etat.succesVise;
+  j ||= etat.courant; // jeu en cours : le succès visé se cherche dans celui-là
   if (j && v?.appid === j.appid) { // ouvert depuis un profil ou l'activité : ce succès-là, sélectionné (flouté s'il peut spoiler)
     etat.succesVise = null;
     const s = j.succes.find((x) => (v.id && x.id === v.id) || x.nom === v.nom || x.nomEn === v.nom);

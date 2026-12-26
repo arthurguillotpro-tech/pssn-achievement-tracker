@@ -240,11 +240,13 @@ function noterPosition() {
   if (etat.page === "accueil") return;
   const p = positionActuelle(), k = clePos(p);
   // retour vers un jeu : on attend qu'il soit chargé sans enregistrer les étapes intermédiaires (5 s au plus)
+  const retour = hist.attendu;
   if (hist.attendu) { if (k === hist.attendu.k || Date.now() - hist.attendu.t > 5000) hist.attendu = null; else return majBoutonsHist(); }
   if (hist.pos && k !== clePos(hist.pos)) {
     hist.pos.defil = [...$("page").querySelectorAll(DEFILABLES)].map((e) => e.scrollTop); // la page affichée est encore l'ancienne
     hist.avant.push(hist.pos); if (hist.avant.length > 50) hist.avant.shift();
     hist.apres = [];
+    if (!retour) etat.chargement = null; // parti ailleurs : le jeu demandé ne doit plus prendre la place
   }
   if (!hist.pos || k !== clePos(hist.pos)) hist.pos = p;
   majBoutonsHist();
@@ -269,7 +271,7 @@ function naviguer(sens, source = "app") {
     hist.attendu = { k: clePos(cible), t: Date.now() };
     etat.chargement = cible.vu.appid;
     ipcRenderer.send("voir-jeu", { appid: cible.vu.appid, steamid: cible.vu.de || undefined });
-  } else etat.vu = null;
+  } else etat.vu = etat.chargement = null;
   sensArrivee = sens;
   rendre();
   sensArrivee = 0;

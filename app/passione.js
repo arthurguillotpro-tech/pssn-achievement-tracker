@@ -1,6 +1,6 @@
 // Classements du mois et de la semaine, séries. Fonctions pures, testées : `node app/passione.js`.
 // Tout se calcule à partir des dates de déblocage Steam de chacun (bibliothèques déjà analysées) : pas de serveur,
-// et chaque app arrive au même résultat pour tout le monde. Les jeux suspects (triche) ne comptent jamais.
+// et deux apps qui suivent les mêmes amis arrivent au même résultat. Les jeux suspects (triche) ne comptent jamais.
 const { pointsDe } = require("./trophees");
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];

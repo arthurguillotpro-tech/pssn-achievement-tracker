@@ -181,8 +181,8 @@ function blocPassione(id, moi, jeux) {
   if (!sr && !badges.length && !comparaison) return "";
   return `<div class="profil-passione">
     ${sr ? `<div class="carte-profil carte-serie"><h3>${icone("flamme", 15)} Série</h3>
-      <div class="serie-chiffres"><span><b class="chiffres ${sr.actuelle ? "" : "eteinte"}">${sr.actuelle}</b><small>${sr.actuelle > 1 ? "jours d'affilée" : "jour"}${sr.actuelle && !sr.aujourdhui ? ", à prolonger aujourd'hui" : ""}</small></span>
-        <span><b class="chiffres">${sr.record}</b><small>record</small></span></div>
+      <div class="serie-chiffres"><span><b class="chiffres ${sr.semaines ? "" : "eteinte"}">${sr.semaines}</b><small>${sr.semaines > 1 ? "semaines d'affilée" : "semaine"}${sr.semaines && !sr.cetteSemaine ? ", à prolonger avant dimanche soir" : ""}</small></span>
+        <span><b class="chiffres">${sr.recordSemaines}</b><small>record</small></span></div>
       ${calendrier(sr.jours)}</div>` : ""}
     ${badges.length ? saisonsProfil(id, P.saison.mois || []) : ""}
     ${comparaison}
@@ -219,7 +219,7 @@ function toiContreLui(jeuxAmi, nom) {
     .map((g) => ({ g, m: miens.get(g.appid) })).sort((a, b) => (b.g.faits + b.m.faits) - (a.g.faits + a.m.faits));
   if (!communs.length) return "";
   const devant = communs.filter((x) => x.m.pct > x.g.pct).length, derriere = communs.filter((x) => x.m.pct < x.g.pct).length;
-  return `<div class="carte-profil carte-duo"><h3>${icone("amis", 15)} Toi et ${esc(nom)} <span class="n chiffres">${nb(communs.length, "jeu", "jeux")} en commun</span></h3>
+  return `<div class="carte-profil carte-duo"><h3>${icone("amis", 15)} <span class="duo-nom">Toi et ${esc(nom)}</span> <span class="n chiffres">${nb(communs.length, "jeu", "jeux")} en commun</span></h3>
     <p class="desc">Tu es devant sur <b>${devant}</b> ${devant > 1 ? "jeux" : "jeu"}, derrière sur <b>${derriere}</b>.</p>
     <div class="duo-liste">${communs.slice(0, 12).map(({ g, m }) => `<button class="duo-jeu" data-voir-jeu="${g.appid}" title="Voir tes succès de ${esc(g.nom)}">
       <span class="duo-nom">${esc(g.nom)}</span>
