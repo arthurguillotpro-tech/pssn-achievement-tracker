@@ -89,10 +89,11 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
 
   // Activité de tes amis : le fil en direct + leurs déblocages des 14 derniers jours (bibliothèques déjà analysées).
   function activite() {
-    const limite = Date.now() / 1000 - 14 * 86400, vu = new Set(), liste = [];
-    // même déblocage vu en direct et dans la bibliothèque : même ami, jeu, seconde et rareté (plusieurs succès à la même seconde restent distincts)
-    const ajouter = (e) => { const k = `${e.steamid}:${e.appid}:${e.quand}:${e.pct == null ? e.succes : Math.round(e.pct * 10)}`; if (!vu.has(k)) { vu.add(k); liste.push(e); } };
-    d.fil.forEach(ajouter);
+    const limite = Date.now() / 1000 - 14 * 86400, liste = [...d.fil], libres = new Set(d.fil);
+    // même déblocage vu en direct et dans la bibliothèque : une seule ligne. L'heure peut différer un peu (PC de l'ami, serveur de Steam), la rareté aussi (elle bouge d'un jour à l'autre).
+    // Chaque ligne du direct n'en remplace qu'une : plusieurs succès tombés d'un coup restent distincts.
+    const enDirect = (e) => { for (const x of libres) if (x.steamid === e.steamid && x.appid === e.appid && Math.abs(x.quand - e.quand) <= 90 && (e.succes ? x.succes === e.succes : x.pct == null || e.pct == null || Math.abs(x.pct - e.pct) <= 0.5)) return libres.delete(x); return false; };
+    const ajouter = (e) => enDirect(e) || liste.push(e);
     for (const id of d.membres) {
       const jeux = bibliotheque(id);
       if (!jeux) continue;
@@ -206,7 +207,7 @@ module.exports = function creerAmis({ cfg, dossier, envoyer, totauxMoi, seuil, j
     for (const s of neufs) {
       const deja = dejaDansFil(id, appid, s.apiname, s.unlocktime, s.name || s.apiname);
       if (deja) { // déjà annoncé par l'app de l'ami : Steam le confirme, ses points comptent maintenant (alerte déjà faite)
-        if (deja.relais) { delete deja.relais; if (!premiereFois && d.scores[id] && !d.scores[id].erreur) d.scores[id].points += pointsDe(deja.pct); }
+        if (deja.relais) { delete deja.relais; deja.quand = s.unlocktime; /* l'heure de Steam fait foi */ if (!premiereFois && d.scores[id] && !d.scores[id].erreur) d.scores[id].points += pointsDe(deja.pct); }
         continue;
       }
       const evt = { quand: s.unlocktime, steamid: id, nom: nomDe(id), avatar: d.profils[id]?.avatar, appid, jeu: jeu || nomJeu, id: s.apiname,

@@ -60,13 +60,13 @@ const FICHIER_BIBLIO = path.join(DONNEES, "bibliotheque.json");
 const FICHIER_EXCEPTIONS = path.join(DONNEES, "exceptions.json"); // jeux à compter malgré l'anti-triche
 const FICHIER_LAISSES = path.join(DONNEES, "laisses.json"); // jeux que tu ne veux plus voir proposés
 // Réglages modifiables dans l'app (enregistrés dans config.json).
-const { poserAmbiance, lireStyle, propreXY, propreStyles, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
-const CLES_REGLAGES = ["opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "alerteBravo", "alerteObjectif", "ecran", "ecranSecours", "compagnon",
+const { poserAmbiance, lireStyle, propreXY, propreStyles, ecartsNotif, suivreBase, trouverStyle, propreNotif, entreBornes, categorieNotif, exempleNotif, POSITIONS_NOTIF } = require("./notif");
+const CLES_REGLAGES = ["fenetreFixe", "opacite", "position", "seuil", "palette", "son", "taille", "notifs", "manette", "notifCats", "notifPerso", "notifXY", "notifStyles", "notifJeux", "notifDebut", "notifPosition", "notifTaille", "notifVolume", "capture", "traduire", "visibleApp", "alerteTous", "alerteRares", "alerteEnsemble", "alertePlatine", "alerteClassement", "alerteBravo", "alerteObjectif", "ecran", "ecranSecours", "compagnon",
   "discordCent", "discordDiamant", "discordRang", "discordRecap", "animations", "intro", "discordNom", "obs", "nePasDeranger", "rapports", "overlayRares", "overlayReduit"];
 // Réglages de départ, et ceux du bouton « Réglages conseillés ». Ce qui touche à ton matériel, ta vie privée, Discord, OBS et le téléphone n'y est pas : le bouton n'y touche jamais.
 const CONSEILLES = {
   opacite: 0.7, position: "haut-droite", taille: "normal", overlayRares: false, overlayReduit: false, // lisible même sur un jeu clair
-  seuil: 5, palette: "auto", animations: "normal", intro: true,
+  seuil: 5, palette: "auto", animations: "normal", intro: true, fenetreFixe: true,
   son: true, notifs: "jeu", nePasDeranger: false, notifPosition: "overlay", notifTaille: 100, notifVolume: 100,
   // amis : seulement ce qui compte ; chaque petit trophée de chaque ami, ça finit par faire du bruit
   alerteTous: false, alerteRares: true, alerteEnsemble: true, alertePlatine: true, alerteClassement: true, alerteBravo: true, alerteObjectif: true,
@@ -82,6 +82,7 @@ const R = {
   notifCats: propreNotif(cfg.notifCats, { court: 0.6, long: 1.6 }[cfg.dureeNotifs] || 1), notifPosition: Object.hasOwn(POSITIONS_NOTIF, cfg.notifPosition) ? cfg.notifPosition : CONSEILLES.notifPosition,
   notifTaille: entreBornes(cfg.notifTaille, 70, 160, CONSEILLES.notifTaille), notifVolume: entreBornes(cfg.notifVolume, 0, 100, CONSEILLES.notifVolume), notifSons: cfg.notifSons || {}, notifXY: propreXY(cfg.notifXY),
   intro: cfg.intro ?? CONSEILLES.intro, // animation de lancement
+  fenetreFixe: cfg.fenetreFixe ?? CONSEILLES.fenetreFixe, // en jeu, F6 reste par-dessus le jeu tant que tu ne la ranges pas toi-même
   notifPerso: cfg.notifPerso ? propreNotif(cfg.notifPerso) : null, notifStyles: propreStyles(cfg.notifStyles), notifJeux: cfg.notifJeux && typeof cfg.notifJeux === "object" ? cfg.notifJeux : {}, notifDebut: cfg.notifDebut === true, // styles enregistrés, style par jeu, « suivi en direct » au lancement
   capture: ["rares", "toutes"].includes(cfg.capture) ? cfg.capture : "non",
   traduire: cfg.traduire ?? true, // descriptions de succès seulement en anglais sur Steam : traduites en français
@@ -99,6 +100,10 @@ const R = {
   rapports: cfg.rapports ?? null, // rapports d'erreur à Sentry : null = pas encore demandé (rien ne part), true, false
   nePasDeranger: cfg.nePasDeranger ?? CONSEILLES.nePasDeranger, // plus aucune notification à l'écran (l'écran compagnon et OBS continuent de les recevoir)
 };
+// Réglages figés par les versions 1.9.0 et avant (changer un réglage les enregistrait tous) : ceux restés à une ancienne valeur de base suivent celle d'aujourd'hui, une seule fois.
+if (/^(0|1\.[0-8]|1\.9\.0)(\.|$)/.test(cfg.versionVue || "")) { if (R.opacite === 0.6) R.opacite = CONSEILLES.opacite; R.notifCats = suivreBase(R.notifCats); }
+// Seulement ce qui diffère de nos réglages de base (undefined n'est pas écrit dans le fichier).
+const reglagesChoisis = () => ({ ...R, ...Object.fromEntries(Object.keys(CONSEILLES).filter((k) => R[k] === CONSEILLES[k]).map((k) => [k, undefined])), notifCats: ecartsNotif(R.notifCats), dureeNotifs: undefined });
 // Numéro au hasard, créé quand on accepte les rapports : il permet de retrouver les siens (« mon numéro est ABCD2345 »), rien d'autre.
 function numeroRapport() {
   if (!cfg.rapportId) { cfg.rapportId = Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n % 32]).join(""); ecrireConfig({ rapportId: cfg.rapportId }); }
@@ -444,6 +449,7 @@ function styleActuel() {
 // Montre une notification dans l'overlay, ou dans sa propre fenêtre si tu lui as donné une autre place.
 function montrerNotif(n) {
   n.rendu ||= styleActuel()[categorieNotif(n.canal, n)];
+  if (!n.cachee && !n.groupe && (n.desc || "").length > 95) n.rendu = { ...n.rendu, duree: Math.min(20, n.rendu.duree + 3) }; // longue description : le temps de la lire
   const duree = n.rendu.duree;
   flashJusqua = Math.max(flashJusqua, Date.now()) + duree * 1000 + 1700; // temps de sortie compris
   if (dansOverlay()) { win.webContents.send("notif", n); return majVisibilite(); }
@@ -497,7 +503,7 @@ ipcMain.handle("son-choisir", async (_, cat) => {
   const nom = choisis.length > 1 ? `${choisis.length} sons au hasard` : path.basename(choisis[0]).slice(0, 60);
   R.notifSons = { ...R.notifSons, ...Object.fromEntries(pour.map((t) => [t, { fichiers: fichiers[t], nom }])) };
   R.notifCats = propreNotif({ ...R.notifCats, ...Object.fromEntries(pour.map((t) => [t, { ...R.notifCats[t], son: "fichier" }])) });
-  ecrireConfig({ notifSons: R.notifSons, notifCats: R.notifCats }); envoyer("reglages", reglagesPublics());
+  ecrireConfig({ notifSons: R.notifSons, notifCats: ecartsNotif(R.notifCats) }); envoyer("reglages", reglagesPublics());
   return { ok: true };
 });
 ipcMain.handle("style-coller", () => { const s = lireStyle(clipboard.readText().slice(0, 5000)); if (s) changerReglages(s); return !!s; });
@@ -513,7 +519,9 @@ function photographier(s) {
   const nomJeu = jeu.nom, id = jeu.id;
   setTimeout(async () => {
     try {
-      const ecran = ecranOverlay(), f = ecran.scaleFactor || 1, sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(ecran.size.width * f), height: Math.round(ecran.size.height * f) } });
+      const ecran = ecranOverlay(), f = ecran.scaleFactor || 1, f6 = details?.isVisible() ? details : null;
+      f6?.setContentProtection(true); // F6 restée ouverte en jeu : invisible sur la photo, pas à l'écran
+      const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(ecran.size.width * f), height: Math.round(ecran.size.height * f) } }).finally(() => f6?.setContentProtection(false));
       const src = sources.find((x) => x.display_id === String(ecran.id)) || sources[0]; if (!src || src.thumbnail.isEmpty()) return;
       const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
       const dossier = path.join(DOSSIER_PHOTOS, nomFichier(nomJeu)); await fs.promises.mkdir(dossier, { recursive: true });
@@ -548,7 +556,8 @@ function basculerSilence() {
 }
 
 const NOUVEAUTES = lireJson(path.join(__dirname, "nouveautes.json"), {});
-let nouvelleVersion = null;
+let nouvelleVersion = cfg.nouveautesAVoir || null; // nouveautés pas encore vues : le bandeau reste jusqu'à ce qu'on le ferme
+ipcMain.on("nouveautes-vues", () => { nouvelleVersion = null; ecrireConfig({ nouveautesAVoir: null }); });
 function reglagesPublics() {
   return {
     ...R, recu, nouveautes: NOUVEAUTES[app.getVersion()] || [], nouvelleVersion, majEtat, majPossible: EMBALLEE,
@@ -803,7 +812,7 @@ let relancesPs = 0, debutPs = 0;
 function surveillerPremierPlan() {
   if (process.platform !== "win32") return;
   debutPs = Date.now();
-  const ps = (powershell = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "premier-plan.ps1").replace("app.asar", "app.asar.unpacked")], { windowsHide: true }));
+  const ps = (powershell = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "premier-plan.ps1").replace("app.asar", "app.asar.unpacked"), "-App", String(process.pid)], { windowsHide: true }));
   let reste = "";
   ps.stdout.on("data", (d) => {
     const lignes = (reste + d).split(/\r?\n/);
@@ -823,10 +832,12 @@ function surveillerPremierPlan() {
     // Sinon l'overlay clignotait pendant un Alt+Tab et restait affiché sur le bureau quand tu ouvrais l'app hors du jeu.
     // exe illisible = souvent un jeu protégé par un anti-triche ; nos propres fenêtres ne changent rien
     if (Number(pid) && Number(pid) !== process.pid) premierPlan = jeuDevant = !chemin || /\\steamapps\\common\\/i.test(chemin);
+    const revenu = enJeu() !== modeJeuF6; if (revenu) modeFenetre(); // jeu quitté des yeux ou retrouvé : F6 redevient une fenêtre normale, puis repasse devant
     const avant = appidRegistre;
     appidRegistre = Number(idJeu) || 0;
     if (avant !== null && avant !== appidRegistre) tick(); // jeu lancé ou quitté : réaction immédiate
     majVisibilite();
+    if (revenu && details?.isVisible()) eviterOverlay(); // le jeu vient de passer devant : F6 restée ouverte ne couvre pas l'overlay
   });
   ps.on("error", () => {}); // PowerShell indisponible : on retombe sur reg query
   ps.on("exit", (code) => {
@@ -875,7 +886,7 @@ function amisTelephone() {
   const t = totauxMoi(), un = (id, moi) => { const p = e.presence[id], a = e.surApp[id], sc = moi ? { points: t.points, niveau: t.rang.niveau, rang: t.rang.nom } : e.scores[id] || {};
     return { id, moi, nom: e.profils[id]?.nom || (moi ? "Toi" : "Un ami"), avatar: e.profils[id]?.avatar || null, jeu: moi ? jeu?.nom || null : p?.jeu || null, jeuId: moi ? jeu?.id || null : p?.jeuId || null, enLigne: moi || p?.statut > 0 || !!a, app: !moi && !!a, points: sc.points ?? null, niveau: sc.niveau ?? null, rang: sc.rang ?? null }; };
   return { membres: [un(cfg.steamId, true), ...e.membres.map((id) => un(id, false))], fil: e.fil.slice(0, 20).map(({ id, nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand }) => { const s = cacheDefs.get(`${a}:french`)?.defs.find((x) => x.internal_name === id); // description : seulement si la liste du jeu est déjà là, le téléphone ne fait rien demander à Steam
-    return { nom, avatar, succes, jeu: j, appid: a, icone, palier, pct, quand, ...(s?.hidden ? { cachee: true } : { desc: (R.traduire && trads[s?.localized_desc]) || s?.localized_desc || "" }) }; }) };
+    return { nom, avatar, succes, jeu: j, appid: a, icone: icone || (s?.icon ? `${ICONES_SUCCES}${a}/${s.icon}` : null), palier, pct, quand, ...(s?.hidden ? { cachee: true } : { desc: (R.traduire && trads[s?.localized_desc]) || s?.localized_desc || "" }) }; }) };
 }
 function moiTelephone() {
   const t = totauxMoi(), v = dernierPassione ? JSON.parse(dernierPassione) : null, moi = cfg.steamId, dernier = (g) => Math.max(0, ...(g.deblocages || []).map((d) => d[0]));
@@ -995,6 +1006,7 @@ async function tick() {
       if (jeu && R.notifDebut && !masqueFini) setTimeout(() => jeu?.id === id && notifierEcran("debut", { appid: id, nom: jeu.nom, image: jeu.images?.capsule || jeu.images?.header, total: jeu.succes.length, faits: jeu.succes.filter((s) => s.fait).length }), 4000); // le jeu a eu le temps de s'afficher
       menuTray();
       modeFenetre();
+      if (id && details?.isVisible()) eviterOverlay(); // F6 déjà ouverte quand le jeu démarre : jamais sur l'overlay
     } else if (jeu && Date.now() - dernierRefresh > SECOURS_API_MS) {
       dernierRefresh = Date.now();
       jeu.joueur = (await statsJoueur(appid)).achievements || jeu.joueur;
@@ -1023,9 +1035,12 @@ function ouvrirPage(page) {
 // En jeu, F6 se comporte comme un overlay : au-dessus du jeu, et masqué dès qu'on reclique dans le jeu.
 // Hors jeu, c'est une fenêtre normale : dans la barre des tâches, redimensionnable, elle reste ouverte.
 const enJeu = () => appid > 0 && (jeuDevant || !!FORCE);
-function modeFenetre() {
+// En jeu, elle passe devant le jeu et y reste tant que tu ne la ranges pas (F6). Agrandie, elle cacherait tout le jeu : elle n'est devant que si tu l'ouvres.
+let modeJeuF6 = null; // dernier état envoyé
+function modeFenetre(ouverte = false) {
   if (!details) return;
-  details.setAlwaysOnTop(enJeu(), "screen-saver");
+  modeJeuF6 = enJeu();
+  details.setAlwaysOnTop(enJeu() && (ouverte || details.isFocused() || (R.fenetreFixe && !details.isMaximized())), "screen-saver");
   details.webContents.send("mode-jeu", enJeu());
 }
 
@@ -1036,8 +1051,9 @@ function boundsValides(b) {
     b.x < z.x + z.width - 80 && b.x + b.width > z.x + 80 && b.y >= z.y - 10 && b.y < z.y + z.height - 60);
   return visible ? b : { width: b.width, height: b.height };
 }
-let attenteFenetre;
+let attenteFenetre, bougeeParApp = 0;
 function memoriserFenetre() {
+  if (Date.now() < bougeeParApp) return; // déplacée par eviterOverlay : pas un choix de la personne
   clearTimeout(attenteFenetre);
   attenteFenetre = setTimeout(() => {
     if (!details || details.isDestroyed() || details.isMinimized()) return;
@@ -1056,12 +1072,14 @@ function eviterOverlay() {
   const aDroite = o.x + o.width / 2 > z.x + z.width / 2;
   const libre = aDroite ? o.x - z.x - 2 * m : z.x + z.width - (o.x + o.width) - 2 * m; // largeur à côté de l'overlay
   const width = Math.max(860, Math.min(f.width, libre)), height = Math.min(f.height, z.height - 2 * m);
+  bougeeParApp = Date.now() + 500;
   details.setBounds({ x: aDroite ? z.x + m : z.x + z.width - m - width, y: z.y + z.height - m - height, width, height });
 }
 
 function basculerDetails() {
-  if (details && details.isVisible() && !details.isMinimized()) return details.hide();
-  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(); eviterOverlay(); if (introVoulue()) details.webContents.send("intro"); details.show(); return details.focus(); }
+  const derriere = details && appid > 0 && !details.isAlwaysOnTop() && !details.isFocused(); // un jeu tourne et elle est derrière lui ou derrière une autre fenêtre (Alt+Tab) : la touche la ramène devant. Sinon, un appui la range
+  if (details && details.isVisible() && !details.isMinimized() && !derriere) return details.hide();
+  if (details) { if (details.isMinimized()) details.restore(); modeFenetre(true); eviterOverlay(); if (introVoulue()) details.webContents.send("intro"); details.show(); return details.focus(); }
   creerDetails(true);
 }
 
@@ -1077,7 +1095,7 @@ function creerDetails(montrer) {
     backgroundColor: "#0c0d12", show: false, icon: ICONE, title: "PSSN Achievement Tracker",
     webPreferences: FENETRE_SURE,
   });
-  details.on("blur", () => { if (enJeu() && !details.isMinimized()) details.hide(); }); // seulement en jeu : clic dans le jeu ou Alt+Tab
+  details.on("blur", () => { if (enJeu() && !details.isMinimized() && (!R.fenetreFixe || details.isMaximized())) details.hide(); }); // clic dans le jeu : elle reste, sauf si tu préfères l'ancien comportement ou si elle couvre tout l'écran
   for (const ev of ["resize", "move"]) details.on(ev, memoriserFenetre);
   // boutons arrière / avant de la souris, tels que Windows les annonce
   details.on("app-command", (_, cmd) => { if (cmd === "browser-backward" || cmd === "browser-forward") details.webContents.send("naviguer", cmd === "browser-backward" ? -1 : 1); });
@@ -1085,8 +1103,8 @@ function creerDetails(montrer) {
   details.on("close", (e) => { if (!quitte) { e.preventDefault(); details.hide(); } }); // la croix range l'app près de l'horloge
   details.loadFile(path.join(__dirname, "details.html"), montrer && introVoulue() ? { query: { intro: "1" } } : {});
   details.webContents.once("did-finish-load", () => {
-    modeFenetre();
-    if (!montrer) return;
+    modeFenetre(montrer);
+    if (!montrer) return void setTimeout(() => { if (!details.isVisible()) details.hide(); }, 5000); // jamais montrée, elle se croit visible (et dessine pour rien) : hide() le lui dit, une fois la première page prête
     if (cfg.fenetre?.maximise) details.maximize();
     eviterOverlay();
     details.show();
@@ -1203,7 +1221,7 @@ ipcMain.on("activite", async () => {
   const parAmi = new Map();
   for (const e of liste) parAmi.set(e.steamid, [...(parAmi.get(e.steamid) || []), e]);
   const enrichis = (await Promise.all([...parAmi].map(([id, l]) => detaillerSucces(id, l.map((e) => ({ ...e, nom: e.succes }))).catch(() => l))))
-    .flat().map((e) => ({ ...e, succes: e.nom || e.succes, nom: amis.etat().profils[e.steamid]?.nom || "Un ami" }));
+    .flat().filter((e) => !e.doublon).map((e) => ({ ...e, succes: e.nom || e.succes, nom: amis.etat().profils[e.steamid]?.nom || "Un ami" }));
   details?.webContents.send("activite", enrichis.sort((x, y) => y.quand - x.quand));
 });
 ipcMain.on("triche-ami", (_, { steamid, appid: id }) => amis.basculerTriche(steamid, id));
@@ -1259,9 +1277,9 @@ async function majAuto() {
 }
 // Succès d'un joueur sur un jeu (gardés 10 min) : sert à retrouver quel succès correspond à une date de la bibliothèque.
 const cacheSuccesJoueur = new Map();
-async function succesJoueur(steamid, id) {
+async function succesJoueur(steamid, id, depuis = 0) { // depuis : date du succès cherché ; la réponse gardée ne sert pas si elle est plus vieille que lui
   const k = `${steamid}:${id}`, c = cacheSuccesJoueur.get(k);
-  if (c && Date.now() - c.t < 600000) return c.v;
+  if (c && Date.now() - c.t < 600000 && depuis * 1000 < c.t) return c.v;
   const r = await get(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?key=${cfg.apiKey}&steamid=${steamid}&appid=${id}&l=french`).catch(() => null);
   if (!r) return c?.v || []; // Steam n'a pas répondu : on ne retient pas un échec, on redemandera
   const v = r.playerstats?.achievements || [];
@@ -1272,13 +1290,13 @@ async function succesJoueur(steamid, id) {
 const ICONES_SUCCES = "https://shared.akamai.steamstatic.com/community_assets/images/apps/";
 async function detaillerSucces(steamid, liste) {
   const ids = [...new Set(liste.map((x) => x.appid))];
-  const infos = new Map(await Promise.all(ids.map(async (id) => [id, { defs: await defsJeu(id).catch(() => []), joueur: await succesJoueur(steamid, id) }])));
-  const pris = new Set();
+  const infos = new Map(await Promise.all(ids.map(async (id) => [id, { defs: await defsJeu(id).catch(() => []), joueur: await succesJoueur(steamid, id, Math.max(0, ...liste.filter((x) => x.appid === id && !x.id).map((x) => x.quand))) }])));
+  const pris = new Set(liste.filter((x) => x.id).map((x) => `${x.appid}:${x.id}`)); // déjà reconnus (annoncés en direct) : pas pour un autre
   return liste.map((x) => {
     const { defs, joueur } = infos.get(x.appid);
-    const memeDate = joueur.filter((s) => s.achieved && s.unlocktime === x.quand && !pris.has(`${x.appid}:${s.apiname}`));
-    const s = memeDate.find((c) => c.name === x.nom) || memeDate[0];
-    if (!s) return x;
+    const memeDate = x.id ? [] : joueur.filter((s) => s.achieved && s.unlocktime === x.quand), libres = memeDate.filter((s) => !pris.has(`${x.appid}:${s.apiname}`));
+    const s = x.id ? joueur.find((c) => c.apiname === x.id) || { apiname: x.id } : libres.find((c) => c.name === x.nom) || libres[0];
+    if (!s) return memeDate.length ? { ...x, doublon: true } : x; // tous les succès de cette seconde sont déjà pris : cette ligne en répète un
     pris.add(`${x.appid}:${s.apiname}`);
     const d = defs.find((def) => def.internal_name === s.apiname);
     return { ...x, id: s.apiname, cache: !!d?.hidden, nom: d?.localized_name || s.name || x.nom, desc: d?.localized_desc || s.description || "", icone: d?.icon ? `${ICONES_SUCCES}${x.appid}/${d.icon}` : null };
@@ -1369,7 +1387,7 @@ function changerReglages(modif) {
   R.notifTaille = entreBornes(R.notifTaille, 70, 160, 100); R.notifVolume = entreBornes(R.notifVolume, 0, 100, 100);
   if ("visibleApp" in modif && !R.visibleApp) signalerPresence(true); // disparaît tout de suite chez tes amis
   if ("traduire" in modif && jeu) { jeu.succes = calculer(jeu); traduireManquants(jeu, envoyerJeu); } // effet immédiat sur le jeu affiché
-  ecrireConfig(R);
+  ecrireConfig(reglagesChoisis());
   if ("compagnon" in modif || "obs" in modif) reglerCompagnon();
   if ("nePasDeranger" in modif) { majVisibilite(); envoyerJeu(); }
   placerOverlay();
@@ -1708,7 +1726,7 @@ if (process.platform === "win32") app.setAppUserModelId("Passione.PSSNAchievemen
 
 app.whenReady().then(async () => {
   // Première ouverture après une mise à jour : F6 annonce les nouveautés de cette version.
-  if (pret() && cfg.versionVue !== app.getVersion()) { if (cfg.versionVue) nouvelleVersion = app.getVersion(); ecrireConfig({ versionVue: (cfg.versionVue = app.getVersion()) }); }
+  if (pret() && cfg.versionVue !== app.getVersion()) { if (cfg.versionVue) nouvelleVersion = app.getVersion(); ecrireConfig({ ...reglagesChoisis(), nouveautesAVoir: nouvelleVersion, versionVue: (cfg.versionVue = app.getVersion()) }); }
   const steam = process.env.PSSN_STEAM || /SteamPath\s+REG_SZ\s+(.+)/.exec(await reg("SteamPath"))?.[1]?.trim() || "C:\\Program Files (x86)\\Steam";
   dossierSteam = steam;
   dossierStats = path.join(steam, "appcache", "stats");

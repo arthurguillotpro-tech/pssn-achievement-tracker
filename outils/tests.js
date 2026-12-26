@@ -58,6 +58,12 @@ etape("profil préparé d'avance : pas redemandé en boucle", () => {
   assert.deepStrictEqual([demandes, etat.profilsEnRoute.size], [[], 0]);
 });
 
+// sous Windows (publication sur GitHub) : le script qui suit la fenêtre au premier plan se compile et répond
+if (process.platform === "win32") etape("script Windows : fenêtre au premier plan", () => {
+  const r = require("child_process").spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(app, "premier-plan.ps1"), "-App", String(process.pid), "-Essai"], { encoding: "utf8", timeout: 60000 });
+  assert.match(r.stdout, /^\d+\|[^|]*\|\d+\|\d+\r?\nrecul ok\r?\n$/, r.stdout + r.stderr);
+});
+
 // toutes les images dont l'app a besoin sont là
 etape("images de l'app", () => {
   const manque = [
@@ -88,6 +94,10 @@ etape("succès relayés par l'app d'un ami", () => {
   const alertes = recus.filter(([c]) => c === "ami-rare").map(([, e]) => (e.platine ? "platine" : e.id));
   assert.deepStrictEqual(alertes, ["ACH_1", "ACH_3", "platine"]);
   assert.deepStrictEqual(amis.etat().fil.map((e) => [e.id, e.relais]), [["ACH_3", true], ["ACH_1", true], ["ACH_2", true]]);
+  // activité : le même succès vu en direct puis relu dans la bibliothèque ne fait qu'une ligne, même si l'heure et la rareté bougent un peu ; deux succès tombés ensemble en font deux
+  fs.mkdirSync(path.join(dossier, "amis"), { recursive: true });
+  fs.writeFileSync(path.join(dossier, "amis", `${ami}.json`), JSON.stringify([{ appid: 10, nom: "Jeu", total: 9, faits: 4, deblocages: [[maintenant - 2, 50.3], [maintenant - 2, 50.1], [maintenant - 3600, 49.9], [maintenant - 7200, 50]] }]));
+  assert.deepStrictEqual(amis.activite().map((e) => e.id || Math.round(maintenant - e.quand)).sort(), [2, 7200, "ACH_1", "ACH_2", "ACH_3"].sort());
   const avantFlot = recus.length; // quelqu'un inonde le relais en se faisant passer pour l'ami : 30 succès au plus par quart d'heure
   for (let k = 0; k < 20; k++) amis.relayer(ami, "Jeu", Array.from({ length: 20 }, (_, n) => ({ ...u, id: `FAUX_${k}_${n}` })), 0);
   assert.ok(recus.slice(avantFlot).filter(([c]) => c === "ami-rare").length <= 3, "trop d'alertes"); assert.ok(amis.etat().fil.filter((e) => /^FAUX/.test(e.id)).length <= 30);

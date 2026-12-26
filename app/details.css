@@ -596,7 +596,7 @@ body.peu-anim .avatar-ami .pastille::after { animation: none; }
 
 /* ---------- 1.0 : Passione sur le profil ---------- */
 .profil-passione { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--gouttiere); margin: 0 0 var(--gouttiere); }
-.carte-serie .serie-chiffres { display: flex; gap: 26px; margin: 4px 6px 12px; }
+.carte-serie .serie-chiffres { display: flex; gap: 26px; margin: 4px 6px 12px; } .serie-chiffres > span { min-width: 0; } .serie-chiffres > span:last-child { flex: none; } .serie-chiffres small { white-space: normal; }
 .serie-chiffres span { display: flex; flex-direction: column; }
 .serie-chiffres b { font-size: 30px; font-stretch: 115%; line-height: 1; color: #ff9a4d; }
 .serie-chiffres b.eteinte { color: var(--texte-pale); }
@@ -970,3 +970,5 @@ body.peu-anim .contenu:active { transform: none; }
 .carte-bilan:has(.gros .gemme) > :is(b, small) { max-width: 56%; position: relative; } .carte-bilan:has(.gros .gemme) > b { margin-top: auto; font-size: 20px; }
 .carte-bilan .gros:has(.gemme) { position: absolute; right: 14px; top: 50%; height: auto; translate: 0 -50%; } .carte-bilan .gros .gemme img { width: auto; height: clamp(110px, 14vw, 170px); } .carte-bilan:has(.gros .gemme) h3 { position: relative; z-index: 1; text-shadow: 0 1px 6px var(--nuit); }
 .carte-duo h3 { display: flex; align-items: center; gap: 6px; } .carte-duo h3 > * { flex: none; } .carte-duo .duo-nom { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* petite fenêtre : le rang garde son nom entier, et « Bravo » ne mange plus le nom du succès */
+@media (max-width: 1000px) { .tuile .badge-rang { display: none; } .tableau .bravo { font-size: 0; gap: 0; padding: 7px; } }

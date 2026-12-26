@@ -75,6 +75,7 @@ function pageReglages() {
       r.ecrans > 1 ? ligne("Écran de l'overlay", "Sur quel écran afficher l'overlay quand tu as deux écrans.", choix("ecran", [["principal", "Principal"], ["secondaire", "Secondaire"]])) : "",
       ligne("Succès rares", `La section des succès que très peu de joueurs ont. ${r.touches?.rares ? `En jeu : touche ${esc(r.touches.rares)}. ` : ""}S'il ne reste que des succès rares, ils s'affichent toujours.`, bascule("overlayRares")),
       ligne("Overlay réduit", `Seulement ta progression et ton prochain objectif.${r.touches?.reduit ? ` En jeu : touche ${esc(r.touches.reduit)}.` : ""}`, bascule("overlayReduit")),
+      ligne("Garder cette fenêtre ouverte en jeu", `Elle reste par-dessus ton jeu, même quand tu recliques dedans. ${esc(r.touches?.details || "F6")} la range et la ramène. Coupé : elle se range dès que tu recliques dans le jeu.`, bascule("fenetreFixe")),
       ligne("Jeux en plein écran", "La plupart des jeux en plein écran passent par les optimisations de Windows : l'overlay s'affiche par-dessus sans rien régler.",
         r.exclusif ? `<span class="ko">Plein écran exclusif en cours</span>` : `<span class="ok">${icone("ok", 14)} Compatible</span>`),
       ligne("Basculer sur le 2e écran en plein écran exclusif", r.ecrans > 1
@@ -104,7 +105,7 @@ function pageReglages() {
       ligne("Succès seulement en anglais", "Certains jeux n'ont leurs succès qu'en anglais sur Steam. Traduire : la description passe en français (service gratuit MyMemory, sans compte), marquée « traduite automatiquement », avec le texte anglais en un clic. Garder l'original : tout reste en anglais, comme sur Steam. Les noms des succès ne sont jamais traduits : ce sont souvent des jeux de mots.",
         `<div class="choix"><button data-bascule-valeur="traduire" data-valeur="1" class="${r.traduire !== false ? "actif" : ""}">Traduire</button><button data-bascule-valeur="traduire" data-valeur="0" class="${r.traduire === false ? "actif" : ""}">Garder l'original</button></div>`)] },
     { id: "touches", nom: "Raccourcis", ic: "clavier", intro: "Les touches qui marchent partout, même en jeu. Clique sur « Changer » puis appuie sur la touche de ton choix.", lignes: [
-      ligneTouche("details", "Ouvrir ou fermer cette fenêtre", "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
+      ligneTouche("details", "Ouvrir ou fermer cette fenêtre", r.fenetreFixe ? "Marche partout, même en jeu : un appui l'ouvre, un autre la range." : "Marche partout, même en jeu. En jeu, la fenêtre se range aussi dès que tu recliques dans ton jeu."),
       ligneTouche("overlay", "Afficher ou masquer l'overlay", "Les déblocages s'affichent quand même quelques secondes (voir Notifications)."),
       ligneTouche("reveler", "Afficher ou flouter les succès cachés", "Ils sont floutés pour éviter les spoilers. Tu peux aussi en révéler un seul en cliquant dessus."),
       `<h3 class="sous-titre">Pour l'overlay, seulement quand ton jeu est au premier plan</h3>`,
@@ -113,7 +114,7 @@ function pageReglages() {
       ligneTouche("silence", "Ne pas déranger", "Coupe ou remet toutes les notifications sans quitter ton jeu."),
       ligneTouche("revoir", "Revoir la dernière notification", "Tu l'as ratée dans le feu de l'action ? Elle repasse à l'écran."),
       `<h3 class="sous-titre">Dans l'app</h3>`,
-      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 8 pour les filtres, Ctrl+1 à Ctrl+6 pour les pages.",
+      ligne("Dans cette fenêtre", "Bouton arrière de la souris, Alt+← ou Retour arrière pour revenir en arrière. Flèches pour te déplacer, Entrée pour la soluce, P pour épingler, / ou Ctrl+F pour chercher, 1 à 8 pour les filtres, Ctrl+1 à Ctrl+7 pour les pages.",
         touches(["↑", "↓", "Entrée", "P", "/"]))] },
     { id: "demarrage", nom: "App et mises à jour", ic: "power", intro: "Le lancement de l'app avec Windows et ses mises à jour automatiques.", lignes: [
       ligne("Lancer avec Windows", "L'app démarre toute seule, discrètement, et attend ton prochain jeu. Tu la retrouves près de l'horloge, en bas à droite.", bascule("auDemarrage")), maj] },

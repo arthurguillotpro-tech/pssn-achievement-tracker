@@ -68,7 +68,7 @@ document.addEventListener("click", async (e) => {
   if ((el = t("[data-voir-courant]"))) { Object.assign(etat, { vu: null, page: "succes", recherche: "" }, el.dataset.voirCourant ? { filtreSucces: "afaire", choix: el.dataset.voirCourant } : {}); return rendre(); }
   if (t("[data-intro-voir]")) return lancerIntro();
   if ((el = t("[data-lancer]"))) { ipcRenderer.send("lancer-jeu", Number(el.dataset.lancer)); bulle("Steam lance le jeu", "lecture", 3000); return; }
-  if ((el = t("[data-page]"))) { arreterCapture(); etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
+  if ((el = t("[data-page]"))) { arreterCapture(); if (etat.page === "succes" && el.dataset.page === "succes") etat.vu = etat.choix = null; /* déjà sur Succès : retour au jeu en cours */ etat.page = el.dataset.page; etat.recherche = ""; return rendre(); }
   if ((el = t("[data-bandeau-fermer]"))) { etat.bandeauxVus = [...etat.bandeauxVus.slice(-7), el.dataset.bandeauFermer]; memoriser(); return rendre(); }
   if ((el = t("[data-aller]"))) { // raccourcis de l'accueil : page, puis l'onglet ou le filtre voulu
     const [page, sous] = el.dataset.aller.split(":");
@@ -93,8 +93,8 @@ document.addEventListener("click", async (e) => {
     return rendre();
   }
   if ((el = t("[data-bienvenue]"))) {
-    etat.bienvenueVue = versionCourte();
-    if (el.dataset.bienvenue === "rangs") Object.assign(etat, { page: "reglages", sectionReglage: "apropos", chercheReglage: "" });
+    etat.reglages.nouvelleVersion = null; ipcRenderer.send("nouveautes-vues");
+    if (el.dataset.bienvenue === "voir") Object.assign(etat, { page: "reglages", sectionReglage: "apropos", chercheReglage: "" });
     return rendre();
   }
   if ((el = t("[data-vue-amis]"))) { etat.vueAmis = el.dataset.vueAmis; return rendre(); }
@@ -263,12 +263,15 @@ document.addEventListener("keydown", (e) => {
 ipcRenderer.on("jeu", (_, j) => {
   if (j) recevoirReglages(j.reglages);
   const change = (etat.courant?.appid ?? null) !== (j?.appid ?? null);
+  if (change && !j && !document.hidden && etat.page === "succes") etat.vu ||= etat.courant; // partie finie pendant que tu lis ses succès : la page reste là
   etat.courant = j;
-  if (change) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
+  const garde = change && !document.hidden && etat.page === "succes" && etat.vu && etat.vu.appid !== j?.appid; // tu lis un autre jeu : il reste sous tes yeux
+  if (change && !garde) { etat.vu = null; etat.choix = null; etat.reveles.clear(); etat.ensemble = null; }
   if (change && j) { // un jeu démarre : F6 s'ouvrira sur ses succès ; si tu es déjà dans l'app, elle ne change pas de page sous tes yeux
-    if (document.hidden || etat.page === "tableau") { if (etat.page !== "accueil") etat.page = "succes"; } else if (etat.page !== "succes") bulle(`${j.nom} est lancé : ses succès sont dans Succès`, "lecture", 3500);
+    if (document.hidden || (etat.page === "tableau" && performance.now() < 10000)) { if (etat.page !== "accueil") etat.page = "succes"; } // fenêtre cachée, ou app ouverte en pleine partie
+    else if (garde || etat.page !== "succes") bulle(garde ? `${j.nom} est lancé : retrouve-le depuis l'Accueil` : `${j.nom} est lancé : ses succès sont dans Succès`, "lecture", 3500);
   }
-  if (change && !j && document.hidden && etat.page === "succes") etat.page = "tableau"; // partie finie : la prochaine ouverture part de l'accueil
+  if (change && !j && !garde && etat.page === "succes") etat.page = "tableau"; // partie finie : plus de succès en direct à montrer, retour à l'accueil
   if (etat.page !== "reglages") rendre();
 });
 ipcRenderer.on("epingles", (_, e) => {
@@ -303,7 +306,7 @@ ipcRenderer.on("reglages", (_, r) => {
   recevoirReglages(r);
   document.body.classList.toggle("peu-anim", etat.reglages.animations === "reduit");
   $("touche-f6").textContent = etat.reglages.touches?.details || "F6"; rendreCentre();
-  if (r.nouvelleVersion && !etat.nouveautesVues) { etat.nouveautesVues = true; bulle(`Version ${r.nouvelleVersion} installée : les nouveautés sont dans Réglages, À propos`, "ruban", 6000); } // l'en-tête suit tout de suite un raccourci changé
+  // l'en-tête suit tout de suite un raccourci changé
   // assistant à ouvrir ou à fermer, mise à jour prête : ça se voit sur toutes les pages
   if (avant.pret !== etat.reglages.pret || avant.majPrete !== etat.reglages.majPrete) return rendre();
   if (etat.page === "reglages" && !["opacite", "cherche-reglage", "phrase-notif", "nom-style"].includes(document.activeElement?.id)) rendre(); // ne pas couper une saisie

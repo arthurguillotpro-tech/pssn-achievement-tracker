@@ -1,4 +1,12 @@
 {
+  "1.9.1": [
+    "La fenêtre reste ouverte en jeu, par-dessus : ta touche F6 la range et la ramène. Tu préfères l'ancien fonctionnement ? Réglages, Overlay en jeu.",
+    "Notifications : qui et quoi d'abord, puis ce qu'il fallait faire. Pour tes amis comme pour toi, dans toutes les formes, sans changer de taille.",
+    "Activité : un succès d'ami n'apparaît plus deux fois. Et quand Steam ne donne pas l'image d'un succès, son trophée la remplace au lieu d'un carré vide.",
+    "L'opacité de l'overlay et le style des notifications suivent nos améliorations, au lieu de rester bloqués à leur valeur d'il y a plusieurs versions. Ce que tu as réglé autrement ne bouge pas.",
+    "Un jeu qui démarre ou se ferme ne change plus la page que tu lis.",
+    "Ces nouveautés s'affichent maintenant en haut de l'app après une mise à jour, jusqu'à ce que tu les fermes."
+  ],
   "1.9.0": [
     "Objectif du groupe : une barre à remplir ensemble chaque semaine, avec la part de chacun. Elle est sur l'accueil et sur le téléphone.",
     "Bilan du groupe : un titre par ami dès que vous êtes 3 (Couche-tard, Perle rare, Marathonien…), avec une image prête à partager. Et tes chiffres de l'année sont comparés à l'année d'avant.",

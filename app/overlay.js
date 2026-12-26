@@ -70,7 +70,7 @@ function rendu() {
     ${jeu.ensembles ? `<div class="ensembles">${jeu.ensembles.map((e) => `<span class="ens ${e.faits === e.total ? "fini" : ""}" title="${esc(e.nom)}">${e.faits === e.total ? icone("ok", 11) : ""}<span>${esc(e.nom)}</span><b class="chiffres">${e.faits}/${e.total}</b></span>`).join("")}</div>` : ""}
     ${!restants.length ? `<h2 class="fini">${icone("ruban", 14)} Jeu terminé à 100 %</h2>` : ""}
     ${reduit ? (suivant1 ? ligne(suivant1) : "") : `
-    ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans F6</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
+    ${affRatables.length ? `<h2 class="ratables">${icone("alerte", 13)} À ne pas rater${ratables.length > 3 ? `<span>et ${ratables.length - 3} de plus dans l'app</span>` : ""}</h2>${affRatables.map(ligne).join("")}` : ""}
     ${cibles.length ? `<h2 class="epingles">${icone("epingle", 13)} Mes objectifs</h2>${cibles.map(ligne).join("")}` : ""}
     ${prochains.length ? `<h2>${icone(ordre ? "carte" : "fleche", 13)} Prochains succès<span>${ordre ? "selon le plan de chasse" : "les plus faciles d'abord"}</span></h2>${prochains.map(ligne).join("")}` : ""}
     ${rares.length ? `<h2 class="rares">${icone("etoile", 13)} Rares<span>moins de ${seuil} % des joueurs</span></h2>${rares.map(ligne).join("")}` : ""}
@@ -115,7 +115,7 @@ ipcRenderer.on("seul-toast", (_, v) => { if (!OBS) document.body.classList.toggl
 ipcRenderer.on("reveler", () => { revele = !revele; rendu(); });
 ipcRenderer.on("epingles", (_, e) => { if (jeu && jeu.appid === e.appid) { jeu.epingles = e.liste; rendu(); } });
 ipcRenderer.on("erreur", (_, m) => {
-  document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages (F6).</div>`;
+  document.getElementById("hud").innerHTML = `<div class="err">${esc(m)}</div><div class="pied">Vérifie ta connexion internet, puis ta clé API Steam dans les Réglages de l'app.</div>`;
 });
 for (const canal of ["debloque", "ami-rare", "rang", "ensemble", "depasse", "bravo", "objectif", "palier"]) ipcRenderer.on(canal, notifier(canal)); // fenêtre OBS
 ipcRenderer.on("notif", (_, n) => notifs.ajouter(n)); // overlay : le moteur ne l'envoie que si elle doit s'afficher

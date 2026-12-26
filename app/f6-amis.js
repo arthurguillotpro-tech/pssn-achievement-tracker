@@ -152,7 +152,7 @@ function filActivite() {
         <small>${gemme(palier)}<span style="color:${p.couleur}">${p.nom}</span><span class="jeu-evt" title="${esc(e.jeu)}">· ${esc(e.jeu)}${e.pct != null ? ` · ${esc(pctTxt(e.pct))}` : ""}</span></small>${boutonBravo(e) ? `<span class="ligne-bravo">${boutonBravo(e)}</span>` : ""}</span></div>`; }).join("");
   return `<div class="tete-panneau"><h3 class="section">${icone("ruban", 15)} Activité</h3>
       <div class="onglets-tri"><button class="filtre ${filtre === "tout" ? "actif" : ""}" data-filtre-activite="tout">Tout</button><button class="filtre ${filtre === "rares" ? "actif" : ""}" data-filtre-activite="rares">Rares</button></div></div>
-    <div class="fil-activite">${fil || `<p class="desc">${!etat.activite ? "Chargement de l'activité…" : filtre === "rares" ? "Aucun trophée rare chez tes amis ces 14 derniers jours." : "Aucun succès chez tes amis ces 14 derniers jours."} Les nouveaux succès sont vérifiés toutes les 5 minutes, et chaque minute pour ceux qui jouent.</p>`}</div>`;
+    <div class="fil-activite">${fil || `<p class="desc">${!etat.activite ? "Chargement de l'activité…" : filtre === "rares" ? "Aucun trophée rare chez tes amis ces 14 derniers jours." : "Aucun succès chez tes amis ces 14 derniers jours."} Un ami qui a l'app ouverte apparaît en quelques secondes, les autres en 1 à 5 minutes.</p>`}</div>`;
 }
 
 // ---------- rangs : l'échelle complète, du plus haut au plus bas, avec qui en est où ----------

@@ -30,6 +30,8 @@ body { margin: 0; font-family: "Mona Sans", "Segoe UI", system-ui, sans-serif; f
 /* Icône de succès : liseré doré si rare, reflet animé seulement quand on veut attirer l'œil (.brille). */
 .icone-succes { display: inline-block; vertical-align: middle; position: relative; flex: none; border-radius: 10px; overflow: hidden; background: var(--marine); }
 .icone-succes img { display: block; width: 100%; height: 100%; }
+/* icône que Steam ne donne pas : le trophée du palier à la place, jamais un carré vide */
+.icone-succes:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background: var(--marine) center / 72% no-repeat; } .icone-succes.p-bronze:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background-image: url(trophees/bronze-128.webp); } .icone-succes.p-argent:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background-image: url(trophees/argent-128.webp); } .icone-succes.p-or:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background-image: url(trophees/or-128.webp); } .icone-succes.p-saphir:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background-image: url(trophees/saphir-128.webp); } .icone-succes.p-diamant:is(:empty, .sans-image, :has(> img[style*="hidden"])) { background-image: url(trophees/diamant-128.webp); }
 /* Cadre de l'icône selon le palier du trophée ; or, saphir et diamant brillent un peu. */
 .icone-succes.p-bronze { box-shadow: 0 0 0 1.5px #d08a4f; }
 .icone-succes.p-argent { box-shadow: 0 0 0 1.5px #c9d3de; }

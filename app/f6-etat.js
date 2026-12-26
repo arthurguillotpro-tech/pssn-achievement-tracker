@@ -7,12 +7,12 @@ const ipcRenderer = window.pont; // voir pont.js
 const memo = (() => { try { return ipcRenderer.sendSync("memo-lire") || {}; } catch { return {}; } })();
 let dernierMemo = "";
 const memoriser = () => {
-  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, triBiblio: etat.triBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bienvenueVue: etat.bienvenueVue, bandeauxVus: etat.bandeauxVus });
+  const m = JSON.stringify({ page: etat.page, filtreSucces: etat.filtreSucces, filtreBiblio: etat.filtreBiblio, triBiblio: etat.triBiblio, zoom: etat.zoom, zoomAuto: etat.zoomAuto, vueAmis: etat.vueAmis, bandeauxVus: etat.bandeauxVus });
   if (m !== dernierMemo) { dernierMemo = m; ipcRenderer.send("memo", JSON.parse(m)); }
 };
 const etat = {
   bandeauxVus: Array.isArray(memo.bandeauxVus) ? memo.bandeauxVus.slice(-8) : [], // annonces de l'accueil déjà fermées : « mois:2026-12 »
-  page: memo.page || "tableau", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", bienvenueVue: memo.bienvenueVue || null /* version dont le bandeau a été fermé : "1.1" */, filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
+  page: memo.page || "tableau", filtreSucces: memo.filtreSucces || "afaire", vueAmis: memo.vueAmis || "classement", filtreBiblio: memo.filtreBiblio || "presque", triBiblio: memo.triBiblio || "auto", recherche: "", zoom: memo.zoom || 1, zoomAuto: memo.zoomAuto !== false,
   modeJeu: false, capture: null, erreurTouche: null, profilId: null, profils: {}, profilsEnRoute: new Set(),
   courant: null, vu: null, biblio: null, analyse: null,
   reglages: { opacite: 0.6, position: "haut-droite", seuil: 5, palette: "auto" },
