@@ -7,3 +7,5 @@ App privée, entre amis. Ce dépôt sert seulement à l'installer et à la mettr
 3. Au premier lancement, l'app demande une **clé d'accès**. Demande la tienne à la personne qui t'a donné l'app : chaque clé ne marche que pour un compte Steam.
 
 Les mises à jour s'installent ensuite toutes seules.
+
+© 2026 wasmax. Tous droits réservés : voir [LICENSE.txt](LICENSE.txt).
